@@ -192,10 +192,11 @@ void BaseScene::UpdatePlayerAttacks() {
 
 Entity* BaseScene::CreateRuntimeEnemy(
 	const std::string& enemyTypeName, const Vector3& position, Entity* target,
-	const EnemySpawnPointComponent::EnemyStatMultipliers& statMultipliers) {
+	const EnemySpawnPointComponent::EnemyStatMultipliers& statMultipliers,
+	const EnemyWaveMember* waveMember) {
 	auto object = std::make_unique<Entity>();
 	const std::string resolvedTypeName = enemyTypeName.empty() ? "Default" : enemyTypeName;
-	EnemyStats stats = LoadEnemyStats(resolvedTypeName);
+	EnemyStats stats = waveMember && waveMember->stats ? *waveMember->stats : LoadEnemyStats(resolvedTypeName);
 	// 時間帯倍率は生成時に固定し、戦闘中の最大HPや移動速度が突然変化しないようにする。
 	stats.health *= (std::max)(0.0f, statMultipliers.healthMultiplier);
 	stats.speed *= (std::max)(0.0f, statMultipliers.speedMultiplier);
@@ -204,7 +205,7 @@ Entity* BaseScene::CreateRuntimeEnemy(
 	object->SetName(MakeUniqueObjectName(resolvedTypeName));
 	object->SetEditorType("Enemy");
 	object->GetTransform().translate = position;
-	if (stats.behavior == EnemyBehaviorType::SelfDestruct && stats.selfDestructSpawnInFront && target) {
+	if (!waveMember && stats.behavior == EnemyBehaviorType::SelfDestruct && stats.selfDestructSpawnInFront && target) {
 		// 特殊な自爆敵はランダムなスポーン地点ではなく、プレイヤーが現在向いている正面へ割り込ませる。
 		const float playerYaw = target->GetTransform().rotate.y;
 		const Vector3 playerForward{std::sin(playerYaw), 0.0f, std::cos(playerYaw)};
@@ -221,8 +222,10 @@ Entity* BaseScene::CreateRuntimeEnemy(
 	enemy->ApplyStats(stats);
 	enemy->SetRuntimeSpawned(true);
 	if (target) {
-		enemy->SetTarget(target);
 		enemy->SetTargetName(target->GetName());
+		if (!waveMember) {
+			enemy->SetTarget(target);
+		}
 	}
 
 	// 敵定義に専用モデルがなければ、行動Strategyが提供する標準モデルを使用する。
@@ -254,6 +257,11 @@ Entity* BaseScene::CreateRuntimeEnemy(
 	}
 
 	object->Update();
+	if (waveMember) {
+		// 初期配置を描画へ同期した後に、ウェーブの移動と寿命を開始する。
+		enemy->SetTarget(target);
+		enemy->SetWaveMotion(waveMember->motion, waveMember->offset);
+	}
 	sceneObjects_.push_back(std::move(object));
 	++nextObjectId_;
 	return sceneObjects_.back().get();

@@ -39,15 +39,22 @@ const char* kSceneNames[] = {
 	"SHOP"
 };
 
-const char* kTransitionNames[] = {
-	"None",
-	"Fade",
-	"Fade White",
-	"Wipe Left",
-	"Wipe Right",
-	"Curtains",
-	"Horizontal Bars"
+#ifdef USE_IMGUI
+constexpr const char* kSceneLabels[] = {
+	"タイトル", "プレイヤー選択", "ステージ選択", "ゲームプレイ", "リザルト", "ショップ"
 };
+static_assert(_countof(kSceneLabels) == _countof(kSceneNames));
+
+constexpr const char* kTransitionNames[] = {
+	"なし",
+	"フェード",
+	"白フェード",
+	"左ワイプ",
+	"右ワイプ",
+	"カーテン",
+	"横帯"
+};
+#endif
 
 // 外部画像を必要としないよう、遷移色の下地には実行時生成する白1pxテクスチャを使用する。
 constexpr const char* kTransitionTextureKey = "__scene_transition_white";
@@ -500,31 +507,32 @@ void SceneManager::DrawEditorImGui() {
 		}
 	}
 
-	ImGui::Begin("Editor Toolbar", nullptr, ImGuiWindowFlags_NoCollapse);
+	ImGui::Begin("エディターツールバー###Editor Toolbar", nullptr, ImGuiWindowFlags_NoCollapse);
 
-	ImGui::Text("Scene: %s", currentSceneName_.c_str());
+	ImGui::Text("シーン：%s", currentSceneName_ == "None"
+		? "なし" : kSceneLabels[FindSceneIndex(currentSceneName_)]);
 	ImGui::SameLine();
 	if (nextScene_) {
-		ImGui::Text("Next: %s", nextSceneName_.c_str());
+		ImGui::Text("遷移先：%s", kSceneLabels[FindSceneIndex(nextSceneName_)]);
 		ImGui::SameLine();
 	}
 
 	ImGui::SetNextItemWidth(160.0f);
-	ImGui::Combo("##Scene", &selectedSceneIndex_, kSceneNames, _countof(kSceneNames));
+	ImGui::Combo("##Scene", &selectedSceneIndex_, kSceneLabels, _countof(kSceneLabels));
 	ImGui::SameLine();
 
 	const bool canChange = !nextScene_ && currentSceneName_ != kSceneNames[selectedSceneIndex_];
 	if (!canChange) {
 		ImGui::BeginDisabled();
 	}
-	if (ImGui::Button("Change Scene")) {
+	if (ImGui::Button("シーンを切り替え")) {
 		ChangeScene(kSceneNames[selectedSceneIndex_]);
 	}
 	if (!canChange) {
 		ImGui::EndDisabled();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button(isScenePlaying_ ? "Pause" : "Play")) {
+	if (ImGui::Button(isScenePlaying_ ? "一時停止" : "再生")) {
 		isScenePlaying_ = !isScenePlaying_;
 	}
 	ImGui::SameLine();
@@ -532,51 +540,42 @@ void SceneManager::DrawEditorImGui() {
 	if (!canStepFrame) {
 		ImGui::BeginDisabled();
 	}
-	if (ImGui::Button("Step")) {
+	if (ImGui::Button("1フレーム進める")) {
 		isFrameStepRequested_ = true;
 	}
 	if (!canStepFrame) {
 		ImGui::EndDisabled();
 	}
 	ImGui::SameLine();
-	ImGui::Text("%s", isScenePlaying_ ? "Playing" : "Paused");
+	ImGui::Text("%s", isScenePlaying_ ? "再生中" : "一時停止中");
+	ImGui::SameLine();
+	if (scene_ && ImGui::Button("ウェーブエディターを開く")) {
+		scene_->OpenEnemyWaveEditor();
+	}
 
 	int transitionType = static_cast<int>(transitionSettings_.type);
 	// エディターから既定パターン、往復時間、色を実行中に調整できるようにする。
 	ImGui::SetNextItemWidth(150.0f);
-	if (ImGui::Combo("Transition", &transitionType, kTransitionNames, _countof(kTransitionNames))) {
+	if (ImGui::Combo("シーン切り替え演出", &transitionType, kTransitionNames, _countof(kTransitionNames))) {
 		transitionSettings_.type = static_cast<SceneTransitionType>(transitionType);
 	}
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(90.0f);
-	ImGui::DragFloat("Out sec", &transitionSettings_.outDuration, 0.01f, 0.0f, 5.0f, "%.2f");
+	ImGui::DragFloat("暗転にかかる時間（秒）", &transitionSettings_.outDuration, 0.01f, 0.0f, 5.0f, "%.2f");
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(90.0f);
-	ImGui::DragFloat("In sec", &transitionSettings_.inDuration, 0.01f, 0.0f, 5.0f, "%.2f");
+	ImGui::DragFloat("表示にかかる時間（秒）", &transitionSettings_.inDuration, 0.01f, 0.0f, 5.0f, "%.2f");
 	ImGui::SameLine();
 	ImGui::ColorEdit4("Color", &transitionSettings_.color.x, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar);
 	SetTransitionSettings(transitionSettings_);
 
-	ImGui::End();
 	if (currentSceneName_ != "GAMEPLAY") {
+		ImGui::End();
 		return;
 	}
 
-	// ゲームプレイシーンの左右パネルに隠れないよう、中央上部へ独立表示します。
-	const ImVec2 displaySize = ImGui::GetIO().DisplaySize;
-	const float displayWidth = displaySize.x > 0.0f ? displaySize.x : 1280.0f;
-	const float leftPanelWidth = displayWidth * 0.18f;
-	const float rightPanelWidth = displayWidth * 0.24f;
-	const float availableStagePanelWidth = displayWidth - leftPanelWidth - rightPanelWidth;
-	const float stagePanelWidth = availableStagePanelWidth > 420.0f ? availableStagePanelWidth : 420.0f;
-	const float stagePanelHeight = currentSceneName_ == "GAMEPLAY" ? 166.0f : 82.0f;
-	ImGui::SetNextWindowPos(ImVec2(leftPanelWidth, 0.0f), ImGuiCond_Always);
-	ImGui::SetNextWindowSize(ImVec2(stagePanelWidth, stagePanelHeight), ImGuiCond_Always);
-	const ImGuiWindowFlags stagePanelFlags =
-	    ImGuiWindowFlags_NoMove |
-	    ImGuiWindowFlags_NoCollapse |
-	    ImGuiWindowFlags_NoSavedSettings;
-	ImGui::Begin("Gameplay Stage Patterns", nullptr, stagePanelFlags);
+	// ステージパターン操作を共通ツールバーへまとめ、別ウィンドウとの重なりや移動をなくす。
+	ImGui::SeparatorText("ゲームプレイのステージパターン");
 
 	if (gameplayStageIds_.empty()) {
 		RefreshGameplayStagePatterns();
@@ -586,20 +585,20 @@ void SceneManager::DrawEditorImGui() {
 	for (const std::string& stageId : gameplayStageIds_) {
 		stageNames.push_back(stageId.c_str());
 	}
-	ImGui::Text("Gameplay Stage Pattern");
+	ImGui::Text("ステージパターン");
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(180.0f);
 	if (ImGui::Combo("##GameplayStagePattern", &selectedGameplayStageIndex_, stageNames.data(), static_cast<int>(stageNames.size()))) {
 		selectedGameplayStageId_ = gameplayStageIds_[selectedGameplayStageIndex_];
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("Rescan Patterns")) {
+	if (ImGui::Button("パターンを再検索")) {
 		RefreshGameplayStagePatterns();
 	}
 
 	// 選択中ステージを「常時開放」または別ステージのクリアで開放するよう設定する。
 	std::vector<std::string> prerequisiteIds = {""};
-	std::vector<std::string> prerequisiteLabels = {"None (Always Unlocked)"};
+	std::vector<std::string> prerequisiteLabels = {"なし（常時開放）"};
 	// 自分自身は前提にできないため候補から除外し、先頭の空IDを「条件なし」として扱う。
 	for (const std::string& stageId : gameplayStageIds_) {
 		if (stageId != selectedGameplayStageId_) {
@@ -624,20 +623,20 @@ void SceneManager::DrawEditorImGui() {
 		// 最初から遊べる入口がなくなることを防ぐため、defaultの開放条件は編集不可にする。
 		ImGui::BeginDisabled();
 	}
-	if (ImGui::Combo("Unlock After Clear", &prerequisiteIndex, prerequisiteLabelPointers.data(),
+	if (ImGui::Combo("開放に必要なクリア済みステージ", &prerequisiteIndex, prerequisiteLabelPointers.data(),
 	    static_cast<int>(prerequisiteLabelPointers.size()))) {
 		const std::string& newPrerequisite = prerequisiteIds[prerequisiteIndex];
 		if (newPrerequisite.empty()) {
 			// 対応表から削除されたステージは、IsGameplayStageUnlockedで常時開放として扱われる。
 			stageUnlockCatalog_.RemoveStagePrerequisite(selectedGameplayStageId_);
 			SaveStageUnlockConditions();
-			gameplayStageMessage_ = "Always unlocked: " + selectedGameplayStageId_;
+			gameplayStageMessage_ = "常時開放：" + selectedGameplayStageId_;
 		} else if (!stageUnlockCatalog_.SetStagePrerequisite(selectedGameplayStageId_, newPrerequisite)) {
-			gameplayStageMessage_ = "Unlock condition would create a cycle.";
+			gameplayStageMessage_ = "開放条件が循環するため設定できません。";
 		} else {
 			// 編集結果は決定したフレームで保存し、ゲーム再起動後も同じルールを使用する。
 			SaveStageUnlockConditions();
-			gameplayStageMessage_ = "Unlock " + selectedGameplayStageId_ + " after clearing " + newPrerequisite;
+			gameplayStageMessage_ = "開放するステージ：" + selectedGameplayStageId_ + " ／ 必要なクリア：" + newPrerequisite;
 		}
 	}
 	if (selectedGameplayStageId_ == "default") {
@@ -649,25 +648,25 @@ void SceneManager::DrawEditorImGui() {
 		if (!canLoadPattern) {
 			ImGui::BeginDisabled();
 		}
-		if (ImGui::Button("Load Selected Pattern")) {
+		if (ImGui::Button("選択したパターンを読み込み")) {
 			activeGameplayStageId_ = selectedGameplayStageId_;
 			ApplyGameplayStagePath(scene_.get(), activeGameplayStageId_);
 			scene_->LoadEditorObjects();
-			gameplayStageMessage_ = "Loaded: " + activeGameplayStageId_;
+			gameplayStageMessage_ = "読み込み完了：" + activeGameplayStageId_;
 		}
 		if (!canLoadPattern) {
 			ImGui::EndDisabled();
 		}
 
 		ImGui::SetNextItemWidth(180.0f);
-		ImGui::InputTextWithHint("##NewGameplayStageId", "new pattern id", newGameplayStageIdBuffer_.data(), newGameplayStageIdBuffer_.size());
+		ImGui::InputTextWithHint("##NewGameplayStageId", "新しいパターンID", newGameplayStageIdBuffer_.data(), newGameplayStageIdBuffer_.size());
 		ImGui::SameLine();
-		if (ImGui::Button("Duplicate Current Pattern")) {
+		if (ImGui::Button("現在のパターンを複製")) {
 			const std::string newStageId = newGameplayStageIdBuffer_.data();
 			if (!IsValidGameplayStageId(newStageId) || newStageId == "default") {
-				gameplayStageMessage_ = "Use letters, numbers, '-' or '_' (not 'default').";
+				gameplayStageMessage_ = "英数字、ハイフン、アンダースコアを使ってください。default は予約済みです。";
 			} else if (std::filesystem::exists(StringUtility::Utf8ToPath(GetGameplayStageJsonPath(newStageId)))) {
-				gameplayStageMessage_ = "Pattern already exists: " + newStageId;
+				gameplayStageMessage_ = "同じIDのパターンが存在します：" + newStageId;
 			} else {
 				selectedGameplayStageId_ = newStageId;
 				activeGameplayStageId_ = newStageId;
@@ -675,15 +674,15 @@ void SceneManager::DrawEditorImGui() {
 				scene_->SaveEditorObjects();
 				RefreshGameplayStagePatterns();
 				newGameplayStageIdBuffer_.fill('\0');
-				gameplayStageMessage_ = "Created: " + newStageId;
+				gameplayStageMessage_ = "作成完了：" + newStageId;
 			}
 		}
 		ImGui::SameLine();
-		ImGui::Text("Active: %s", activeGameplayStageId_.c_str());
+		ImGui::Text("適用中：%s", activeGameplayStageId_.c_str());
 		ImGui::SameLine();
-		if (ImGui::Button("Save Current Pattern")) {
+		if (ImGui::Button("現在のパターンを保存")) {
 			scene_->SaveEditorObjects();
-			gameplayStageMessage_ = "Saved: " + activeGameplayStageId_;
+			gameplayStageMessage_ = "保存完了：" + activeGameplayStageId_;
 		}
 	}
 	if (!gameplayStageMessage_.empty()) {

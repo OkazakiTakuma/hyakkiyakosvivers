@@ -1,6 +1,7 @@
 #pragma once
 
 #include "components/EnemySpawnPoint/EnemySpawnPointComponent.h"
+#include "data/EnemyWaveData.h"
 
 #include <string>
 #include <vector>
@@ -14,6 +15,7 @@ struct EnemySpawnRequest {
 	Vector3 position{};
 	Entity* target = nullptr;
 	EnemySpawnPointComponent::EnemyStatMultipliers statMultipliers{};
+	const EnemyWaveMember* waveMember = nullptr;
 };
 
 /// <summary>ボス戦開始時に必要な設定と対象プレイヤーをまとめた要求です。</summary>

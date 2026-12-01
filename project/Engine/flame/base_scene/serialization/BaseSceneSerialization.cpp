@@ -314,6 +314,12 @@ void SaveEnemySpawnPointComponent(Entity* object, nlohmann::json& objectJson) {
 			{"spawnOnce", schedule.spawnOnce}});
 	}
 
+	componentJson["waveSchedules"] = nlohmann::json::array();
+	for (const auto& schedule : spawnPoint->GetWaveSchedules()) {
+		componentJson["waveSchedules"].push_back({
+			{"waveName", schedule.waveName}, {"time", schedule.timeSeconds}});
+	}
+
 	componentJson["timeScalingTiers"] = nlohmann::json::array();
 	for (const EnemySpawnPointComponent::TimeScalingTier& tier : spawnPoint->GetTimeScalingTiers()) {
 		componentJson["timeScalingTiers"].push_back({
@@ -399,6 +405,18 @@ void LoadEnemySpawnPointComponent(Entity* object, const nlohmann::json& componen
 		}
 	}
 	spawnPoint->SetSpawnSchedules(schedules);
+
+	std::vector<EnemySpawnPointComponent::WaveSchedule> waveSchedules;
+	const auto waveJson = componentJson.value("waveSchedules", nlohmann::json::array());
+	if (waveJson.is_array()) {
+		for (const auto& schedule : waveJson) {
+			if (schedule.is_object()) {
+				waveSchedules.push_back({
+					schedule.value("waveName", std::string{}), schedule.value("time", 0.0f)});
+			}
+		}
+	}
+	spawnPoint->SetWaveSchedules(std::move(waveSchedules));
 }
 
 void SavePointLightComponent(Entity* object, nlohmann::json& objectJson) {

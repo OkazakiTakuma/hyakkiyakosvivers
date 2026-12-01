@@ -264,15 +264,21 @@ GameplayHud --> PlayerComponent : reads status
 
 ## クラス間で受け渡すデータ
 
-`BaseScene` は各ComponentやSystemを直接実装するのではなく、要求・結果を値として受け取り、Entity生成や進行状態への反映を調整する。
+`BaseScene` はシステムを所有し、要求・結果を受け取ってEntity生成や進行状態への反映を調整する。図の破線はデータ型への依存を示し、データの受け渡し方向は下の一覧に示す。
 
 ```mermaid
 classDiagram
 direction LR
 
 class SceneManager
-class AbstractSceneFactory
+class AbstractSceneFactory {
+  <<interface>>
+  +CreateScene(sceneName) unique_ptr~BaseScene~
+}
+class SceneFactory
 class BaseScene
+class GamePlayScene
+class ResultScene
 class SceneWorld
 class PlayerAttackComponent
 class EnemyComponent
@@ -344,40 +350,39 @@ class StageResultData {
 
 class PlayerStats
 class EnemyStats
-class BaseScenePointer {
-  <<unique_ptr BaseScene>>
-}
+SceneFactory ..|> AbstractSceneFactory
+GamePlayScene --|> BaseScene
+ResultScene --|> BaseScene
+SceneManager --> AbstractSceneFactory : CreateScene(sceneName)
+SceneManager *-- "0..2" BaseScene : current / next
 
-SceneManager --> AbstractSceneFactory : sceneName
-AbstractSceneFactory --> SceneManager : BaseScenePointer
+BaseScene *-- EnemySpawnSystem : SceneWorld + selection state
+BaseScene *-- CombatSystem : SceneWorld / projectile + enemy
+BaseScene *-- LootDropService : enemy + death position
+BaseScene *-- GameplaySession : mode / defeat count / elapsed time
+BaseScene *-- GameplayHud : player + money + visibility
+BaseScene *-- SceneWorld : scene entities
 
-PlayerAttackComponent --> PlayerAttackShotRequest : ConsumeShotRequests()
-PlayerAttackShotRequest --> BaseScene : projectile creation request
+PlayerAttackComponent ..> PlayerAttackShotRequest : returns shot requests
+EnemyComponent ..> EnemyShotRequest : returns shot requests
+BaseScene ..> PlayerAttackShotRequest : creates player attacks
+BaseScene ..> EnemyShotRequest : creates enemy attacks
 
-EnemyComponent --> EnemyShotRequest : ConsumeShotRequests()
-EnemyShotRequest --> BaseScene : enemy projectile creation request
+EnemySpawnRequest "0..*" --* "1" EnemySpawnUpdateResult : enemyRequests
+EnemySpawnSystem ..> EnemySpawnUpdateResult : returns from Update()
+BaseScene ..> EnemySpawnUpdateResult : handles spawn / boss / clear
+CombatSystem ..> PlayerProjectileHitResult : returns hit / damage / defeat
+BaseScene ..> PlayerProjectileHitResult : checks hit result
+LootDropService ..> LootDropResult : returns experience / item / boss reward
+BaseScene ..> LootDropResult : creates drops
 
-BaseScene --> EnemySpawnSystem : SceneWorld + selection state
-EnemySpawnSystem --> EnemySpawnUpdateResult : Update() result
-EnemySpawnUpdateResult *-- EnemySpawnRequest
-EnemySpawnUpdateResult --> BaseScene : spawn / boss / clear requests
-
-BaseScene --> CombatSystem : SceneWorld + projectile Entity
-CombatSystem --> PlayerProjectileHitResult : hit result
-PlayerProjectileHitResult --> BaseScene : damage / defeat notification
-
-BaseScene --> LootDropService : EnemyComponent + death position
-LootDropService --> LootDropResult : Roll() result
-LootDropResult --> BaseScene : experience / item / boss reward requests
-
-GameplaySession --> StageResultData : MakeResultData()
-StageResultData --> BaseScene : session result
-BaseScene --> SceneManager : SetStageResultData()
-
-BaseScene --> GameplayHud : PlayerComponent + money
-BaseScene --> SceneWorld : unique_ptr Entity
-PlayerStats --> BaseScene : player definition
-EnemyStats --> BaseScene : enemy definition
+GameplaySession ..> StageResultData : returns run statistics
+BaseScene ..> StageResultData : adds equipment data
+GamePlayScene --> SceneManager : SetStageResultData(result)
+SceneManager *-- StageResultData : stores a copy
+ResultScene ..> StageResultData : reads result from SceneManager
+BaseScene ..> PlayerStats : applies player definition
+BaseScene ..> EnemyStats : applies enemy definition
 ```
 
 ### 受け渡し内容一覧
@@ -395,7 +400,8 @@ EnemyStats --> BaseScene : enemy definition
 | `BaseScene` | `LootDropService` | 撃破された `EnemyComponent` と座標 | 敵設定に基づくドロップ抽選を依頼する |
 | `LootDropService` | `BaseScene` | `LootDropResult` | 経験値、アイテム、ボス報酬の生成要求を返す |
 | `GameplaySession` | `BaseScene` | `StageResultData` | クリア状態、撃破数、獲得金、生存時間を確定する |
-| `BaseScene` | `SceneManager` | 装備情報を加えた `StageResultData` | シーン切り替え後も戦績を保持し、リザルト画面へ引き継ぐ |
+| `GamePlayScene` | `SceneManager` | `BaseScene` が組み立てた `StageResultData` | シーン切り替え後も戦績を保持する |
+| `SceneManager` | `ResultScene` | `const StageResultData&` | 戦績と最終装備をリザルト画面に表示する |
 | `BaseScene` | `GameplayHud` | `PlayerComponent*`、獲得金、表示可否 | HP、経験値、装備、獲得金を表示する |
 | `BaseScene` | `SceneWorld` | `unique_ptr<Entity>` | 生成したEntityの所有権をSceneWorldへ移す |
 | Repository群 | `BaseScene` / Assembler群 | `PlayerStats`、`EnemyStats`、攻撃定義 | JSONの保存データを実行時Componentへ反映する |
@@ -413,8 +419,9 @@ EnemyStats --> BaseScene : enemy definition
 
 - `<|--`：継承
 - `<|..`：インターフェース実装
-- `*--`：合成。接続元が接続先の寿命を所有する
+- `*--` / `--*`：合成。黒菱形を付けた側が全体を表す。たとえば `EnemySpawnUpdateResult` が `EnemySpawnRequest` を0件以上保持する
 - `-->`：利用・参照。接続先の所有権は持たない
+- `..>`：依存。矢印の先の型を処理中、引数、戻り値などで使用する
 
 このプロジェクトのクラス設計を説明する場合は、最初に
 `Game → SceneManager → BaseScene → SceneWorld → Entity → EntityComponent`

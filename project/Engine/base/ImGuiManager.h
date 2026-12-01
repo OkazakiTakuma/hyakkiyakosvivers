@@ -65,6 +65,7 @@ public:
 	/// 現在の状態をもとに描画処理を行います。
 	/// </summary>
 	void Draw();
+	void DrawPlatformWindows();
 	bool ConsumeDroppedAsset(DroppedAssetPayload& outPayload);
 	std::vector<std::string> GetAvailableFontNames() const;
 	ImFont* GetFont(const std::string& fontName) const;
@@ -131,7 +132,7 @@ private:
 	bool restartRequested_ = false;
 	std::future<int> cppBuildFuture_;
 	std::filesystem::path rebuiltExecutablePath_;
-	std::string hotReloadStatus_ = "Ready";
+	std::string hotReloadStatus_ = "待機中";
 	std::string hotReloadError_;
 	// 初回走査では現在時刻を基準値として登録し、2回目以降の差分だけを変更とみなす。
 	std::unordered_map<std::string, std::filesystem::file_time_type> shaderTimestamps_;

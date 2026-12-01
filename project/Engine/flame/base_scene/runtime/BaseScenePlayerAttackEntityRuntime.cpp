@@ -525,6 +525,9 @@ PlayerProjectileHitResult CombatSystem::ResolvePlayerProjectileHit(
 		enemy->ApplyKnockback(knockbackDirection, projectile->GetKnockback());
 	}
 	projectile->RegisterHitObject(enemyObject);
+	if (enemy->BlocksPiercing()) {
+		projectile->Expire();
+	}
 	result.hit = true;
 	result.enemyDefeated = enemy->GetCurrentHealth() <= 0.0f;
 	return result;

@@ -309,6 +309,9 @@
     <ClCompile Include="Engine\flame\repositories\PlayerStatusRepository.cpp">
       <Filter>Engine\flame\repositories</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\flame\repositories\EnemyWaveRepository.cpp">
+      <Filter>Engine\flame\repositories</Filter>
+    </ClCompile>
 	<ClCompile Include="Engine\flame\repositories\ParticlePresetRepository.cpp">
 	  <Filter>Engine\flame\repositories</Filter>
 	</ClCompile>
@@ -581,6 +584,9 @@
     <ClInclude Include="Engine\flame\repositories\EnemyStatusRepository.h">
       <Filter>Engine\flame\repositories</Filter>
     </ClInclude>
+    <ClInclude Include="Engine\flame\repositories\EnemyWaveRepository.h">
+      <Filter>Engine\flame\repositories</Filter>
+    </ClInclude>
     <ClInclude Include="Engine\flame\repositories\PlayerStatusRepository.h">
       <Filter>Engine\flame\repositories</Filter>
     </ClInclude>
@@ -599,6 +605,9 @@
 	<ClInclude Include="Engine\flame\data\EnemyStatsData.h">
 	  <Filter>Engine\flame\data</Filter>
 	</ClInclude>
+    <ClInclude Include="Engine\flame\data\EnemyWaveData.h">
+      <Filter>Engine\flame\data</Filter>
+    </ClInclude>
 	<ClInclude Include="Engine\flame\services\PlayerStatsCalculator.h">
 	  <Filter>Engine\flame\services</Filter>
 	</ClInclude>

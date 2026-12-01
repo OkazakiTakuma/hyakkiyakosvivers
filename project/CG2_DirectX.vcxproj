@@ -182,6 +182,7 @@ copy  "$(WindowsSdkDir)bin\$(TargetPlatFormVersion)\x64\dxil.dll" "$(TargetDir)d
 	<ClCompile Include="Engine\flame\base_scene\runtime\SceneWorld.cpp" />
 	<ClCompile Include="Engine\flame\base_scene\serialization\SceneSerializer.cpp" />
 	<ClCompile Include="Engine\flame\base_scene\runtime\EnemySpawnSystem.cpp" />
+    <ClCompile Include="Engine\flame\repositories\EnemyWaveRepository.cpp" />
 	<ClCompile Include="Engine\flame\services\LootDropService.cpp" />
     <ClCompile Include="Engine\flame\base_scene\editor\BaseSceneEditor.cpp" />
     <ClCompile Include="Engine\flame\base_scene\editor\BaseSceneEnemyEditor.cpp" />
@@ -404,12 +405,14 @@ copy  "$(WindowsSdkDir)bin\$(TargetPlatFormVersion)\x64\dxil.dll" "$(TargetDir)d
     <ClInclude Include="Engine\flame\helpers\CollisionSpatialGrid.h" />
     <ClInclude Include="Engine\flame\helpers\BaseSceneEditorGeometry.h" />
     <ClInclude Include="Engine\flame\repositories\EnemyStatusRepository.h" />
+    <ClInclude Include="Engine\flame\repositories\EnemyWaveRepository.h" />
     <ClInclude Include="Engine\flame\repositories\PlayerStatusRepository.h" />
 	<ClInclude Include="Engine\flame\data\PlayerStatsData.h" />
 	<ClInclude Include="Engine\flame\data\PlayerStatusItemDefinition.h" />
 	<ClInclude Include="Engine\flame\data\PlayerAttackDefinition.h" />
 	<ClInclude Include="Engine\flame\data\ParticlePresetData.h" />
 	<ClInclude Include="Engine\flame\data\EnemyStatsData.h" />
+    <ClInclude Include="Engine\flame\data\EnemyWaveData.h" />
 	<ClInclude Include="Engine\flame\services\PlayerStatsCalculator.h" />
 	<ClInclude Include="Engine\flame\services\PlayerAttackAssembler.h" />
     <ClInclude Include="Engine\flame\services\PlayerAssembler.h" />

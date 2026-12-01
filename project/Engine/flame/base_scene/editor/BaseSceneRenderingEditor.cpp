@@ -27,7 +27,7 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 	}
 
 	ImGui::Separator();
-	ImGui::Text("ParticleEmitterComponent");
+	ImGui::Text("パーティクルエミッター");
 
 	const std::vector<std::string> particlePresets = ParticlePresetRepository::LoadNames();
 	if (!particlePresets.empty()) {
@@ -41,8 +41,8 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 			presetLabels.push_back(presetName.c_str());
 		}
 
-		ImGui::Combo("Preset", &selectedParticlePresetIndex_, presetLabels.data(), static_cast<int>(presetLabels.size()));
-		if (ImGui::Button("Apply Preset")) {
+		ImGui::Combo("プリセット", &selectedParticlePresetIndex_, presetLabels.data(), static_cast<int>(presetLabels.size()));
+		if (ImGui::Button("プリセットを適用")) {
 			ParticlePresetData preset;
 			// JSONに無い項目は現在値を維持し、旧プリセットも同じ見た目で適用する。
 			CaptureParticlePreset(emitter, preset);
@@ -51,7 +51,7 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 			}
 		}
 	} else {
-		ImGui::Text("No particle presets");
+		ImGui::Text("パーティクルプリセットがありません。");
 	}
 
 	if (particlePresetNameBuffer_[0] == '\0') {
@@ -60,8 +60,8 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 		std::memcpy(particlePresetNameBuffer_.data(), currentGroupName.data(), copyLength);
 		particlePresetNameBuffer_[copyLength] = '\0';
 	}
-	ImGui::InputText("Preset Name", particlePresetNameBuffer_.data(), particlePresetNameBuffer_.size());
-	if (ImGui::Button("Save Preset")) {
+	ImGui::InputText("プリセット名", particlePresetNameBuffer_.data(), particlePresetNameBuffer_.size());
+	if (ImGui::Button("プリセットを保存")) {
 		ParticlePresetData preset;
 		if (CaptureParticlePreset(emitter, preset)) {
 			ParticlePresetRepository::Save(particlePresetNameBuffer_.data(), preset);
@@ -78,28 +78,28 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 			}
 		}
 		std::vector<const char*> textureLabels = MakeLabelPointers(textures);
-		if (ImGui::Combo("Particle Texture", &textureIndex, textureLabels.data(), static_cast<int>(textureLabels.size()))) {
+		if (ImGui::Combo("パーティクルテクスチャ", &textureIndex, textureLabels.data(), static_cast<int>(textureLabels.size()))) {
 			emitter->SetTexture(textures[textureIndex]);
 		}
 	}
 
 	bool isActive = emitter->GetIsActive();
-	if (ImGui::Checkbox("Emitter Active", &isActive)) {
+	if (ImGui::Checkbox("エミッターを有効化", &isActive)) {
 		emitter->SetIsActive(isActive);
 	}
 
 	float frequency = emitter->GetFrequency();
-	if (ImGui::DragFloat("Emit Frequency", &frequency, 0.01f, 0.0f, 10.0f)) {
+	if (ImGui::DragFloat("放出間隔", &frequency, 0.01f, 0.0f, 10.0f)) {
 		emitter->SetFrequency(frequency);
 	}
 
 	ParticleEmitParam param = emitter->GetParam();
 	int count = static_cast<int>(param.count);
-	if (ImGui::DragInt("Emit Count", &count, 1.0f, 0, static_cast<int>(ParticleManager::kMaxParticle))) {
+	if (ImGui::DragInt("放出数", &count, 1.0f, 0, static_cast<int>(ParticleManager::kMaxParticle))) {
 		param.count = static_cast<uint32_t>(count);
 		emitter->SetParam(param);
 	}
-	if (ImGui::DragFloat("Life Time", &param.lifeTime, 0.01f, 0.01f, 30.0f)) {
+	if (ImGui::DragFloat("寿命（秒）", &param.lifeTime, 0.01f, 0.01f, 30.0f)) {
 		emitter->SetParam(param);
 	}
 	if (ImGui::DragFloat3("Particle Scale", &param.scale.x, 0.05f, 0.0f, 100.0f)) {
@@ -123,7 +123,7 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 	if (ImGui::DragFloat3("Base Rotate", &param.baseRotate.x, 0.05f, -10.0f, 10.0f)) {
 		emitter->SetParam(param);
 	}
-	if (ImGui::Checkbox("Random Rotate", &param.isRandomRotate)) {
+	if (ImGui::Checkbox("ランダム回転", &param.isRandomRotate)) {
 		emitter->SetParam(param);
 	}
 	if (ImGui::DragFloat3("Random Rotate Range", &param.randomRotateRange.x, 0.05f, 0.0f, 10.0f)) {
@@ -132,24 +132,24 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 	if (ImGui::DragFloat3("Random Scale", &param.randomScaleRange.x, 0.05f, 0.0f, 100.0f)) {
 		emitter->SetParam(param);
 	}
-	if (ImGui::Checkbox("Billboard", &param.isBillboard)) {
+	if (ImGui::Checkbox("ビルボード", &param.isBillboard)) {
 		emitter->SetParam(param);
 	}
-	if (ImGui::Checkbox("Vortex Motion", &param.isVortex)) {
+	if (ImGui::Checkbox("渦巻き運動", &param.isVortex)) {
 		emitter->SetParam(param);
 	}
 	// 渦運動を使わないエミッターでは専用項目を隠し、通常パーティクルの編集を簡潔に保つ。
 	if (param.isVortex) {
-		if (ImGui::DragFloat("Vortex Angular Speed", &param.vortexAngularSpeed, 0.1f, -30.0f, 30.0f)) {
+		if (ImGui::DragFloat("渦の角速度", &param.vortexAngularSpeed, 0.1f, -30.0f, 30.0f)) {
 			emitter->SetParam(param);
 		}
-		if (ImGui::DragFloat("Vortex Base Radius", &param.vortexBaseRadius, 0.05f, 0.0f, 100.0f)) {
+		if (ImGui::DragFloat("渦の下部半径", &param.vortexBaseRadius, 0.05f, 0.0f, 100.0f)) {
 			emitter->SetParam(param);
 		}
-		if (ImGui::DragFloat("Vortex Top Radius", &param.vortexTopRadius, 0.05f, 0.0f, 100.0f)) {
+		if (ImGui::DragFloat("渦の上部半径", &param.vortexTopRadius, 0.05f, 0.0f, 100.0f)) {
 			emitter->SetParam(param);
 		}
-		if (ImGui::DragFloat("Vortex Height", &param.vortexHeight, 0.05f, 0.01f, 100.0f)) {
+		if (ImGui::DragFloat("渦の高さ", &param.vortexHeight, 0.05f, 0.01f, 100.0f)) {
 			emitter->SetParam(param);
 		}
 	}
@@ -162,18 +162,18 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 	emitter->SetParam(param);
 
 	int meshType = static_cast<int>(emitter->GetMeshType());
-	const char* meshTypeLabels[] = {"Quad", "Ring", "Cylinder"};
-	if (ImGui::Combo("Mesh Type", &meshType, meshTypeLabels, _countof(meshTypeLabels))) {
+	const char* meshTypeLabels[] = {"四角形", "リング", "円柱"};
+	if (ImGui::Combo("メッシュの種類", &meshType, meshTypeLabels, _countof(meshTypeLabels))) {
 		emitter->SetMeshType(static_cast<ParticleMeshType>(meshType));
 	}
 
 	int blendMode = static_cast<int>(emitter->GetBlendMode());
-	const char* blendModeLabels[] = {"None", "Normal", "Add", "Subtract", "Multiply", "Screen"};
-	if (ImGui::Combo("Blend Mode", &blendMode, blendModeLabels, _countof(blendModeLabels))) {
+	const char* blendModeLabels[] = {"なし", "通常", "加算", "減算", "乗算", "スクリーン"};
+	if (ImGui::Combo("合成モード", &blendMode, blendModeLabels, _countof(blendModeLabels))) {
 		emitter->SetBlendMode(static_cast<BlendMode>(blendMode));
 	}
 
-	if (ImGui::Button("Test Emit")) {
+	if (ImGui::Button("試しに放出")) {
 		emitter->Emit();
 	}
 #else
@@ -193,20 +193,20 @@ void BaseScene::DrawPointLightInspector(Entity* selectedObject) {
 	PointLightComponent* pointLight = selectedObject->GetComponent<PointLightComponent>();
 	ImGui::Separator();
 	if (!pointLight) {
-		if (ImGui::Button("Create Point Light EntityComponent")) {
+		if (ImGui::Button("点光源を追加")) {
 			selectedObject->AddComponent<PointLightComponent>();
 		}
 		return;
 	}
 
-	ImGui::Text("PointLightComponent");
-	if (ImGui::Button("Destroy Point Light EntityComponent")) {
+	ImGui::Text("点光源");
+	if (ImGui::Button("点光源を削除")) {
 		selectedObject->RemoveComponent<PointLightComponent>();
 		return;
 	}
 
 	bool useMaterialColor = pointLight->GetUseMaterialEmissionColor();
-	if (ImGui::Checkbox("Use Material Emission Color", &useMaterialColor)) {
+	if (ImGui::Checkbox("マテリアルの発光色を使用", &useMaterialColor)) {
 		pointLight->SetUseMaterialEmissionColor(useMaterialColor);
 	}
 	Vector4 color = pointLight->GetColor();
@@ -214,15 +214,15 @@ void BaseScene::DrawPointLightInspector(Entity* selectedObject) {
 		pointLight->SetColor(color);
 	}
 	float intensity = pointLight->GetIntensity();
-	if (ImGui::DragFloat("Light Intensity", &intensity, 0.05f, 0.0f, 100.0f)) {
+	if (ImGui::DragFloat("光の強度", &intensity, 0.05f, 0.0f, 100.0f)) {
 		pointLight->SetIntensity(intensity);
 	}
 	float radius = pointLight->GetRadius();
-	if (ImGui::DragFloat("Light Radius", &radius, 0.1f, 0.01f, 1000.0f)) {
+	if (ImGui::DragFloat("光の半径", &radius, 0.1f, 0.01f, 1000.0f)) {
 		pointLight->SetRadius(radius);
 	}
 	float decay = pointLight->GetDecay();
-	if (ImGui::DragFloat("Light Decay", &decay, 0.01f, 0.0f, 10.0f)) {
+	if (ImGui::DragFloat("光の減衰", &decay, 0.01f, 0.0f, 10.0f)) {
 		pointLight->SetDecay(decay);
 	}
 	Vector3 positionOffset = pointLight->GetPositionOffset();
@@ -246,14 +246,14 @@ void BaseScene::DrawGlowBillboardInspector(Entity* selectedObject) {
 	GlowBillboardComponent* glow = selectedObject->GetComponent<GlowBillboardComponent>();
 	ImGui::Separator();
 	if (!glow) {
-		if (ImGui::Button("Create Glow Billboard EntityComponent")) {
+		if (ImGui::Button("発光ビルボードを追加")) {
 			selectedObject->AddComponent<GlowBillboardComponent>();
 		}
 		return;
 	}
 
-	ImGui::Text("GlowBillboardComponent");
-	if (ImGui::Button("Destroy Glow Billboard EntityComponent")) {
+	ImGui::Text("発光ビルボード");
+	if (ImGui::Button("発光ビルボードを削除")) {
 		selectedObject->RemoveComponent<GlowBillboardComponent>();
 		return;
 	}
@@ -269,30 +269,30 @@ void BaseScene::DrawGlowBillboardInspector(Entity* selectedObject) {
 	}
 
 	float innerSize = glow->GetInnerSize();
-	if (ImGui::DragFloat("Halo Inner Size", &innerSize, 0.05f, 0.01f, 1000.0f)) {
+	if (ImGui::DragFloat("光輪の内側の大きさ", &innerSize, 0.05f, 0.01f, 1000.0f)) {
 		glow->SetInnerSize(innerSize);
 	}
 	float outerSize = glow->GetOuterSize();
-	if (ImGui::DragFloat("Halo Outer Size", &outerSize, 0.05f, 0.01f, 1000.0f)) {
+	if (ImGui::DragFloat("光輪の外側の大きさ", &outerSize, 0.05f, 0.01f, 1000.0f)) {
 		glow->SetOuterSize(outerSize);
 	}
 
 	float innerIntensity = glow->GetInnerIntensity();
-	if (ImGui::DragFloat("Halo Inner Intensity", &innerIntensity, 0.005f, 0.0f, 4.0f)) {
+	if (ImGui::DragFloat("光輪の内側の強度", &innerIntensity, 0.005f, 0.0f, 4.0f)) {
 		glow->SetInnerIntensity(innerIntensity);
 	}
 	float outerIntensity = glow->GetOuterIntensity();
-	if (ImGui::DragFloat("Halo Outer Intensity", &outerIntensity, 0.005f, 0.0f, 4.0f)) {
+	if (ImGui::DragFloat("光輪の外側の強度", &outerIntensity, 0.005f, 0.0f, 4.0f)) {
 		glow->SetOuterIntensity(outerIntensity);
 	}
 
 	// 脈動量を小さく保つと、魔法球ではなく静かな夕日の揺らぎとして見える。
 	float pulseAmount = glow->GetPulseAmount();
-	if (ImGui::DragFloat("Halo Pulse Amount", &pulseAmount, 0.001f, 0.0f, 0.5f)) {
+	if (ImGui::DragFloat("光輪の明滅幅", &pulseAmount, 0.001f, 0.0f, 0.5f)) {
 		glow->SetPulseAmount(pulseAmount);
 	}
 	float pulseSpeed = glow->GetPulseSpeed();
-	if (ImGui::DragFloat("Halo Pulse Speed", &pulseSpeed, 0.01f, 0.0f, 20.0f)) {
+	if (ImGui::DragFloat("光輪の明滅速度", &pulseSpeed, 0.01f, 0.0f, 20.0f)) {
 		glow->SetPulseSpeed(pulseSpeed);
 	}
 
@@ -318,24 +318,24 @@ void BaseScene::DrawOBBColliderInspector(Entity* selectedObject) {
 	SphereColliderComponent* sphereCollider = selectedObject->GetComponent<SphereColliderComponent>();
 	ImGui::Separator();
 	if (!collider) {
-		if (ImGui::Button("Create OBB Collider")) {
+		if (ImGui::Button("OBBコライダーを追加")) {
 			selectedObject->AddComponent<OBBColliderComponent>();
 		}
 	} else {
-		ImGui::Text("OBBColliderComponent");
-		if (ImGui::Button("Destroy OBB Collider")) {
+		ImGui::Text("OBBコライダー");
+		if (ImGui::Button("OBBコライダーを削除")) {
 			selectedObject->RemoveComponent<OBBColliderComponent>();
 			collider = nullptr;
 		}
 	}
 
 	if (!sphereCollider) {
-		if (ImGui::Button("Create Sphere Collider")) {
+		if (ImGui::Button("球コライダーを追加")) {
 			selectedObject->AddComponent<SphereColliderComponent>();
 		}
 	} else {
-		ImGui::Text("SphereColliderComponent");
-		if (ImGui::Button("Destroy Sphere Collider")) {
+		ImGui::Text("球コライダー");
+		if (ImGui::Button("球コライダーを削除")) {
 			selectedObject->RemoveComponent<SphereColliderComponent>();
 			sphereCollider = nullptr;
 		}
@@ -347,7 +347,7 @@ void BaseScene::DrawOBBColliderInspector(Entity* selectedObject) {
 
 	if (collider) {
 		ImGui::Separator();
-		ImGui::Text("OBB Settings");
+		ImGui::Text("OBB設定");
 		Vector3 centerOffset = collider->GetCenterOffset();
 		if (ImGui::DragFloat3("OBB Center", &centerOffset.x, 0.05f)) {
 			collider->SetCenterOffset(centerOffset);
@@ -363,44 +363,44 @@ void BaseScene::DrawOBBColliderInspector(Entity* selectedObject) {
 		}
 
 		bool isDrawDebug = collider->GetDrawDebug();
-		if (ImGui::Checkbox("Draw OBB Collider", &isDrawDebug)) {
+		if (ImGui::Checkbox("OBBコライダーを表示", &isDrawDebug)) {
 			collider->SetDrawDebug(isDrawDebug);
 		}
 		// 有効にすると、衝突時にこの OBB のオーナーを重なり分だけ押し戻します。
 		bool isPushBackEnabled = collider->GetPushBackEnabled();
-		if (ImGui::Checkbox("OBB Push Back", &isPushBackEnabled)) {
+		if (ImGui::Checkbox("OBBで押し戻す", &isPushBackEnabled)) {
 			collider->SetPushBackEnabled(isPushBackEnabled);
 		}
 		bool playerOnly = collider->GetPlayerOnly();
-		if (ImGui::Checkbox("OBB Player Only", &playerOnly)) {
+		if (ImGui::Checkbox("プレイヤーのみ判定", &playerOnly)) {
 			collider->SetPlayerOnly(playerOnly);
 		}
-		ImGui::Text("OBB Collision: %s", collider->IsColliding() ? "Hit" : "None");
+		ImGui::Text("OBBの衝突：%s", collider->IsColliding() ? "衝突あり" : "なし");
 	}
 
 	if (sphereCollider) {
 		ImGui::Separator();
-		ImGui::Text("Sphere Settings");
+		ImGui::Text("球コライダー設定");
 		Vector3 centerOffset = sphereCollider->GetCenterOffset();
 		if (ImGui::DragFloat3("Sphere Center", &centerOffset.x, 0.05f)) {
 			sphereCollider->SetCenterOffset(centerOffset);
 		}
 
 		float radius = sphereCollider->GetRadius();
-		if (ImGui::DragFloat("Sphere Radius", &radius, 0.05f, 0.0f, 1000.0f)) {
+		if (ImGui::DragFloat("球の半径", &radius, 0.05f, 0.0f, 1000.0f)) {
 			sphereCollider->SetRadius(radius);
 		}
 
 		bool isDrawDebug = sphereCollider->GetDrawDebug();
-		if (ImGui::Checkbox("Draw Sphere Collider", &isDrawDebug)) {
+		if (ImGui::Checkbox("球コライダーを表示", &isDrawDebug)) {
 			sphereCollider->SetDrawDebug(isDrawDebug);
 		}
 		// 有効にすると、衝突時にこの Sphere のオーナーを重なり分だけ押し戻します。
 		bool isPushBackEnabled = sphereCollider->GetPushBackEnabled();
-		if (ImGui::Checkbox("Sphere Push Back", &isPushBackEnabled)) {
+		if (ImGui::Checkbox("球で押し戻す", &isPushBackEnabled)) {
 			sphereCollider->SetPushBackEnabled(isPushBackEnabled);
 		}
-		ImGui::Text("Sphere Collision: %s", sphereCollider->IsColliding() ? "Hit" : "None");
+		ImGui::Text("球の衝突：%s", sphereCollider->IsColliding() ? "衝突あり" : "なし");
 	}
 #else
 	(void)selectedObject;
@@ -418,25 +418,25 @@ void BaseScene::DrawCameraInspector(Entity* selectedObject) {
 	}
 
 	ImGui::Separator();
-	ImGui::Text("CameraComponent");
+	ImGui::Text("カメラ");
 
 	const bool isActive = selectedObject->GetName() == sceneEditorState_.GetActiveCameraName();
 	if (isActive) {
-		ImGui::Text("Active Camera");
-	} else if (ImGui::Button("Set Active Camera")) {
+		ImGui::Text("使用中のカメラ");
+	} else if (ImGui::Button("使用するカメラに設定")) {
 		SetActiveCameraObject(selectedObject);
 	}
 
 	float fovY = cameraComponent->GetFovY();
-	if (ImGui::SliderAngle("FOV", &fovY, 1.0f, 120.0f)) {
+	if (ImGui::SliderAngle("視野角", &fovY, 1.0f, 120.0f)) {
 		cameraComponent->SetFovY(fovY);
 	}
 	float nearClip = cameraComponent->GetNearClip();
-	if (ImGui::DragFloat("Near Clip", &nearClip, 0.01f, 0.001f, 100.0f)) {
+	if (ImGui::DragFloat("近クリップ距離", &nearClip, 0.01f, 0.001f, 100.0f)) {
 		cameraComponent->SetNearClip(nearClip);
 	}
 	float farClip = cameraComponent->GetFarClip();
-	if (ImGui::DragFloat("Far Clip", &farClip, 1.0f, 1.0f, 10000.0f)) {
+	if (ImGui::DragFloat("遠クリップ距離", &farClip, 1.0f, 1.0f, 10000.0f)) {
 		cameraComponent->SetFarClip(farClip);
 	}
 	Vector3 localOffset = cameraComponent->GetLocalOffset();
@@ -448,18 +448,18 @@ void BaseScene::DrawCameraInspector(Entity* selectedObject) {
 		cameraComponent->SetFollowOffset(followOffset);
 	}
 	bool overrideRotationEnabled = cameraComponent->GetOverrideRotationEnabled();
-	if (ImGui::Checkbox("Use Fixed Camera Rotation", &overrideRotationEnabled)) {
+	if (ImGui::Checkbox("カメラの回転を固定", &overrideRotationEnabled)) {
 		cameraComponent->SetOverrideRotationEnabled(overrideRotationEnabled);
 	}
 	Vector3 overrideRotation = cameraComponent->GetOverrideRotation();
 	bool overrideRotationChanged = false;
-	overrideRotationChanged |= ImGui::SliderAngle("Fixed Rotate X", &overrideRotation.x, -180.0f, 180.0f);
-	overrideRotationChanged |= ImGui::SliderAngle("Fixed Rotate Y", &overrideRotation.y, -180.0f, 180.0f);
-	overrideRotationChanged |= ImGui::SliderAngle("Fixed Rotate Z", &overrideRotation.z, -180.0f, 180.0f);
+	overrideRotationChanged |= ImGui::SliderAngle("固定X回転", &overrideRotation.x, -180.0f, 180.0f);
+	overrideRotationChanged |= ImGui::SliderAngle("固定Y回転", &overrideRotation.y, -180.0f, 180.0f);
+	overrideRotationChanged |= ImGui::SliderAngle("固定Z回転", &overrideRotation.z, -180.0f, 180.0f);
 	if (overrideRotationChanged) {
 		cameraComponent->SetOverrideRotation(overrideRotation);
 	}
-	if (ImGui::Button("Set Top Down View")) {
+	if (ImGui::Button("真上からの視点に設定")) {
 		cameraComponent->SetLocalOffset({0.0f, 15.0f, 0.0f});
 		cameraComponent->SetFollowOffset({0.0f, 15.0f, 0.0f});
 		cameraComponent->SetOverrideRotationEnabled(true);
@@ -469,7 +469,7 @@ void BaseScene::DrawCameraInspector(Entity* selectedObject) {
 	}
 
 	std::vector<std::string> linkLabels;
-	linkLabels.push_back("None");
+	linkLabels.push_back("なし");
 	int currentLinkIndex = 0;
 	for (const auto& object : sceneObjects_) {
 		if (object.get() == selectedObject) {
@@ -487,7 +487,7 @@ void BaseScene::DrawCameraInspector(Entity* selectedObject) {
 		linkLabelPtrs.push_back(label.c_str());
 	}
 
-	if (ImGui::Combo("Follow Object", &currentLinkIndex, linkLabelPtrs.data(), static_cast<int>(linkLabelPtrs.size()))) {
+	if (ImGui::Combo("追従対象", &currentLinkIndex, linkLabelPtrs.data(), static_cast<int>(linkLabelPtrs.size()))) {
 		if (currentLinkIndex == 0) {
 			cameraComponent->SetFollowTarget(nullptr);
 		} else {
@@ -611,13 +611,13 @@ void SceneEditorSkyBox::Load(const std::string& textureFilePath) {
 
 void SceneEditorSkyBox::DrawControls() {
 #ifdef USE_IMGUI
-	if (!ImGui::CollapsingHeader("SkyBox", ImGuiTreeNodeFlags_DefaultOpen)) {
+	if (!ImGui::CollapsingHeader("スカイボックス###SkyBox", ImGuiTreeNodeFlags_DefaultOpen)) {
 		return;
 	}
 
 	AtmosphereSettings& atmosphere = AtmosphereSystem::GetInstance()->GetSettings();
-	ImGui::TextUnformatted("Procedural Atmosphere");
-	ImGui::Checkbox("Enable Atmosphere", &atmosphere.enabled);
+	ImGui::TextUnformatted("プロシージャル大気");
+	ImGui::Checkbox("大気表現を有効化", &atmosphere.enabled);
 	if (!atmosphere.enabled) {
 		ImGui::BeginDisabled();
 	}
@@ -625,29 +625,29 @@ void SceneEditorSkyBox::DrawControls() {
 	if (ImGui::DragFloat3("Sun Direction", &atmosphere.sunDirection.x, 0.005f, -1.0f, 1.0f)) {
 		atmosphere.sunDirection = Normalize(atmosphere.sunDirection);
 	}
-	ImGui::SliderFloat("Sun Angular Radius", &atmosphere.sunAngularRadius, 0.002f, 0.06f, "%.3f");
-	ImGui::SliderFloat("Sun HDR Intensity", &atmosphere.sunIntensity, 0.0f, 30.0f);
+	ImGui::SliderFloat("太陽の視半径", &atmosphere.sunAngularRadius, 0.002f, 0.06f, "%.3f");
+	ImGui::SliderFloat("太陽のHDR輝度", &atmosphere.sunIntensity, 0.0f, 30.0f);
 	ImGui::ColorEdit3("Rayleigh Color", &atmosphere.rayleighColor.x);
-	ImGui::SliderFloat("Rayleigh Strength", &atmosphere.rayleighStrength, 0.0f, 4.0f);
+	ImGui::SliderFloat("レイリー散乱の強度", &atmosphere.rayleighStrength, 0.0f, 4.0f);
 	ImGui::ColorEdit3("Mie Color", &atmosphere.mieColor.x);
-	ImGui::SliderFloat("Mie Strength", &atmosphere.mieStrength, 0.0f, 0.5f);
-	ImGui::SliderFloat("Mie Directionality", &atmosphere.mieG, 0.0f, 0.98f);
-	ImGui::SliderFloat("Atmosphere Density", &atmosphere.atmosphereDensity, 0.0f, 4.0f);
+	ImGui::SliderFloat("ミー散乱の強度", &atmosphere.mieStrength, 0.0f, 0.5f);
+	ImGui::SliderFloat("ミー散乱の方向性", &atmosphere.mieG, 0.0f, 0.98f);
+	ImGui::SliderFloat("大気の密度", &atmosphere.atmosphereDensity, 0.0f, 4.0f);
 	ImGui::ColorEdit3("Horizon Fog Color", &atmosphere.horizonColor.x);
-	ImGui::SliderFloat("Distance Fog Density", &atmosphere.distanceFogDensity, 0.0f, 0.08f, "%.3f");
-	ImGui::SliderFloat("Height Fog Density", &atmosphere.heightFogDensity, 0.0f, 1.0f);
-	ImGui::SliderFloat("Aerial Perspective", &atmosphere.aerialPerspectiveStrength, 0.0f, 2.0f);
+	ImGui::SliderFloat("距離による霧の密度", &atmosphere.distanceFogDensity, 0.0f, 0.08f, "%.3f");
+	ImGui::SliderFloat("高さによる霧の密度", &atmosphere.heightFogDensity, 0.0f, 1.0f);
+	ImGui::SliderFloat("空気遠近法", &atmosphere.aerialPerspectiveStrength, 0.0f, 2.0f);
 	if (!atmosphere.enabled) {
 		ImGui::EndDisabled();
 	}
 	ImGui::Separator();
 
-	ImGui::Checkbox("Enable SkyBox", &enabled_);
+	ImGui::Checkbox("スカイボックスを有効化", &enabled_);
 
 	const std::vector<std::string> ddsTextures = CollectResourceDdsTexturePaths();
 	if (ddsTextures.empty()) {
-		ImGui::Text("No DDS textures in Resources");
-		if (ImGui::Button("Clear SkyBox")) {
+		ImGui::Text("Resources内にDDSテクスチャがありません。");
+		if (ImGui::Button("スカイボックスをクリア")) {
 			Load("");
 			enabled_ = false;
 		}
@@ -667,22 +667,22 @@ void SceneEditorSkyBox::DrawControls() {
 	}
 
 	std::vector<const char*> textureLabels = MakeLabelPointers(ddsTextures);
-	ImGui::Combo("DDS Texture", &selectedTextureIndex_, textureLabels.data(), static_cast<int>(textureLabels.size()));
+	ImGui::Combo("DDSテクスチャ", &selectedTextureIndex_, textureLabels.data(), static_cast<int>(textureLabels.size()));
 
-	if (ImGui::Button("Create SkyBox")) {
+	if (ImGui::Button("スカイボックスを作成")) {
 		Load(ddsTextures[selectedTextureIndex_]);
 		enabled_ = true;
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("Remove SkyBox")) {
+	if (ImGui::Button("スカイボックスを削除")) {
 		Load("");
 		enabled_ = false;
 	}
 
 	if (!textureFilePath_.empty()) {
-		ImGui::Text("Current: %s", textureFilePath_.c_str());
+		ImGui::Text("現在：%s", textureFilePath_.c_str());
 	} else {
-		ImGui::Text("Current: None");
+		ImGui::Text("現在：なし");
 	}
 #endif
 }

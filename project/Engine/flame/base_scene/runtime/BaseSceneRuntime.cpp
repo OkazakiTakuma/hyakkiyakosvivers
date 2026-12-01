@@ -242,11 +242,11 @@ void BaseScene::UpdateEnemySpawning() {
 	for (const EnemySpawnRequest& request : updateResult.enemyRequests) {
 		Vector3 spawnPosition = request.position;
 		// ステージ2では画面外の生成候補も上下の壁より内側へ収める。
-		if (sceneManager_ && sceneManager_->GetSelectedGameplayStageId() == "stage2") {
+		if (!request.waveMember && sceneManager_ && sceneManager_->GetSelectedGameplayStageId() == "stage2") {
 			constexpr float kStage2SpawnLimitZ = 8.5f;
 			spawnPosition.z = std::clamp(spawnPosition.z, -kStage2SpawnLimitZ, kStage2SpawnLimitZ);
 		}
-		CreateRuntimeEnemy(request.enemyTypeName, spawnPosition, request.target, request.statMultipliers);
+		CreateRuntimeEnemy(request.enemyTypeName, spawnPosition, request.target, request.statMultipliers, request.waveMember);
 	}
 }
 

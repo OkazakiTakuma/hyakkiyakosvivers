@@ -30,6 +30,7 @@ void LineCommon::Initialize(DirectXCommon* dxCommon) {
 /// </summary>
 void LineCommon::Finalize() {
 	rootSignature.Reset();
+	filledTrianglePipelineState_.Reset();
 	for (auto& depthPipelineStates : graphicsPipelineStates) {
 		for (auto& pso : depthPipelineStates) {
 			pso.Reset();
@@ -47,6 +48,13 @@ void LineCommon::SetDraw(uint32_t blendMode, bool ignoreDepth) {
 	commandList->SetPipelineState(graphicsPipelineStates[ignoreDepth ? 1 : 0][blendMode].Get());
 	commandList->SetGraphicsRootSignature(rootSignature.Get());
 	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_LINELIST);
+}
+
+void LineCommon::SetDrawFilledTriangles() {
+	auto commandList = dxCommon_->GetCommandList();
+	commandList->SetPipelineState(filledTrianglePipelineState_.Get());
+	commandList->SetGraphicsRootSignature(rootSignature.Get());
+	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
 /// <summary>
@@ -120,6 +128,13 @@ void LineCommon::CreatePipelineState() {
 			IID_PPV_ARGS(&graphicsPipelineStates[depthMode][i])
 		);
 		assert(SUCCEEDED(hr));
+		if (depthMode == 0 && i == kBlendModeNormal) {
+			// 足元マーカーなどのベタ塗りも、深度テスト付き・深度書き込みなしで描く。
+			psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+			hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(
+				&psoDesc, IID_PPV_ARGS(filledTrianglePipelineState_.ReleaseAndGetAddressOf()));
+			assert(SUCCEEDED(hr));
+		}
 	}
 	}
 }

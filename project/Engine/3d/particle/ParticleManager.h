@@ -78,7 +78,7 @@ private:
 	struct ParticleGroup {
 		MaterialData material;
 		std::vector<Particle> particles;
-		uint32_t instanceSrvIndex = 0;
+		uint32_t instanceSrvIndex = SrvManager::kMaxSRVCount;
 		Microsoft::WRL::ComPtr<ID3D12Resource> instanceResource;
 		uint32_t instanceCount = 0;
 		ParticleForGPU* instanceDataPtr;

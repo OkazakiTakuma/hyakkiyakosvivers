@@ -275,16 +275,16 @@ void BaseScene::DeleteSelectedEditorObject() {
 /// </summary>
 void BaseScene::DrawEditorHierarchy() {
 #ifdef USE_IMGUI
-	ImGui::Begin("Component Manager");
+	ImGui::Begin("コンポーネント管理###Component Manager");
 
 	sceneEditorSkyBox_.DrawControls();
 	ImGui::Separator();
 	DrawEditorCameraSelector();
 	ImGui::Separator();
 
-	const char* createLabels[] = {"Empty", "Sphere", "Cylinder Capped", "Cylinder Open", "Sprite", "Text", "Model", "Animation Model", "Camera", "Point Light", "Particle Emitter", "Player", "Enemy Spawn Point", "Enemy"};
+	const char* createLabels[] = {"空のオブジェクト", "球", "ふた付き円柱", "ふたなし円柱", "スプライト", "テキスト", "モデル", "アニメーションモデル", "カメラ", "点光源", "パーティクルエミッター", "プレイヤー", "敵の出現地点", "敵"};
 	int createTypeIndex = static_cast<int>(createType_);
-	if (ImGui::Combo("Type", &createTypeIndex, createLabels, _countof(createLabels))) {
+	if (ImGui::Combo("種類", &createTypeIndex, createLabels, _countof(createLabels))) {
 		createType_ = static_cast<EditorCreateType>(createTypeIndex);
 	}
 
@@ -295,47 +295,47 @@ void BaseScene::DrawEditorHierarchy() {
 	if (createType_ == EditorCreateType::Sprite) {
 		const std::vector<std::string> textures = CollectResourceTexturePaths();
 		if (textures.empty()) {
-			ImGui::Text("No textures");
+			ImGui::Text("テクスチャがありません。");
 		} else {
 			if (selectedTextureIndex_ >= static_cast<int>(textures.size())) {
 				selectedTextureIndex_ = 0;
 			}
 			std::vector<const char*> textureLabels = MakeLabelPointers(textures);
-			ImGui::Combo("Texture", &selectedTextureIndex_, textureLabels.data(), static_cast<int>(textureLabels.size()));
+			ImGui::Combo("テクスチャ", &selectedTextureIndex_, textureLabels.data(), static_cast<int>(textureLabels.size()));
 		}
 	}
 	if (createType_ == EditorCreateType::LoadedModel) {
 		const std::vector<std::string> loadedModels = CollectLoadedModelNames(false);
 		if (loadedModels.empty()) {
-			ImGui::Text("No loaded models");
+			ImGui::Text("読み込み済みモデルがありません。");
 		} else {
 			if (selectedLoadedModelIndex_ >= static_cast<int>(loadedModels.size())) {
 				selectedLoadedModelIndex_ = 0;
 			}
 
 			std::vector<const char*> loadedModelLabels = MakeLabelPointers(loadedModels);
-			ImGui::Combo("Model", &selectedLoadedModelIndex_, loadedModelLabels.data(), static_cast<int>(loadedModelLabels.size()));
+			ImGui::Combo("モデル", &selectedLoadedModelIndex_, loadedModelLabels.data(), static_cast<int>(loadedModelLabels.size()));
 			selectedModelFilePath = loadedModels[selectedLoadedModelIndex_];
 		}
 	}
 	if (createType_ == EditorCreateType::AnimatedModel) {
 		const std::vector<std::string> loadedModels = CollectLoadedModelNames(true);
 		if (loadedModels.empty()) {
-			ImGui::Text("No loaded animation models");
+			ImGui::Text("読み込み済みのアニメーションモデルがありません。");
 		} else {
 			if (selectedAnimatedModelIndex_ >= static_cast<int>(loadedModels.size())) {
 				selectedAnimatedModelIndex_ = 0;
 			}
 
 			std::vector<const char*> loadedModelLabels = MakeLabelPointers(loadedModels);
-			ImGui::Combo("Animation Model", &selectedAnimatedModelIndex_, loadedModelLabels.data(), static_cast<int>(loadedModelLabels.size()));
+			ImGui::Combo("アニメーションモデル", &selectedAnimatedModelIndex_, loadedModelLabels.data(), static_cast<int>(loadedModelLabels.size()));
 			selectedModelFilePath = loadedModels[selectedAnimatedModelIndex_];
 		}
 	}
 	if (createType_ == EditorCreateType::ParticleEmitter) {
 		const std::vector<std::string> particlePresets = ParticlePresetRepository::LoadNames();
 		if (particlePresets.empty()) {
-			ImGui::Text("No particle presets");
+			ImGui::Text("パーティクルプリセットがありません。");
 		} else {
 			if (selectedParticlePresetIndex_ >= static_cast<int>(particlePresets.size())) {
 				selectedParticlePresetIndex_ = 0;
@@ -346,24 +346,24 @@ void BaseScene::DrawEditorHierarchy() {
 			for (const std::string& presetName : particlePresets) {
 				presetLabels.push_back(presetName.c_str());
 			}
-			ImGui::Combo("Particle Preset", &selectedParticlePresetIndex_, presetLabels.data(), static_cast<int>(presetLabels.size()));
+			ImGui::Combo("パーティクルプリセット", &selectedParticlePresetIndex_, presetLabels.data(), static_cast<int>(presetLabels.size()));
 			selectedParticlePresetName = particlePresets[selectedParticlePresetIndex_];
 		}
 	}
 	if (createType_ == EditorCreateType::Player) {
 		const std::vector<std::string> playerTypes = LoadPlayerTypeNames();
 		if (playerTypes.empty()) {
-			ImGui::Text("No player types");
+			ImGui::Text("プレイヤータイプがありません。");
 		} else {
 			if (selectedPlayerTypeIndex_ >= static_cast<int>(playerTypes.size())) {
 				selectedPlayerTypeIndex_ = 0;
 			}
 			std::vector<const char*> playerTypeLabels = MakeLabelPointers(playerTypes);
-			ImGui::Combo("Create Player Type", &selectedPlayerTypeIndex_, playerTypeLabels.data(), static_cast<int>(playerTypeLabels.size()));
+			ImGui::Combo("プレイヤータイプを作成", &selectedPlayerTypeIndex_, playerTypeLabels.data(), static_cast<int>(playerTypeLabels.size()));
 			selectedPlayerTypeName = playerTypes[selectedPlayerTypeIndex_];
 			const PlayerStats previewStats = LoadPlayerStats(selectedPlayerTypeName);
-			ImGui::Text("Model: %s", previewStats.modelFilePath.empty() ? "None" : previewStats.modelFilePath.c_str());
-			ImGui::Text("Health: %.1f  Attack: %.1f  Speed: %.3f",
+			ImGui::Text("モデル：%s", previewStats.modelFilePath.empty() ? "なし" : previewStats.modelFilePath.c_str());
+			ImGui::Text("HP：%.1f  攻撃力：%.1f  移動速度：%.3f",
 			    previewStats.baseHealth * (previewStats.health / 100.0f),
 			    previewStats.attack,
 			    previewStats.baseSpeed * (previewStats.speed / 100.0f));
@@ -372,18 +372,18 @@ void BaseScene::DrawEditorHierarchy() {
 	if (createType_ == EditorCreateType::Enemy) {
 		const std::vector<std::string> enemyTypes = LoadEnemyTypeNames();
 		if (enemyTypes.empty()) {
-			ImGui::Text("No enemy types");
+			ImGui::Text("敵の種類がありません。");
 		} else {
 			if (selectedEnemyTypeIndex_ >= static_cast<int>(enemyTypes.size())) {
 				selectedEnemyTypeIndex_ = 0;
 			}
 			std::vector<const char*> enemyTypeLabels = MakeLabelPointers(enemyTypes);
-			ImGui::Combo("Enemy Type", &selectedEnemyTypeIndex_, enemyTypeLabels.data(), static_cast<int>(enemyTypeLabels.size()));
+			ImGui::Combo("敵の種類", &selectedEnemyTypeIndex_, enemyTypeLabels.data(), static_cast<int>(enemyTypeLabels.size()));
 			selectedEnemyTypeName = enemyTypes[selectedEnemyTypeIndex_];
 		}
 	}
 
-	const char* createButtonLabel = createType_ == EditorCreateType::Player ? "Create Player" : "Create";
+	const char* createButtonLabel = createType_ == EditorCreateType::Player ? "プレイヤーを作成" : "作成";
 	if (ImGui::Button(createButtonLabel)) {
 		std::string createArgument = selectedModelFilePath;
 		if (createType_ == EditorCreateType::ParticleEmitter) {
@@ -400,18 +400,18 @@ void BaseScene::DrawEditorHierarchy() {
 	if (!canDelete) {
 		ImGui::BeginDisabled();
 	}
-	if (ImGui::Button("Delete")) {
+	if (ImGui::Button("削除")) {
 		DeleteSelectedEditorObject();
 	}
 	if (!canDelete) {
 		ImGui::EndDisabled();
 	}
 
-	if (ImGui::Button("Save Layout")) {
+	if (ImGui::Button("配置を保存")) {
 		SaveEditorObjects();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("Load Layout")) {
+	if (ImGui::Button("配置を読み込み")) {
 		LoadEditorObjects();
 	}
 
@@ -443,15 +443,15 @@ void BaseScene::DrawEditorHierarchy() {
 
 void BaseScene::DrawEditorProjectAssets() {
 #ifdef USE_IMGUI
-	if (!ImGui::Begin("Project")) {
+	if (!ImGui::Begin("プロジェクト###Project")) {
 		ImGui::End();
 		return;
 	}
 
-	if (ImGui::CollapsingHeader("Loaded Models", ImGuiTreeNodeFlags_DefaultOpen)) {
+	if (ImGui::CollapsingHeader("読み込み済みモデル###Loaded Models", ImGuiTreeNodeFlags_DefaultOpen)) {
 		const std::vector<std::string> loadedModels = CollectAllLoadedModelNames();
 		if (loadedModels.empty()) {
-			ImGui::Text("No loaded models");
+			ImGui::Text("読み込み済みモデルがありません。");
 		}
 		for (const std::string& modelName : loadedModels) {
 			Model* model = ModelManager::GetInstance()->FindModel(modelName);
@@ -461,7 +461,7 @@ void BaseScene::DrawEditorProjectAssets() {
 		}
 	}
 
-	if (ImGui::CollapsingHeader("Sprites / Textures", ImGuiTreeNodeFlags_DefaultOpen)) {
+	if (ImGui::CollapsingHeader("スプライト・テクスチャ###Sprites / Textures", ImGuiTreeNodeFlags_DefaultOpen)) {
 		const std::vector<std::string> textures = CollectResourceTexturePaths();
 		bool hasSpriteTexture = false;
 		for (const std::string& texturePath : textures) {
@@ -477,7 +477,7 @@ void BaseScene::DrawEditorProjectAssets() {
 			}
 		}
 		if (!hasSpriteTexture) {
-			ImGui::Text("No sprite textures");
+			ImGui::Text("スプライトテクスチャがありません。");
 		}
 	}
 
@@ -517,7 +517,7 @@ void BaseScene::HandleGameViewAssetDrop() {
 /// </summary>
 void BaseScene::DrawEditorCameraSelector() {
 #ifdef USE_IMGUI
-	if (!ImGui::CollapsingHeader("Main Camera", ImGuiTreeNodeFlags_DefaultOpen)) {
+	if (!ImGui::CollapsingHeader("メインカメラ###Main Camera", ImGuiTreeNodeFlags_DefaultOpen)) {
 		return;
 	}
 
@@ -536,7 +536,7 @@ void BaseScene::DrawEditorCameraSelector() {
 	}
 
 	std::vector<const char*> cameraLabels = MakeLabelPointers(cameraNames);
-	if (ImGui::Combo("Active Camera", &currentCameraIndex, cameraLabels.data(), static_cast<int>(cameraLabels.size()))) {
+	if (ImGui::Combo("使用中のカメラ", &currentCameraIndex, cameraLabels.data(), static_cast<int>(cameraLabels.size()))) {
 		if (currentCameraIndex == 0) {
 			sceneEditorState_.ClearActiveCamera();
 			ApplyCamera(fallbackCamera_);
@@ -555,19 +555,19 @@ void BaseScene::DrawEditorCameraSelector() {
 	}
 
 	if (!sceneEditorState_.HasActiveCamera()) {
-		ImGui::Text("Current: Fallback Camera");
+		ImGui::Text("現在：予備カメラ");
 	} else {
-		ImGui::Text("Current: %s", sceneEditorState_.GetActiveCameraName().c_str());
+		ImGui::Text("現在：%s", sceneEditorState_.GetActiveCameraName().c_str());
 	}
 #endif
 }
 
 void BaseScene::DrawEditorInspector() {
 #ifdef USE_IMGUI
-	ImGui::Begin("Component Inspector");
+	ImGui::Begin("コンポーネント詳細###Component Inspector");
 
 	if (!sceneEditorState_.HasValidSelection(sceneObjects_.size())) {
-		ImGui::Text("No object selected");
+		ImGui::Text("オブジェクトが選択されていません。");
 		ImGui::End();
 		return;
 	}
@@ -578,16 +578,16 @@ void BaseScene::DrawEditorInspector() {
 
 	EulerTransform& transform = selectedObject->GetTransform();
 	ImGui::DragFloat3("Position", &transform.translate.x, 0.1f);
-	ImGui::SliderAngle("Rotate X", &transform.rotate.x);
-	ImGui::SliderAngle("Rotate Y", &transform.rotate.y);
-	ImGui::SliderAngle("Rotate Z", &transform.rotate.z);
+	ImGui::SliderAngle("X回転", &transform.rotate.x);
+	ImGui::SliderAngle("Y回転", &transform.rotate.y);
+	ImGui::SliderAngle("Z回転", &transform.rotate.z);
 	ImGui::DragFloat3("Scale", &transform.scale.x, 0.1f, 0.01f, 1000.0f);
-	ImGui::Checkbox("Enable Gizmo", &isGizmoEnabled_);
-	const char* gizmoOperationLabels[] = {"Move", "Rotate", "Scale"};
-	ImGui::Combo("Gizmo Operation", &gizmoOperationIndex_, gizmoOperationLabels, _countof(gizmoOperationLabels));
+	ImGui::Checkbox("ギズモを有効化", &isGizmoEnabled_);
+	const char* gizmoOperationLabels[] = {"移動", "回転", "大きさ"};
+	ImGui::Combo("ギズモの操作", &gizmoOperationIndex_, gizmoOperationLabels, _countof(gizmoOperationLabels));
 
 	std::vector<std::string> parentLabels;
-	parentLabels.push_back("None");
+	parentLabels.push_back("なし");
 	int currentParentIndex = 0;
 	for (const auto& object : sceneObjects_) {
 		if (!CanSetObjectParent(selectedObject, object->GetName())) {
@@ -599,14 +599,14 @@ void BaseScene::DrawEditorInspector() {
 		}
 	}
 	std::vector<const char*> parentLabelPtrs = MakeLabelPointers(parentLabels);
-	if (ImGui::Combo("Parent", &currentParentIndex, parentLabelPtrs.data(), static_cast<int>(parentLabelPtrs.size()))) {
+	if (ImGui::Combo("親オブジェクト", &currentParentIndex, parentLabelPtrs.data(), static_cast<int>(parentLabelPtrs.size()))) {
 		// 自己参照と子孫への接続を検証するHierarchy API以外から親を書き換えない。
 		TrySetObjectParent(selectedObject, currentParentIndex == 0 ? "" : parentLabels[currentParentIndex]);
 	}
 
 	std::vector<std::string> componentLabels;
 	std::vector<std::pair<const EditorComponentRegistration*, EntityComponent*>> registeredComponents;
-	componentLabels.push_back("Transform");
+	componentLabels.push_back("トランスフォーム");
 	for (const EditorComponentRegistration& registration : GetEditorComponentRegistrations()) {
 		if (EntityComponent* component = registration.find(selectedObject)) {
 			componentLabels.push_back(registration.metadata->displayName);
@@ -617,9 +617,10 @@ void BaseScene::DrawEditorInspector() {
 		selectedInspectorComponentIndex_ = 0;
 	}
 	std::vector<const char*> componentLabelPtrs = MakeLabelPointers(componentLabels);
-	ImGui::Combo("Edit EntityComponent", &selectedInspectorComponentIndex_, componentLabelPtrs.data(), static_cast<int>(componentLabelPtrs.size()));
+	ImGui::Combo("コンポーネントを編集", &selectedInspectorComponentIndex_, componentLabelPtrs.data(), static_cast<int>(componentLabelPtrs.size()));
 
-	const std::string selectedComponentLabel = componentLabels[selectedInspectorComponentIndex_];
+	const std::string selectedComponentId = selectedInspectorComponentIndex_ == 0
+		? "" : registeredComponents[selectedInspectorComponentIndex_ - 1].first->metadata->id;
 
 	auto drawComponentEnabledCheckbox = [](const char* label, EntityComponent* component) {
 		if (!component) {
@@ -631,17 +632,17 @@ void BaseScene::DrawEditorInspector() {
 		}
 	};
 	ImGui::Separator();
-	ImGui::Text("EntityComponent Enabled");
+	ImGui::Text("コンポーネントを有効化");
 	for (const auto& [registration, component] : registeredComponents) {
 		// 表示名はComponentTypeMetadataを正本とし、Inspector固有の重複ラベルを持たない。
-		const std::string label = std::string(registration->metadata->displayName) + " Enabled";
+		const std::string label = std::string(registration->metadata->displayName) + "を有効化";
 		drawComponentEnabledCheckbox(label.c_str(), component);
 	}
 	ImGui::Separator();
-	ImGui::Text("Entity Gravity");
+	ImGui::Text("オブジェクトの重力");
 	GravityComponent* gravity = selectedObject->GetComponent<GravityComponent>();
 	bool useGravity = gravity != nullptr;
-	if (ImGui::Checkbox("Use Gravity", &useGravity)) {
+	if (ImGui::Checkbox("重力を使う", &useGravity)) {
 		if (useGravity) {
 			gravity = selectedObject->AddComponent<GravityComponent>();
 		} else {
@@ -651,18 +652,18 @@ void BaseScene::DrawEditorInspector() {
 	}
 	if (gravity) {
 		float gravityStrength = gravity->GetStrength();
-		if (ImGui::DragFloat("Gravity Strength", &gravityStrength, 0.1f, 0.0f, 200.0f)) {
+		if (ImGui::DragFloat("重力の強さ", &gravityStrength, 0.1f, 0.0f, 200.0f)) {
 			gravity->SetStrength(gravityStrength);
 		}
-		if (ImGui::Button("Reset Gravity Velocity")) {
+		if (ImGui::Button("落下速度をリセット")) {
 			gravity->ResetVelocity();
 		}
 	}
 
 	if (componentLabels.size() == 1) {
-		ImGui::Text("No optional components");
+		ImGui::Text("追加コンポーネントがありません。");
 	}
-	DrawSelectedComponentInspector(selectedObject, selectedComponentLabel);
+	DrawSelectedComponentInspector(selectedObject, selectedComponentId);
 	DrawPointLightInspector(selectedObject);
 	DrawGlowBillboardInspector(selectedObject);
 	DrawEnemySpawnPointInspector(selectedObject);
@@ -672,12 +673,12 @@ void BaseScene::DrawEditorInspector() {
 #endif
 }
 
-void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std::string& selectedComponentLabel) {
+void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std::string& selectedComponentId) {
 #ifdef USE_IMGUI
 	if (Object3dComponent* object3dComponent = selectedObject->GetComponent<Object3dComponent>()) {
-		if (selectedComponentLabel == "Object3d" || object3dComponent->HasModel() || object3dComponent->HasSkeleton()) {
+		if (selectedComponentId == ComponentTypes::Object3d.id || object3dComponent->HasModel() || object3dComponent->HasSkeleton()) {
 			ImGui::Separator();
-			const bool object3dHeaderOpen = ImGui::CollapsingHeader("Object3d / Model Settings", ImGuiTreeNodeFlags_DefaultOpen);
+			const bool object3dHeaderOpen = ImGui::CollapsingHeader("3Dオブジェクト・モデル設定###Object3d / Model Settings", ImGuiTreeNodeFlags_DefaultOpen);
 			if (object3dHeaderOpen) {
 				Vector4 materialColor = object3dComponent->GetColor();
 				if (ImGui::ColorEdit4("Material Color", &materialColor.x)) {
@@ -686,26 +687,26 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 				Vector3 emissionColor = object3dComponent->GetEmissionColor();
 				float emissionIntensity = object3dComponent->GetEmissionIntensity();
 				bool emissionChanged = ImGui::ColorEdit3("Emission Color", &emissionColor.x);
-				emissionChanged |= ImGui::DragFloat("Emission Intensity", &emissionIntensity, 0.05f, 0.0f, 100.0f);
+				emissionChanged |= ImGui::DragFloat("発光強度", &emissionIntensity, 0.05f, 0.0f, 100.0f);
 				if (emissionChanged) {
 					object3dComponent->SetEmission(emissionColor, emissionIntensity);
 				}
 				bool receiveLighting = object3dComponent->GetLightingEnabled();
-				if (ImGui::Checkbox("Receive Lighting", &receiveLighting)) {
+				if (ImGui::Checkbox("照明の影響を受ける", &receiveLighting)) {
 					object3dComponent->SetLightingEnabled(receiveLighting);
 				}
 				bool castShadow = object3dComponent->GetShadowEnabled();
-				if (ImGui::Checkbox("Cast Shadow", &castShadow)) {
+				if (ImGui::Checkbox("影を落とす", &castShadow)) {
 					object3dComponent->SetShadowEnabled(castShadow);
 				}
 				if (object3dComponent->HasSkeleton()) {
-					ImGui::Text("Skeleton: Available");
+					ImGui::Text("スケルトン：あり");
 					bool isDrawSkeleton = object3dComponent->GetDrawSkeleton();
-					if (ImGui::Checkbox("Draw Bone Debug", &isDrawSkeleton)) {
+					if (ImGui::Checkbox("ボーンのデバッグ表示", &isDrawSkeleton)) {
 						object3dComponent->SetDrawSkeleton(isDrawSkeleton);
 					}
 				} else {
-					ImGui::Text("Skeleton: None");
+					ImGui::Text("スケルトン：なし");
 				}
 				if (object3dComponent->HasAnimation()) {
 					// モデル内の全クリップを列挙し、オブジェクト単位で再生クリップを切り替える。
@@ -719,26 +720,26 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 							}
 						}
 						std::vector<const char*> animationLabels = MakeLabelPointers(animationNames);
-						if (ImGui::Combo("Animation Clip", &currentAnimationIndex, animationLabels.data(), static_cast<int>(animationLabels.size()))) {
+						if (ImGui::Combo("アニメーションクリップ", &currentAnimationIndex, animationLabels.data(), static_cast<int>(animationLabels.size()))) {
 							object3dComponent->SetAnimation(animationNames[currentAnimationIndex], true);
 						}
-						ImGui::Text("Animation Clips: %d", static_cast<int>(animationNames.size()));
+						ImGui::Text("クリップ数：%d", static_cast<int>(animationNames.size()));
 					}
 					bool isAnimationPlaying = object3dComponent->GetAnimationPlaying();
-					if (ImGui::Checkbox("Play Animation", &isAnimationPlaying)) {
+					if (ImGui::Checkbox("アニメーションを再生", &isAnimationPlaying)) {
 						object3dComponent->SetAnimationPlaying(isAnimationPlaying);
 					}
 					ImGui::SameLine();
-					if (ImGui::Button("Restart Animation")) {
+					if (ImGui::Button("アニメーションを最初から再生")) {
 						object3dComponent->RestartAnimation();
 					}
 					ImGui::SameLine();
-					if (ImGui::Button("Initial Pose")) {
+					if (ImGui::Button("初期姿勢")) {
 						object3dComponent->SetAnimationPlaying(false);
 						object3dComponent->ResetAnimationPoseToInitial();
 					}
 					ImGui::Text(
-					    "Animation Time: %.2f / %.2f",
+					    "アニメーション時間：%.2f / %.2f",
 					    object3dComponent->GetAnimationTime(),
 					    object3dComponent->GetAnimationDuration()
 					);
@@ -755,21 +756,21 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 						}
 					}
 					std::vector<const char*> textureLabels = MakeLabelPointers(textures);
-					if (ImGui::Combo("Model Texture", &textureIndex, textureLabels.data(), static_cast<int>(textureLabels.size()))) {
+					if (ImGui::Combo("モデルのテクスチャ", &textureIndex, textureLabels.data(), static_cast<int>(textureLabels.size()))) {
 						object3dComponent->SetModelTexture(textures[textureIndex]);
 					}
 					if (currentTexture.empty()) {
-						ImGui::Text("Current Model Texture: None");
+						ImGui::Text("現在のモデルテクスチャ：なし");
 					} else {
-						ImGui::Text("Current Model Texture: %s", currentTexture.c_str());
+						ImGui::Text("現在のモデルテクスチャ：%s", currentTexture.c_str());
 					}
 				} else {
-					ImGui::Text("No selectable textures");
+					ImGui::Text("選択できるテクスチャがありません。");
 				}
 
-				if (selectedComponentLabel == "Object3d") {
+				if (selectedComponentId == ComponentTypes::Object3d.id) {
 					bool isPointLight = object3dComponent->GetIsPointLightSet();
-					if (ImGui::Checkbox("Use Point Light", &isPointLight)) {
+					if (ImGui::Checkbox("点光源を使う", &isPointLight)) {
 						object3dComponent->IsPointLightSet(isPointLight);
 					}
 					Vector4 pointColor = object3dComponent->GetPointLightColor();
@@ -780,9 +781,9 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 					bool pointChanged = false;
 					pointChanged |= ImGui::ColorEdit4("Point Color", &pointColor.x);
 					pointChanged |= ImGui::DragFloat3("Point Position", &pointPosition.x, 0.05f);
-					pointChanged |= ImGui::DragFloat("Point Intensity", &pointIntensity, 0.05f, 0.0f, 100.0f);
-					pointChanged |= ImGui::DragFloat("Point Radius", &pointRadius, 0.05f, 0.0f, 1000.0f);
-					pointChanged |= ImGui::DragFloat("Point Decay", &pointDecay, 0.01f, 0.0f, 10.0f);
+					pointChanged |= ImGui::DragFloat("点光源の強度", &pointIntensity, 0.05f, 0.0f, 100.0f);
+					pointChanged |= ImGui::DragFloat("点光源の半径", &pointRadius, 0.05f, 0.0f, 1000.0f);
+					pointChanged |= ImGui::DragFloat("点光源の減衰", &pointDecay, 0.01f, 0.0f, 10.0f);
 					if (pointChanged) {
 						object3dComponent->SetPointLight(pointColor, pointPosition, pointIntensity, pointRadius, pointDecay);
 					}
@@ -792,7 +793,7 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 			// これによりモデル設定を閉じても、選択中モデルのポーズ操作へすぐアクセスできる。
 			if (object3dComponent->HasSkeleton()) {
 				ImGui::Separator();
-				if (ImGui::CollapsingHeader("Bone Pose Editor", ImGuiTreeNodeFlags_DefaultOpen)) {
+				if (ImGui::CollapsingHeader("ボーン姿勢編集###Bone Pose Editor", ImGuiTreeNodeFlags_DefaultOpen)) {
 					const std::vector<std::string> jointNames = object3dComponent->GetJointNames();
 					static int selectedJointIndex = 0;
 					if (selectedJointIndex >= static_cast<int>(jointNames.size())) {
@@ -800,29 +801,29 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 					}
 					if (!jointNames.empty()) {
 						std::vector<const char*> jointLabels = MakeLabelPointers(jointNames);
-						ImGui::Combo("Bone", &selectedJointIndex, jointLabels.data(), static_cast<int>(jointLabels.size()));
+						ImGui::Combo("ボーン", &selectedJointIndex, jointLabels.data(), static_cast<int>(jointLabels.size()));
 						const std::string& selectedJointName = jointNames[selectedJointIndex];
 						Vector3 jointRotation = object3dComponent->GetJointRotationOffsetEuler(selectedJointName);
 						bool rotationChanged = false;
-						rotationChanged |= ImGui::SliderAngle("Bone Rotate X", &jointRotation.x, -180.0f, 180.0f);
-						rotationChanged |= ImGui::SliderAngle("Bone Rotate Y", &jointRotation.y, -180.0f, 180.0f);
-						rotationChanged |= ImGui::SliderAngle("Bone Rotate Z", &jointRotation.z, -180.0f, 180.0f);
+						rotationChanged |= ImGui::SliderAngle("ボーンのX回転", &jointRotation.x, -180.0f, 180.0f);
+						rotationChanged |= ImGui::SliderAngle("ボーンのY回転", &jointRotation.y, -180.0f, 180.0f);
+						rotationChanged |= ImGui::SliderAngle("ボーンのZ回転", &jointRotation.z, -180.0f, 180.0f);
 						if (rotationChanged) {
 							object3dComponent->SetJointRotationOffsetEuler(selectedJointName, jointRotation);
 						}
-						if (ImGui::Button("Clear Bone Pose Overrides")) {
+						if (ImGui::Button("ボーン姿勢の上書きを解除")) {
 							object3dComponent->ClearJointRotationOffsets();
 						}
 					} else {
-						ImGui::TextDisabled("No joints found");
+						ImGui::TextDisabled("ジョイントがありません。");
 					}
 				}
 			}
 		}
 	}
-	if (SpriteComponent* spriteComponent = selectedObject->GetComponent<SpriteComponent>(); spriteComponent && selectedComponentLabel == "Sprite") {
+	if (SpriteComponent* spriteComponent = selectedObject->GetComponent<SpriteComponent>(); spriteComponent && selectedComponentId == ComponentTypes::Sprite.id) {
 		ImGui::Separator();
-		ImGui::Text("SpriteComponent");
+		ImGui::Text("スプライト");
 		const std::vector<std::string> textures = CollectResourceTexturePaths();
 		if (!textures.empty()) {
 			int textureIndex = 0;
@@ -833,7 +834,7 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 				}
 			}
 			std::vector<const char*> textureLabels = MakeLabelPointers(textures);
-			if (ImGui::Combo("Texture", &textureIndex, textureLabels.data(), static_cast<int>(textureLabels.size()))) {
+			if (ImGui::Combo("テクスチャ", &textureIndex, textureLabels.data(), static_cast<int>(textureLabels.size()))) {
 				spriteComponent->SetTexture(textures[textureIndex]);
 			}
 		}
@@ -848,13 +849,13 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 	}
 	if (TextComponent* textComponent = selectedObject->GetComponent<TextComponent>()) {
 		ImGui::Separator();
-		if (ImGui::CollapsingHeader("TextComponent", ImGuiTreeNodeFlags_DefaultOpen)) {
+		if (ImGui::CollapsingHeader("テキスト###TextComponent", ImGuiTreeNodeFlags_DefaultOpen)) {
 			const std::string currentText = textComponent->GetText();
 			const size_t copyLength = (std::min)(currentText.size(), textEditBuffer_.size() - 1);
 			std::memcpy(textEditBuffer_.data(), currentText.data(), copyLength);
 			textEditBuffer_[copyLength] = '\0';
 			ImGui::SetNextItemWidth(-1.0f);
-			if (ImGui::InputTextMultiline("Text", textEditBuffer_.data(), textEditBuffer_.size(), ImVec2(0.0f, 80.0f))) {
+			if (ImGui::InputTextMultiline("テキスト", textEditBuffer_.data(), textEditBuffer_.size(), ImVec2(0.0f, 80.0f))) {
 				textComponent->SetText(textEditBuffer_.data());
 			}
 
@@ -871,30 +872,30 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 			}
 			std::vector<const char*> fontLabels = MakeLabelPointers(fontNames);
 			ImGui::SetNextItemWidth(-1.0f);
-			if (ImGui::Combo("Font", &fontIndex, fontLabels.data(), static_cast<int>(fontLabels.size()))) {
+			if (ImGui::Combo("フォント", &fontIndex, fontLabels.data(), static_cast<int>(fontLabels.size()))) {
 				textComponent->SetFontName(fontNames[fontIndex]);
 			}
 
 			float fontSize = textComponent->GetFontSize();
 			ImGui::SetNextItemWidth(-1.0f);
-			if (ImGui::DragFloat("Font Size", &fontSize, 1.0f, 1.0f, 256.0f)) {
+			if (ImGui::DragFloat("フォントサイズ", &fontSize, 1.0f, 1.0f, 256.0f)) {
 				textComponent->SetFontSize(fontSize);
 			}
 
 			const char* anchorLabels[] = {
-			    "Top Left",
-			    "Top Center",
-			    "Top Right",
-			    "Center Left",
-			    "Center",
-			    "Center Right",
-			    "Bottom Left",
-			    "Bottom Center",
-			    "Bottom Right"
+			    "左上",
+			    "上中央",
+			    "右上",
+			    "左中央",
+			    "中央",
+			    "右中央",
+			    "左下",
+			    "下中央",
+			    "右下"
 			};
 			int anchorIndex = static_cast<int>(textComponent->GetAnchor());
 			ImGui::SetNextItemWidth(-1.0f);
-			if (ImGui::Combo("Anchor", &anchorIndex, anchorLabels, _countof(anchorLabels))) {
+			if (ImGui::Combo("基準位置", &anchorIndex, anchorLabels, _countof(anchorLabels))) {
 				textComponent->SetAnchor(static_cast<TextComponent::Anchor>(anchorIndex));
 			}
 
@@ -905,7 +906,7 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 			}
 		}
 	}
-	if (selectedObject->GetComponent<CameraComponent>() && selectedComponentLabel == "Camera") {
+	if (selectedObject->GetComponent<CameraComponent>() && selectedComponentId == ComponentTypes::Camera.id) {
 		DrawCameraInspector(selectedObject);
 	}
 	if (selectedObject->GetComponent<ParticleEmitterComponent>()) {
@@ -914,7 +915,7 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 
 #else
 	(void)selectedObject;
-	(void)selectedComponentLabel;
+	(void)selectedComponentId;
 #endif
 }
 

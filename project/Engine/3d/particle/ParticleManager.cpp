@@ -38,9 +38,14 @@ void ParticleManager::Finalize() {
 }
 
 void ParticleManager::ClearGroups() {
-	for (auto& group : particleGroups_) {
-		group.second.instanceResource.Reset();
-		group.second.vertBuff.Reset();
+	if (particleGroups_.empty()) {
+		return;
+	}
+
+	// 前のフレームが使い終わってから、SRV番号とバッファをまとめて解放する。
+	dxCommon_->FlushGPU();
+	for (const auto& entry : particleGroups_) {
+		srvManager_->Release(entry.second.instanceSrvIndex);
 	}
 	particleGroups_.clear();
 }

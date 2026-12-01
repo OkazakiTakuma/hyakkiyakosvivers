@@ -3,6 +3,7 @@
 #include "base_scene/runtime/SceneWorld.h"
 #include "components/Enemy/EnemyComponent.h"
 #include "components/Experience/ExperienceComponent.h"
+#include "repositories/EnemyWaveRepository.h"
 #include "repositories/EnemyStatusRepository.h"
 
 void EnemySpawnSystem::Reset() {
@@ -66,6 +67,20 @@ EnemySpawnUpdateResult EnemySpawnSystem::Update(
 			return result;
 		}
 
+		for (const auto& name : spawnPoint->ConsumeWaveRequests()) {
+			const auto& waves = EnemyWaveRepository::CachedLibrary().waves;
+			const auto wave = waves.find(name);
+			if (wave == waves.end()) {
+				continue;
+			}
+			Entity* player = spawnPoint->GetTarget();
+			const Vector3 center = player->GetTransform().translate;
+			for (const auto& member : wave->second) {
+				result.enemyRequests.push_back({
+					member.enemyType, center + member.offset, player, {}, &member});
+			}
+		}
+
 		// スケジュール方式の地点では、時刻到達済みの要求をまとめて取り出す。
 		if (!spawnPoint->GetSpawnSchedules().empty()) {
 			for (const EnemySpawnPointComponent::ScheduledSpawnRequest& request :
@@ -79,6 +94,10 @@ EnemySpawnUpdateResult EnemySpawnSystem::Update(
 			continue;
 		}
 
+		// ウェーブだけを設定した地点では、既定の通常敵を追加生成しない。
+		if (!spawnPoint->GetWaveSchedules().empty()) {
+			continue;
+		}
 		// スケジュール未設定の地点は、従来の毎分生成数による方式で処理する。
 		const std::string enemyTypeName = spawnPoint->GetEnemyTypeName();
 		const EnemyStats stats = LoadEnemyStats(enemyTypeName);

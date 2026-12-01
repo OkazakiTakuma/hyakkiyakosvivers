@@ -1,6 +1,7 @@
 #pragma once
 #include "core/EntityComponent.h"
 #include "data/EnemyStatsData.h"
+#include "data/EnemyWaveData.h"
 #include "MathConstants.h"
 #include "core/Entity.h"
 #include "LineDrawer.h"
@@ -65,6 +66,9 @@ public:
 	void Draw3D() override;
 
 	void ApplyStats(const EnemyStats& stats);
+	void SetWaveMotion(const EnemyWaveMotionSettings& motion, const Vector3& offset);
+	bool HasWaveExpired() const { return waveExpired_; }
+	bool BlocksPiercing() const { return waveMotion_ && waveMotion_->blocksPiercing; }
 
 	const EnemyStats& GetStats() const;
 	void SetEnemyTypeName(const std::string& enemyTypeName);
@@ -86,6 +90,8 @@ public:
 	bool IsDeathEffectFinished() const;
 	/// <summary>撃破時に専用の倒れ込み演出を使うボスかを返します。</summary>
 	bool IsBoss() const;
+	/// <summary>撃破ブラーを弱め、立ち上がりを滑らかにします。</summary>
+	void SetGentleDefeatBlur(bool enabled) { gentleDefeatBlur_ = enabled; }
 	void SetRuntimeSpawned(bool runtimeSpawned);
 	bool GetRuntimeSpawned() const;
 	std::vector<EnemyShotRequest> ConsumeShotRequests();
@@ -155,8 +161,15 @@ private:
 	float GetDeathEffectDuration() const;
 	/// <summary>最終ボス用の時間停止・スロー・ブラー演出を使うかを返します。</summary>
 	bool UsesDefeatCinematic() const;
+	void ApplyDefeatBlur(float strength) const;
 	/// <summary>開始位置から目標位置までノックバックを線形補間します。</summary>
 	void UpdateKnockback(EulerTransform& transform, float deltaTime);
+	void UpdateWaveMotion(EulerTransform& transform, float moveDelta, float moveElapsed);
+
+	std::optional<EnemyWaveMotionSettings> waveMotion_;
+	Vector3 waveInitialOffset_{};
+	float waveAge_ = 0.0f;
+	bool waveExpired_ = false;
 
 	std::string enemyTypeName_ = "Default";
 	std::string targetName_;
@@ -176,6 +189,7 @@ private:
 	bool usesAuthoredDeathAnimation_ = false;
 	/// <summary>時間倍率に影響されず進む、ボス撃破時のヒットストップ演出時間です。</summary>
 	float bossDefeatPresentationTimer_ = 0.0f;
+	bool gentleDefeatBlur_ = false;
 	Vector3 deathStartPosition_{};
 	Vector3 deathStartRotation_{};
 	Vector3 deathStartScale_{1.0f, 1.0f, 1.0f};

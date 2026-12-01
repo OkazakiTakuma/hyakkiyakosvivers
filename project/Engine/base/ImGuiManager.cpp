@@ -100,7 +100,7 @@ void ImGuiManager::Initialize([[maybe_unused]] WinApp* winApp, [[maybe_unused]] 
 	LoadGameFonts();
 #ifdef IMGUI_HAS_DOCK
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-	io.ConfigFlags &= ~ImGuiConfigFlags_ViewportsEnable;
+	io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 	io.ConfigViewportsNoAutoMerge = false;
 	io.ConfigViewportsNoTaskBarIcon = false;
 #endif
@@ -281,24 +281,24 @@ void ImGuiManager::SetupExternalEditorDockSpaces() {
 		ImGui::DockBuilderSplitNode(mainId, ImGuiDir_Right, rightRatio, &rightId, &mainId);
 		ImGui::DockBuilderSplitNode(mainId, ImGuiDir_Down, bottomRatio, &bottomId, &mainId);
 
-		ImGui::DockBuilderDockWindow("GameView", mainId);
-		ImGui::DockBuilderDockWindow("Editor Toolbar", topId);
-		ImGui::DockBuilderDockWindow("Component Manager", leftId);
-		ImGui::DockBuilderDockWindow("Hierarchy", leftId);
-		ImGui::DockBuilderDockWindow("Scene Objects", leftId);
-		ImGui::DockBuilderDockWindow("Component Inspector", rightId);
-		ImGui::DockBuilderDockWindow("Player Inspector", rightId);
-		ImGui::DockBuilderDockWindow("Enemy Inspector", rightId);
-		ImGui::DockBuilderDockWindow("Player Attack Inspector", rightId);
-		ImGui::DockBuilderDockWindow("Inspector", rightId);
-		ImGui::DockBuilderDockWindow("Object Inspector", rightId);
-		ImGui::DockBuilderDockWindow("Scene Manager", rightId);
-		ImGui::DockBuilderDockWindow("PostEffect Settings", bottomId);
-		ImGui::DockBuilderDockWindow("Post Effects", bottomId);
-		ImGui::DockBuilderDockWindow("Particle Editor", bottomId);
-		ImGui::DockBuilderDockWindow("Project", bottomId);
-		ImGui::DockBuilderDockWindow("Console", bottomId);
-		ImGui::DockBuilderDockWindow("Hot Reload", bottomId);
+		ImGui::DockBuilderDockWindow("ゲーム画面###GameView", mainId);
+		ImGui::DockBuilderDockWindow("エディターツールバー###Editor Toolbar", topId);
+		ImGui::DockBuilderDockWindow("コンポーネント管理###Component Manager", leftId);
+		ImGui::DockBuilderDockWindow("ヒエラルキー###Hierarchy", leftId);
+		ImGui::DockBuilderDockWindow("シーンオブジェクト###Scene Objects", leftId);
+		ImGui::DockBuilderDockWindow("コンポーネント詳細###Component Inspector", rightId);
+		ImGui::DockBuilderDockWindow("プレイヤーの詳細###Player Inspector", rightId);
+		ImGui::DockBuilderDockWindow("敵の詳細###Enemy Inspector", rightId);
+		ImGui::DockBuilderDockWindow("プレイヤー攻撃の詳細###Player Attack Inspector", rightId);
+		ImGui::DockBuilderDockWindow("インスペクター###Inspector", rightId);
+		ImGui::DockBuilderDockWindow("オブジェクト詳細###Object Inspector", rightId);
+		ImGui::DockBuilderDockWindow("シーン管理###Scene Manager", rightId);
+		ImGui::DockBuilderDockWindow("ポストエフェクト設定###PostEffect Settings", bottomId);
+		ImGui::DockBuilderDockWindow("ポストエフェクト###Post Effects", bottomId);
+		ImGui::DockBuilderDockWindow("パーティクルエディター###Particle Editor", bottomId);
+		ImGui::DockBuilderDockWindow("プロジェクト###Project", bottomId);
+		ImGui::DockBuilderDockWindow("コンソール###Console", bottomId);
+		ImGui::DockBuilderDockWindow("ホットリロード###Hot Reload", bottomId);
 
 		ImGui::DockBuilderFinish(dockspaceId);
 		isLayoutBuilt = true;
@@ -308,24 +308,24 @@ void ImGuiManager::SetupExternalEditorDockSpaces() {
 
 void ImGuiManager::DrawUtilityWindows() {
 #ifdef USE_IMGUI
-	if (ImGui::Begin("Console")) {
-		ImGui::Text("Ready %.1f FPS", ImGui::GetIO().Framerate);
+	if (ImGui::Begin("コンソール###Console")) {
+		ImGui::Text("動作中：%.1f FPS", ImGui::GetIO().Framerate);
 		const float cpuUsage = performanceMonitor_.GetCpuUsagePercent();
-		ImGui::Text("CPU Usage : %.1f%%", cpuUsage);
+		ImGui::Text("CPU使用率：%.1f%%", cpuUsage);
 		ImGui::ProgressBar(cpuUsage / 100.0f, ImVec2(-1.0f, 0.0f));
 		if (performanceMonitor_.IsGpuUsageAvailable()) {
 			const float gpuUsage = performanceMonitor_.GetGpuUsagePercent();
 			const float gpu3DUsage = performanceMonitor_.GetGpu3DUsagePercent();
-			ImGui::Text("GPU Usage : %.1f%%", gpuUsage);
+			ImGui::Text("GPU使用率：%.1f%%", gpuUsage);
 			ImGui::ProgressBar(gpuUsage / 100.0f, ImVec2(-1.0f, 0.0f));
-			ImGui::Text("GPU 3D    : %.1f%%", gpu3DUsage);
+			ImGui::Text("GPUの3D使用率：%.1f%%", gpu3DUsage);
 			ImGui::ProgressBar(gpu3DUsage / 100.0f, ImVec2(-1.0f, 0.0f));
 		} else {
-			ImGui::Text("GPU Usage : N/A");
+			ImGui::Text("GPU使用率：取得不可");
 		}
 		if (gameWindowHandle_) {
 			const LONG_PTR style = GetWindowLongPtr(gameWindowHandle_, GWL_STYLE);
-			ImGui::Text("F11: %s", (style & WS_OVERLAPPEDWINDOW) ? "Windowed" : "Fullscreen");
+			ImGui::Text("F11: %s", (style & WS_OVERLAPPEDWINDOW) ? "ウィンドウ表示" : "全画面");
 		}
 	}
 	ImGui::End();
@@ -347,7 +347,7 @@ void ImGuiManager::DrawGameViewWindow() {
 #ifdef IMGUI_HAS_DOCK
 	ImGui::PushStyleColor(ImGuiCol_DockingEmptyBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
 #endif
-	if (ImGui::Begin("GameView", nullptr, windowFlags)) {
+	if (ImGui::Begin("ゲーム画面###GameView", nullptr, windowFlags)) {
 		gameViewWindow_ = ImGui::GetCurrentWindow();
 		gameViewContentPosition_ = ImGui::GetCursorScreenPos();
 		gameViewContentSize_ = ImGui::GetContentRegionAvail();
@@ -597,8 +597,8 @@ bool ImGuiManager::ReloadShaders() {
 		const wchar_t* profile = fileName.find(L".VS.") != std::wstring::npos ? L"vs_6_0" : L"ps_6_0";
 		std::string compileError;
 		if (!dxcommon->TryCompileShader(entry.path().wstring(), profile, compileError)) {
-			hotReloadError_ = compileError.empty() ? "Shader compilation failed." : compileError;
-			hotReloadStatus_ = "Shader reload failed";
+			hotReloadError_ = compileError.empty() ? "シェーダーのコンパイルに失敗しました。" : compileError;
+			hotReloadStatus_ = "シェーダーの再読み込みに失敗しました";
 			return false;
 		}
 	}
@@ -613,7 +613,7 @@ bool ImGuiManager::ReloadShaders() {
 	ParticleManager::GetInstance()->ReloadPipelineState();
 	InstancingModelCommon::GetInstance()->ReloadPipelineState();
 	PostEffect::GetInstance()->ReloadPipelineState();
-	hotReloadStatus_ = "Shaders reloaded";
+	hotReloadStatus_ = "シェーダーを再読み込みしました";
 	return true;
 #else
 	return false;
@@ -628,7 +628,7 @@ bool ImGuiManager::ReloadTextures() {
 	// 既存SRVが参照する旧リソースを破棄する前に、GPU側の利用完了を保証する。
 	dxcommon->FlushGPU();
 	const size_t count = TextureManager::GetInstance()->ReloadAllTextures();
-	hotReloadStatus_ = "Textures reloaded: " + std::to_string(count);
+	hotReloadStatus_ = "再読み込みしたテクスチャ数：" + std::to_string(count);
 	hotReloadError_.clear();
 	return true;
 #else
@@ -647,7 +647,7 @@ void ImGuiManager::StartCppBuild() {
 	std::error_code error;
 	std::filesystem::create_directories(outputDirectory, error);
 	rebuiltExecutablePath_ = outputDirectory / "CG2_DirectX.exe";
-	hotReloadStatus_ = "Building C++ (Development)...";
+	hotReloadStatus_ = "C++をビルド中（Development）...";
 	hotReloadError_.clear();
 	cppBuildRunning_ = true;
 	// MSBuild中もゲームループとImGuiを止めないよう、ビルドはワーカースレッドで実行する。
@@ -701,16 +701,16 @@ bool ImGuiManager::PollCppBuild() {
 	cppBuildRunning_ = false;
 	const int result = cppBuildFuture_.get();
 	if (result != 0) {
-		hotReloadStatus_ = "C++ build failed";
-		hotReloadError_ = "MSBuild exit code: " + std::to_string(result);
+		hotReloadStatus_ = "C++のビルドに失敗しました";
+		hotReloadError_ = "MSBuildの終了コード：" + std::to_string(result);
 		return false;
 	}
 	if (!LaunchRebuiltExecutable()) {
-		hotReloadStatus_ = "Build succeeded, restart failed";
-		hotReloadError_ = "Could not launch: " + StringUtility::PathToUtf8(rebuiltExecutablePath_);
+		hotReloadStatus_ = "ビルドは成功しましたが、再起動できませんでした";
+		hotReloadError_ = "起動できませんでした：" + StringUtility::PathToUtf8(rebuiltExecutablePath_);
 		return false;
 	}
-	hotReloadStatus_ = "Restarting rebuilt application...";
+	hotReloadStatus_ = "ビルドしたアプリを再起動中...";
 	// 新プロセスの起動成功後だけ旧プロセスへ通常終了を要求する。
 	restartRequested_ = true;
 	return true;
@@ -765,7 +765,7 @@ bool ImGuiManager::UpdateHotReload(const std::string& sceneJsonPath, const std::
 		ReloadShaders();
 	}
 	if (autoReloadScene_ && sceneChanged && reloadScene) {
-		hotReloadStatus_ = reloadScene() ? "Scene JSON reloaded" : "Scene JSON reload skipped";
+		hotReloadStatus_ = reloadScene() ? "シーンJSONを再読み込みしました" : "シーンJSONの再読み込みをスキップしました";
 	}
 	if (autoReloadTextures_ && textureChanged) {
 		ReloadTextures();
@@ -774,35 +774,35 @@ bool ImGuiManager::UpdateHotReload(const std::string& sceneJsonPath, const std::
 		StartCppBuild();
 	}
 
-	if (ImGui::Begin("Hot Reload")) {
-		ImGui::Checkbox("Auto HLSL", &autoReloadShaders_);
+	if (ImGui::Begin("ホットリロード###Hot Reload")) {
+		ImGui::Checkbox("HLSLを自動再読み込み", &autoReloadShaders_);
 		ImGui::SameLine();
-		if (ImGui::Button("Reload HLSL")) {
+		if (ImGui::Button("HLSLを再読み込み")) {
 			ReloadShaders();
 		}
-		ImGui::Checkbox("Auto Scene JSON", &autoReloadScene_);
+		ImGui::Checkbox("シーンJSONを自動再読み込み", &autoReloadScene_);
 		ImGui::SameLine();
-		if (ImGui::Button("Reload Scene") && reloadScene) {
-			hotReloadStatus_ = reloadScene() ? "Scene JSON reloaded" : "Scene JSON reload skipped";
+		if (ImGui::Button("シーンを再読み込み") && reloadScene) {
+			hotReloadStatus_ = reloadScene() ? "シーンJSONを再読み込みしました" : "シーンJSONの再読み込みをスキップしました";
 		}
-		ImGui::Checkbox("Auto Textures", &autoReloadTextures_);
+		ImGui::Checkbox("テクスチャを自動再読み込み", &autoReloadTextures_);
 		ImGui::SameLine();
-		if (ImGui::Button("Reload Textures")) {
+		if (ImGui::Button("テクスチャを再読み込み")) {
 			ReloadTextures();
 		}
-		ImGui::Checkbox("Auto C++ build + restart", &autoReloadCpp_);
+		ImGui::Checkbox("C++の自動ビルドと再起動", &autoReloadCpp_);
 		ImGui::SameLine();
 		if (cppBuildRunning_) {
 			ImGui::BeginDisabled();
 		}
-		if (ImGui::Button(cppBuildRunning_ ? "Building..." : "Build C++ & Restart")) {
+		if (ImGui::Button(cppBuildRunning_ ? "ビルド中..." : "C++をビルドして再起動")) {
 			StartCppBuild();
 		}
 		if (cppBuildRunning_) {
 			ImGui::EndDisabled();
 		}
 		ImGui::Separator();
-		ImGui::TextWrapped("Status: %s", hotReloadStatus_.c_str());
+		ImGui::TextWrapped("状態：%s", hotReloadStatus_.c_str());
 		if (!hotReloadError_.empty()) {
 			ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.35f, 0.35f, 1.0f));
 			ImGui::TextWrapped("%s", hotReloadError_.c_str());
@@ -837,5 +837,14 @@ void ImGuiManager::Draw() {
 
 	ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), commandList.Get());
 
+#endif
+}
+
+void ImGuiManager::DrawPlatformWindows() {
+#if defined(USE_IMGUI) && defined(IMGUI_HAS_DOCK)
+	if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
+		ImGui::UpdatePlatformWindows();
+		ImGui::RenderPlatformWindowsDefault();
+	}
 #endif
 }

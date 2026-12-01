@@ -157,6 +157,7 @@ void Game::Draw() {
 	}
 
 	SpriteCommon::GetInstance()->GetDxCommon()->PostDraw();
+	ImGuiManager::GetInstance()->DrawPlatformWindows();
 
 #pragma endregion
 }
