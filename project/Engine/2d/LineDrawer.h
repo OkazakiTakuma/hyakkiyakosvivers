@@ -26,6 +26,8 @@ public:
     /// <param name="color">色を指定します。</param>
     void DrawLine(const Vector3& p1, const Vector3& p2, const Vector4& color, bool ignoreDepth = false);
 
+    /// <summary>深度テスト付きの塗りつぶし三角形を次の描画に追加します。</summary>
+    void DrawFilledTriangle(const Vector3& p1, const Vector3& p2, const Vector3& p3, const Vector4& color);
 
     /// <summary>
     /// 現在の状態をもとに描画処理を行います。
@@ -44,6 +46,8 @@ private:
     };
 
     static const uint32_t kMaxLineCount = 4096;
+    static constexpr uint32_t kTriangleVertexOffset = kMaxLineCount * 4;
+    static constexpr uint32_t kMaxTriangleCount = 64;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource;
     D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
@@ -54,4 +58,5 @@ private:
 
     uint32_t currentLineCount_ = 0;
     uint32_t currentIgnoreDepthLineCount_ = 0;
+    uint32_t currentTriangleCount_ = 0;
 };

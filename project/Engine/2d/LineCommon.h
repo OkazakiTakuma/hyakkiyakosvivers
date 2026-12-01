@@ -34,6 +34,7 @@ public:
     // 線描画に使用するパイプラインステートを設定します。
     /// <param name="blendMode">描画時に使用するブレンドモードを指定します。</param>
     void SetDraw(uint32_t blendMode = kBlendModeNormal, bool ignoreDepth = false);
+    void SetDrawFilledTriangles();
 
     DirectXCommon* GetDxCommon() const { return dxCommon_; }
 
@@ -57,4 +58,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature = nullptr;
     // 深度モードとブレンドモードの組み合わせごとにパイプラインステートをキャッシュします。
     std::array<std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>, kCountOfBlendMode>, 2> graphicsPipelineStates;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> filledTrianglePipelineState_;
 };

@@ -5,6 +5,8 @@
 #include <cstring>
 #include <model/ModelManager.h>
 #include "GameTime.h"
+#include "LineDrawer.h"
+#include "MathConstants.h"
 #include "PostEffect.h"
 #include <Xinput.h>
 #include <algorithm>
@@ -15,6 +17,44 @@ constexpr const char* kStartFogTexturePath = "Resources/Texture/fog_transition.p
 constexpr const char* kStartMessageTexturePath = "Resources/UI/game_start_hajime.png";
 constexpr float kStartPresentationDuration = 1.75f;
 constexpr float kDefeatPresentationDuration = 2.75f;
+
+void DrawPlayerFacingMarker(const EulerTransform& transform) {
+	constexpr int kRingSegments = 48;
+	constexpr float kRingRadius = 0.85f;
+	constexpr float kFootOffset = 0.035f;
+	const Vector4 ringColor{0.88f, 0.73f, 0.50f, 0.38f};
+	const Vector4 arrowOutline{0.07f, 0.025f, 0.012f, 0.94f};
+	const Vector4 arrowFill{0.89f, 0.64f, 0.29f, 0.96f};
+	const Vector3 center = transform.translate + Vector3{0.0f, kFootOffset, 0.0f};
+	LineDrawer* lines = LineDrawer::GetInstance();
+
+	Vector3 previous = center + Vector3{0.0f, 0.0f, kRingRadius};
+	for (int segment = 1; segment <= kRingSegments; ++segment) {
+		const float angle = MathConstants::kTwoPi * segment / kRingSegments;
+		const Vector3 point = center + kRingRadius * Vector3{std::sin(angle), 0.0f, std::cos(angle)};
+		lines->DrawLine(previous, point, ringColor);
+		previous = point;
+	}
+
+	// 入力方向ではなく、攻撃にも使われるプレイヤーの向きにそろえる。
+	const float yaw = transform.rotate.y;
+	const Vector3 forward{std::sin(yaw), 0.0f, std::cos(yaw)};
+	const Vector3 right{forward.z, 0.0f, -forward.x};
+	const Vector3 base = center + (kRingRadius + 0.08f) * forward;
+	const Vector3 leftCorner = base - 0.24f * right;
+	const Vector3 rightCorner = base + 0.24f * right;
+	const Vector3 tip = base + 0.47f * forward;
+	lines->DrawFilledTriangle(leftCorner, rightCorner, tip, arrowOutline);
+
+	// 明るい斬撃の上でも輪郭が残るよう、内側に金色を重ねる。
+	const Vector3 centroid = (1.0f / 3.0f) * (leftCorner + rightCorner + tip);
+	constexpr float kFillScale = 0.67f;
+	lines->DrawFilledTriangle(
+		centroid + kFillScale * (leftCorner - centroid),
+		centroid + kFillScale * (rightCorner - centroid),
+		centroid + kFillScale * (tip - centroid),
+		arrowFill);
+}
 
 float Saturate(float value) {
 	return (std::clamp)(value, 0.0f, 1.0f);
@@ -409,6 +449,7 @@ void GamePlayScene::UpdateParticleDemo() {
 
 		Entity* boss = CreateRuntimeEnemy("Stage2Boss", {0.0f, 0.0f, 0.0f}, playerObject);
 		boss->GetComponent<OBBColliderComponent>()->SetDrawDebug(false);
+		boss->GetComponent<EnemyComponent>()->SetGentleDefeatBlur(true);
 		demoBossName_ = boss->GetName();
 		BeginRuntimeBossEncounter(*boss);
 		demoDodgeTarget_ = position;
@@ -976,6 +1017,12 @@ void GamePlayScene::Draw3D() {
 		instancingModel_->Draw(Object3dCommon::GetInstance()->GetDefaultCamera());
 	}
 
+	if (!startPresentationActive_ && !defeatPresentationActive_) {
+		const PlayerComponent* player = FindActivePlayer();
+		if (player && player->GetOwner() && player->GetCurrentHealth() > 0.0f) {
+			DrawPlayerFacingMarker(player->GetOwner()->GetTransform());
+		}
+	}
 }
 
 /// <summary>
@@ -1041,46 +1088,46 @@ void GamePlayScene::ImGuiUpdate() {
 
 	const EditorLayout editorLayout = MakeEditorLayout();
 
-	if (BeginEditorPanel("Hierarchy", editorLayout.hierarchyPos, editorLayout.hierarchySize)) {
-		ImGui::Text("Scene Visibility");
+	if (BeginEditorPanel("ヒエラルキー###Hierarchy", editorLayout.hierarchyPos, editorLayout.hierarchySize)) {
+		ImGui::Text("シーンの表示設定");
 		ImGui::Separator();
 
-		ImGui::Checkbox("Show SkyBox", &isShowSkyBox_);
-		ImGui::Checkbox("Show Main Sprite", &isShowSprite_);
-		ImGui::Checkbox("Show Array Sprites", &isShowSprites_);
-		ImGui::Checkbox("Show Plane", &isShowObject3D_);
-		ImGui::Checkbox("Show Grass", &isShowInstancing_);
-		ImGui::Checkbox("Show Sphere", &isShowSphere_);
-		ImGui::Checkbox("Show Cylinder", &isShowCylinder_);
-		ImGui::Checkbox("Show Particles", &isShowParticles_);
+		ImGui::Checkbox("スカイボックスを表示", &isShowSkyBox_);
+		ImGui::Checkbox("メインスプライトを表示", &isShowSprite_);
+		ImGui::Checkbox("追加スプライトを表示", &isShowSprites_);
+		ImGui::Checkbox("平面を表示", &isShowObject3D_);
+		ImGui::Checkbox("草を表示", &isShowInstancing_);
+		ImGui::Checkbox("球を表示", &isShowSphere_);
+		ImGui::Checkbox("円柱を表示", &isShowCylinder_);
+		ImGui::Checkbox("パーティクルを表示", &isShowParticles_);
 
 		ImGui::Spacing();
 		ImGui::Separator();
-		ImGui::Text("System Info");
-		ImGui::Text("Frame Rate : %.1f FPS", ImGui::GetIO().Framerate);
-		ImGui::Text("Frame Time : %.3f ms", 1000.0f / ImGui::GetIO().Framerate);
+		ImGui::Text("システム情報");
+		ImGui::Text("フレームレート：%.1f FPS", ImGui::GetIO().Framerate);
+		ImGui::Text("フレーム時間：%.3f ms", 1000.0f / ImGui::GetIO().Framerate);
 
 		static bool showDemoWindow = false;
-		ImGui::Checkbox("Show ImGui Demo Window", &showDemoWindow);
+		ImGui::Checkbox("ImGuiのデモを表示", &showDemoWindow);
 		if (showDemoWindow) {
 			ImGui::ShowDemoWindow(&showDemoWindow);
 		}
 	}
 	ImGui::End();
 
-	if (BeginEditorPanel("Inspector", editorLayout.inspectorPos, editorLayout.inspectorSize)) {
-		if (ImGui::CollapsingHeader("Camera Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
+	if (BeginEditorPanel("インスペクター###Inspector", editorLayout.inspectorPos, editorLayout.inspectorSize)) {
+		if (ImGui::CollapsingHeader("カメラ設定###Camera Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
 			ImGui::DragFloat3("camera pos", &cameraPosition.x, 0.1f);
-			ImGui::SliderAngle("camera rotate x", &cameraRotate.x);
-			ImGui::SliderAngle("camera rotate y", &cameraRotate.y);
-			ImGui::SliderAngle("camera rotate z", &cameraRotate.z);
+			ImGui::SliderAngle("カメラのX回転", &cameraRotate.x);
+			ImGui::SliderAngle("カメラのY回転", &cameraRotate.y);
+			ImGui::SliderAngle("カメラのZ回転", &cameraRotate.z);
 		}
 	}
 	ImGui::End();
 
-	if (BeginEditorPanel("Particle Editor", editorLayout.particlePos, editorLayout.particleSize)) {
+	if (BeginEditorPanel("パーティクルエディター###Particle Editor", editorLayout.particlePos, editorLayout.particleSize)) {
 		if (emitters_.empty()) {
-			ImGui::Text("No particle emitters");
+			ImGui::Text("パーティクルエミッターがありません。");
 		} else {
 			std::vector<const char*> emitterNames;
 			for (const auto& emitter : emitters_) {
@@ -1090,20 +1137,20 @@ void GamePlayScene::ImGuiUpdate() {
 			if (currentParticleIndex_ >= static_cast<int>(emitters_.size())) {
 				currentParticleIndex_ = 0;
 			}
-			ImGui::Combo("Target Particle", &currentParticleIndex_, emitterNames.data(), static_cast<int>(emitterNames.size()));
+			ImGui::Combo("対象パーティクル", &currentParticleIndex_, emitterNames.data(), static_cast<int>(emitterNames.size()));
 			ImGui::Separator();
 
 			auto& targetEmitter = emitters_[currentParticleIndex_];
 			ParticleEmitParam param = targetEmitter->GetParam();
-			ImGui::Text("Editing: %s", targetEmitter->GetGroupName().c_str());
-			ImGui::DragFloat("Life Time", &param.lifeTime, 0.01f, 0.1f, 20.0f);
+			ImGui::Text("編集中：%s", targetEmitter->GetGroupName().c_str());
+			ImGui::DragFloat("寿命（秒）", &param.lifeTime, 0.01f, 0.1f, 20.0f);
 			ImGui::DragFloat3("Start Scale", &param.scale.x, 0.01f);
 			ImGui::DragFloat3("End Scale", &param.endScale.x, 0.01f);
 			ImGui::ColorEdit4("Start Color", &param.color.x);
 			ImGui::ColorEdit4("End Color", &param.endColor.x);
 			targetEmitter->SetParam(param);
 
-			if (ImGui::Button("Test Emit", ImVec2(120, 30))) {
+			if (ImGui::Button("試しに放出", ImVec2(120, 30))) {
 				targetEmitter->Emit();
 			}
 		}
@@ -1144,91 +1191,91 @@ void GamePlayScene::ImGuiUpdate() {
 	bool isPointLightSet = object3d->GetIsPointLightSet();
 	const EditorLayout layout = MakeEditorLayout();
 
-	if (BeginEditorPanel("Hierarchy", layout.hierarchyPos, layout.hierarchySize)) {
-		ImGui::Text("Scene Visibility");
+	if (BeginEditorPanel("ヒエラルキー###Hierarchy", layout.hierarchyPos, layout.hierarchySize)) {
+		ImGui::Text("シーンの表示設定");
 		ImGui::Separator();
 
-		ImGui::Checkbox("Show SkyBox", &isShowSkyBox_);
-		ImGui::Checkbox("Show Main Sprite", &isShowSprite_);
-		ImGui::Checkbox("Show Array Sprites", &isShowSprites_);
-		ImGui::Checkbox("Show Plane", &isShowObject3D_);
-		ImGui::Checkbox("Show InstancingModel", &isShowInstancing_);
-		ImGui::Checkbox("Show Sphere", &isShowSphere_);
-		ImGui::Checkbox("Show Cylinder", &isShowCylinder_);
-		ImGui::Checkbox("Show Particles", &isShowParticles_);
+		ImGui::Checkbox("スカイボックスを表示", &isShowSkyBox_);
+		ImGui::Checkbox("メインスプライトを表示", &isShowSprite_);
+		ImGui::Checkbox("追加スプライトを表示", &isShowSprites_);
+		ImGui::Checkbox("平面を表示", &isShowObject3D_);
+		ImGui::Checkbox("インスタンシングモデルを表示", &isShowInstancing_);
+		ImGui::Checkbox("球を表示", &isShowSphere_);
+		ImGui::Checkbox("円柱を表示", &isShowCylinder_);
+		ImGui::Checkbox("パーティクルを表示", &isShowParticles_);
 
 		ImGui::Spacing();
 		ImGui::Separator();
-		ImGui::Text("System Info");
-		ImGui::Text("Frame Rate : %.1f FPS", ImGui::GetIO().Framerate);
-		ImGui::Text("Frame Time : %.3f ms", 1000.0f / ImGui::GetIO().Framerate);
+		ImGui::Text("システム情報");
+		ImGui::Text("フレームレート：%.1f FPS", ImGui::GetIO().Framerate);
+		ImGui::Text("フレーム時間：%.3f ms", 1000.0f / ImGui::GetIO().Framerate);
 
 		static bool showDemoWindow = false;
-		ImGui::Checkbox("Show ImGui Demo Window", &showDemoWindow);
+		ImGui::Checkbox("ImGuiのデモを表示", &showDemoWindow);
 		if (showDemoWindow) {
 			ImGui::ShowDemoWindow(&showDemoWindow);
 		}
 	}
 	ImGui::End();
 
-	if (BeginEditorPanel("Inspector", layout.inspectorPos, layout.inspectorSize)) {
-		if (ImGui::CollapsingHeader("Camera Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
+	if (BeginEditorPanel("インスペクター###Inspector", layout.inspectorPos, layout.inspectorSize)) {
+		if (ImGui::CollapsingHeader("カメラ設定###Camera Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
 			ImGui::DragFloat3("camera pos", &cameraPosition.x, 0.1f);
-			ImGui::SliderAngle("camera rotate x", &cameraRotate.x);
-			ImGui::SliderAngle("camera rotate y", &cameraRotate.y);
-			ImGui::SliderAngle("camera rotate z", &cameraRotate.z);
+			ImGui::SliderAngle("カメラのX回転", &cameraRotate.x);
+			ImGui::SliderAngle("カメラのY回転", &cameraRotate.y);
+			ImGui::SliderAngle("カメラのZ回転", &cameraRotate.z);
 		}
 
-		if (ImGui::CollapsingHeader("Model Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
+		if (ImGui::CollapsingHeader("モデル設定###Model Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
 			ImGui::DragFloat3("model pos", &modelPosition.x, 0.1f);
-			ImGui::SliderAngle("model rotate x", &modelRotate.x);
-			ImGui::SliderAngle("model rotate y", &modelRotate.y);
-			ImGui::SliderAngle("model rotate z", &modelRotate.z);
+			ImGui::SliderAngle("モデルのX回転", &modelRotate.x);
+			ImGui::SliderAngle("モデルのY回転", &modelRotate.y);
+			ImGui::SliderAngle("モデルのZ回転", &modelRotate.z);
 			ImGui::DragFloat3("model scale", &modelScale.x, 0.1f);
-			ImGui::DragFloat("environment multiplier", &environmentMultiplier, 0.01f, 0.0f, 1.0f);
+			ImGui::DragFloat("環境光の倍率", &environmentMultiplier, 0.01f, 0.0f, 1.0f);
 			ImGui::DragFloat3("sphere pos", &spherepos.x, 0.1f);
 			ImGui::DragFloat3("sphere rotate", &sphererot.x, 0.1f);
 			ImGui::DragFloat3("sphere scale", &spherescl.x, 0.1f);
 		}
 
-		if (ImGui::CollapsingHeader("Sprite Settings")) {
+		if (ImGui::CollapsingHeader("スプライト設定###Sprite Settings")) {
 			ImGui::DragFloat2("sprite pos", &trsprite.translate.x, 0.3f);
-			ImGui::SliderAngle("sprite rotate", &trsprite.rotate.z);
+			ImGui::SliderAngle("スプライトの回転", &trsprite.rotate.z);
 			ImGui::DragFloat2("sprite scale", &spriteSize.x, 0.3f);
 			ImGui::ColorEdit4("sprite color", &spriteColor.x);
 			ImGui::DragFloat2("anchor point", &anchor.x, 0.01f, 0.0f, 1.0f);
 			ImGui::DragFloat2("texture left top", &textureLeftTop.x, 1.0f, 0.0f, 512.0f);
 			ImGui::DragFloat2("texture size", &textureSize.x, 1.0f, 0.0f, 512.0f);
-			ImGui::Checkbox("Flip X", &isFlipX);
-			ImGui::Checkbox("Flip Y", &isFlipY);
+			ImGui::Checkbox("左右反転", &isFlipX);
+			ImGui::Checkbox("上下反転", &isFlipY);
 			ImGui::DragFloat2("UV translate", &trspriteUV.translate.x, 0.01f, -10.0f, 10.0f);
 			ImGui::DragFloat2("UV scale", &trspriteUV.scale.x, 0.01f, 0.0f, 10.0f);
-			ImGui::SliderAngle("UV rotate", &trspriteUV.rotate.z);
+			ImGui::SliderAngle("UV回転", &trspriteUV.rotate.z);
 		}
 
-		if (ImGui::CollapsingHeader("Light Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
+		if (ImGui::CollapsingHeader("光の設定###Light Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
 			ImGui::ColorEdit4("light color", &lightColor.x);
 			ImGui::DragFloat3("light direction", &lightDirection.x, 0.1f, -1.0f, 1.0f);
-			ImGui::DragFloat("light intensity", &lightIntensity, 0.1f, 0.0f, 10.0f);
-			ImGui::Checkbox("point light set", &isPointLightSet);
+			ImGui::DragFloat("光の強度", &lightIntensity, 0.1f, 0.0f, 10.0f);
+			ImGui::Checkbox("点光源を有効化", &isPointLightSet);
 			ImGui::ColorEdit4("point light color", &pointLightColor.x);
 			ImGui::DragFloat3("point light position", &pointLightPosition.x, 0.1f);
-			ImGui::DragFloat("point light intensity", &pointLightIntensity, 0.1f, 0.0f, 10.0f);
-			ImGui::DragFloat("point light radius", &pointLightRadius, 0.1f, 0.0f, 20.0f);
-			ImGui::DragFloat("point light decay", &pointLightDecay, 0.1f, 0.0f, 10.0f);
-			ImGui::DragFloat("environment multiplier", &environmentMultiplier, 0.01f, 0.0f, 1.0f);
+			ImGui::DragFloat("点光源の強度", &pointLightIntensity, 0.1f, 0.0f, 10.0f);
+			ImGui::DragFloat("点光源の半径", &pointLightRadius, 0.1f, 0.0f, 20.0f);
+			ImGui::DragFloat("点光源の減衰", &pointLightDecay, 0.1f, 0.0f, 10.0f);
+			ImGui::DragFloat("環境光の倍率", &environmentMultiplier, 0.01f, 0.0f, 1.0f);
 		}
 	}
 	ImGui::End();
 
-	BeginEditorPanel("Particle Editor", layout.particlePos, layout.particleSize);
+	BeginEditorPanel("パーティクルエディター###Particle Editor", layout.particlePos, layout.particleSize);
 
 	std::vector<const char*> emitterNames;
 	for (const auto& emitter : emitters_) {
 		emitterNames.push_back(emitter->GetGroupName().c_str());
 	}
 
-	ImGui::Combo("Target Particle", &currentParticleIndex_, emitterNames.data(), static_cast<int>(emitterNames.size()));
+	ImGui::Combo("対象パーティクル", &currentParticleIndex_, emitterNames.data(), static_cast<int>(emitterNames.size()));
 
 	ImGui::Separator();
 
@@ -1237,31 +1284,31 @@ void GamePlayScene::ImGuiUpdate() {
 
 		ParticleEmitParam param = targetEmitter->GetParam();
 
-		ImGui::Text("Editing: %s", targetEmitter->GetGroupName().c_str());
+		ImGui::Text("編集中：%s", targetEmitter->GetGroupName().c_str());
 
-		if (ImGui::CollapsingHeader("1. Basic Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
+		if (ImGui::CollapsingHeader("基本設定###1. Basic Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
 			bool isActive = targetEmitter->GetIsActive();
-			if (ImGui::Checkbox("Active (Draw/Update ON)", &isActive)) {
+			if (ImGui::Checkbox("描画と更新を有効化", &isActive)) {
 				targetEmitter->SetIsActive(isActive);
 			}
 
 			int count = static_cast<int>(param.count);
-			if (ImGui::DragInt("Emit Count", &count, 1, 0, static_cast<int>(ParticleManager::kMaxParticle))) {
+			if (ImGui::DragInt("放出数", &count, 1, 0, static_cast<int>(ParticleManager::kMaxParticle))) {
 				param.count = static_cast<uint32_t>(count);
 			}
 
 			float frequency = targetEmitter->GetFrequency();
-			if (ImGui::DragFloat("Emit Frequency (sec)", &frequency, 0.01f, 0.01f, 10.0f)) {
+			if (ImGui::DragFloat("放出間隔（秒）", &frequency, 0.01f, 0.01f, 10.0f)) {
 				targetEmitter->SetFrequency(frequency);
 			}
 			ImGui::Separator();
 
-			ImGui::DragFloat("Life Time", &param.lifeTime, 0.01f, 0.1f, 20.0f);
+			ImGui::DragFloat("寿命（秒）", &param.lifeTime, 0.01f, 0.1f, 20.0f);
 			
-			ImGui::Checkbox("Is Billboard", &param.isBillboard);
+			ImGui::Checkbox("ビルボード化", &param.isBillboard);
 
 			ImGui::DragFloat3("Random Pos Range", &param.randomPositionRange.x, 0.01f);
-			ImGui::Text("Texture");
+			ImGui::Text("テクスチャ");
 
 			std::vector<const char*> textureNames;
 			for (const auto& path : availableTextures_) {
@@ -1277,13 +1324,13 @@ void GamePlayScene::ImGuiUpdate() {
 				}
 			}
 
-			if (ImGui::Combo("Particle Texture", &currentTexIndex, textureNames.data(), static_cast<int>(textureNames.size()))) {
+			if (ImGui::Combo("パーティクルテクスチャ", &currentTexIndex, textureNames.data(), static_cast<int>(textureNames.size()))) {
 				targetEmitter->SetTexture(availableTextures_[currentTexIndex]);
 			}
 
 			ImGui::Separator();
-			ImGui::Text("Blend Mode");
-			const char* blendModeNames[] = { "None", "Normal", "Add", "Subtract", "Multiply", "Screen" };
+			ImGui::Text("合成モード");
+			const char* blendModeNames[] = { "なし", "通常", "加算", "減算", "乗算", "スクリーン" };
 
 			int currentBlendMode = static_cast<int>(targetEmitter->GetBlendMode());
 
@@ -1293,8 +1340,8 @@ void GamePlayScene::ImGuiUpdate() {
 
 				ParticleManager::GetInstance()->SetGroupBlendMode(targetEmitter->GetGroupName(), newMode);
 			}
-			ImGui::Text("Mesh Type");
-			const char* meshTypeNames[] = { "Quad (Square)", "Ring" };
+			ImGui::Text("メッシュの種類");
+			const char* meshTypeNames[] = { "四角形", "リング" };
 
 			int currentMeshType = static_cast<int>(targetEmitter->GetMeshType());
 
@@ -1306,29 +1353,29 @@ void GamePlayScene::ImGuiUpdate() {
 			ImGui::Separator();
 		}
 
-		if (ImGui::CollapsingHeader("2. Movement & Physics", ImGuiTreeNodeFlags_DefaultOpen)) {
+		if (ImGui::CollapsingHeader("移動と物理###2. Movement & Physics", ImGuiTreeNodeFlags_DefaultOpen)) {
 			ImGui::DragFloat3("Base Velocity", &param.baseVelocity.x, 0.01f);
 			ImGui::DragFloat3("Random Vel Range", &param.randomVelocityRange.x, 0.01f);
 
 			ImGui::DragFloat3("Acceleration", &param.acceleration.x, 0.001f);
 		}
 
-		if (ImGui::CollapsingHeader("3. Scale & Color", ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::Text("Scale");
+		if (ImGui::CollapsingHeader("大きさと色###3. Scale & Color", ImGuiTreeNodeFlags_DefaultOpen)) {
+			ImGui::Text("大きさ");
 			ImGui::DragFloat3("Start Scale", &param.scale.x, 0.01f);
 			ImGui::DragFloat3("End Scale", &param.endScale.x, 0.01f);
 			ImGui::DragFloat3("Random Scale Range", &param.randomScaleRange.x, 0.01f);
 
 			ImGui::Spacing();
 
-			ImGui::Text("Color");
+			ImGui::Text("色");
 			ImGui::ColorEdit4("Start Color", &param.color.x);
 			ImGui::ColorEdit4("End Color", &param.endColor.x);
 		}
 
-		if (ImGui::CollapsingHeader("4. Rotation")) {
+		if (ImGui::CollapsingHeader("回転###4. Rotation")) {
 			ImGui::DragFloat3("Base Rotate", &param.baseRotate.x, 0.01f);
-			ImGui::Checkbox("Enable Random Rotate", &param.isRandomRotate);
+			ImGui::Checkbox("ランダム回転を有効化", &param.isRandomRotate);
 			if (param.isRandomRotate) {
 				ImGui::DragFloat3("Random Rot Range", &param.randomRotateRange.x, 0.01f);
 			}
@@ -1338,14 +1385,14 @@ void GamePlayScene::ImGuiUpdate() {
 
 		ImGui::Separator();
 
-		if (ImGui::Button("Test Emit", ImVec2(120, 30))) {
+		if (ImGui::Button("試しに放出", ImVec2(120, 30))) {
 			targetEmitter->Emit();
 		}
 	}
 
 	ImGui::Separator();
 
-	if (ImGui::Button("Save All to JSON", ImVec2(150, 40))) {
+	if (ImGui::Button("すべてJSONに保存", ImVec2(150, 40))) {
 		for (auto& emitter : emitters_) {
 			emitter->SaveToJson("Resources/Data/emit_status.json");
 		}

@@ -116,6 +116,9 @@ void EnemySpawnPointComponent::ResetSpawnTimer() {
 			schedule.frameCounter = 0;
 			schedule.hasSpawned = false;
 		}
+		for (auto& schedule : waveSchedules_) {
+			schedule.hasSpawned = false;
+		}
 	}
 
 float EnemySpawnPointComponent::GetElapsedTimeSeconds() const { return elapsedTimeSeconds_; }
@@ -136,6 +139,34 @@ void EnemySpawnPointComponent::SetSpawnSchedules(const std::vector<SpawnSchedule
 		}
 		ResetSpawnTimer();
 	}
+
+void EnemySpawnPointComponent::SetWaveSchedules(std::vector<WaveSchedule> schedules) {
+	waveSchedules_ = std::move(schedules);
+	for (auto& schedule : waveSchedules_) {
+		schedule.timeSeconds = (std::max)(0.0f, schedule.timeSeconds);
+	}
+	std::stable_sort(waveSchedules_.begin(), waveSchedules_.end(), [](const auto& lhs, const auto& rhs) {
+		return lhs.timeSeconds < rhs.timeSeconds;
+	});
+	ResetSpawnTimer();
+}
+
+std::vector<std::string> EnemySpawnPointComponent::ConsumeWaveRequests() {
+	std::vector<std::string> requests;
+	if (!spawnEnabled_ || bossEncounterActive_ || !target_) {
+		return requests;
+	}
+	for (auto& schedule : waveSchedules_) {
+		if (elapsedTimeSeconds_ < schedule.timeSeconds) {
+			break;
+		}
+		if (!schedule.hasSpawned && !schedule.waveName.empty()) {
+			requests.push_back(schedule.waveName);
+			schedule.hasSpawned = true;
+		}
+	}
+	return requests;
+}
 
 const std::vector<EnemySpawnPointComponent::TimeScalingTier>& EnemySpawnPointComponent::GetTimeScalingTiers() const {
 	return timeScalingTiers_;

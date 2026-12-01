@@ -179,6 +179,21 @@ void BaseScene::UpdateSceneObjects() {
 	ResolveEnemyLinks();
 	sceneEditorSkyBox_.Update();
 	sceneObjects_.Update();
+	bool hasExpiredWaveEnemies = false;
+	for (Entity* object : sceneObjects_.GetEntitiesWith<EnemyComponent>()) {
+		if (object->GetComponent<EnemyComponent>()->HasWaveExpired()) {
+			ClearEntityReferences(object);
+			hasExpiredWaveEnemies = true;
+		}
+	}
+	if (hasExpiredWaveEnemies) {
+		const auto removed = std::remove_if(sceneObjects_.begin(), sceneObjects_.end(), [](const auto& object) {
+			const auto* enemy = object->template GetComponent<EnemyComponent>();
+			return enemy && enemy->HasWaveExpired();
+		});
+		sceneObjects_.erase(removed, sceneObjects_.end());
+		sceneEditorState_.ClampSelection(sceneObjects_.size());
+	}
 	// Object3dの更新後に上書きし、光源所有者ではなくシーン全体へ同じライトを適用する。
 	ApplyScenePointLight();
 	UpdateEnemyAttacks();
@@ -306,57 +321,59 @@ void BaseScene::DrawEditorImGui() {
 	DrawEditorInspector();
 	DrawPlayerInspector();
 	DrawEnemyInspector();
+	DrawEnemyWaveEditor();
 	DrawPlayerAttackInspector();
-	if (ImGui::Begin("Boss Reward Settings")) {
+	if (ImGui::Begin("ボス報酬設定###Boss Reward Settings")) {
 		BossRewardSettings settings = lootDropService_.GetBossRewardSettings();
 		bool changed = false;
-		ImGui::SeparatorText("Reward Count Weights");
-		changed |= ImGui::SliderFloat("1 reward", &settings.singleRewardWeight, 0.0f, 100.0f, "%.1f");
-		changed |= ImGui::SliderFloat("3 rewards", &settings.tripleRewardWeight, 0.0f, 100.0f, "%.1f");
-		changed |= ImGui::SliderFloat("5 rewards", &settings.quintupleRewardWeight, 0.0f, 100.0f, "%.1f");
+		ImGui::SeparatorText("報酬個数の抽選重み");
+		changed |= ImGui::SliderFloat("報酬1個", &settings.singleRewardWeight, 0.0f, 100.0f, "%.1f");
+		changed |= ImGui::SliderFloat("報酬3個", &settings.tripleRewardWeight, 0.0f, 100.0f, "%.1f");
+		changed |= ImGui::SliderFloat("報酬5個", &settings.quintupleRewardWeight, 0.0f, 100.0f, "%.1f");
 		const float countWeightTotal = settings.singleRewardWeight + settings.tripleRewardWeight + settings.quintupleRewardWeight;
-		if (countWeightTotal > 0.0f) ImGui::TextDisabled("Effective: 1=%.1f%%  3=%.1f%%  5=%.1f%%",
+		if (countWeightTotal > 0.0f) ImGui::TextDisabled("出現率：1個 %.1f%%、3個 %.1f%%、5個 %.1f%%",
 			100.0f * settings.singleRewardWeight / countWeightTotal,
 			100.0f * settings.tripleRewardWeight / countWeightTotal,
 			100.0f * settings.quintupleRewardWeight / countWeightTotal);
-		ImGui::SeparatorText("Reward Table Weights");
-		changed |= ImGui::SliderFloat("Owned upgrade", &settings.ownedUpgradeTableWeight, 0.0f, 100.0f, "%.1f");
-		changed |= ImGui::SliderFloat("Unowned weapon", &settings.unownedWeaponTableWeight, 0.0f, 100.0f, "%.1f");
-		changed |= ImGui::SliderFloat("Unowned item", &settings.unownedItemTableWeight, 0.0f, 100.0f, "%.1f");
+		ImGui::SeparatorText("報酬テーブルの抽選重み");
+		changed |= ImGui::SliderFloat("所持済みの強化", &settings.ownedUpgradeTableWeight, 0.0f, 100.0f, "%.1f");
+		changed |= ImGui::SliderFloat("未所持の武器", &settings.unownedWeaponTableWeight, 0.0f, 100.0f, "%.1f");
+		changed |= ImGui::SliderFloat("未所持のアイテム", &settings.unownedItemTableWeight, 0.0f, 100.0f, "%.1f");
 		const float tableWeightTotal = settings.ownedUpgradeTableWeight + settings.unownedWeaponTableWeight + settings.unownedItemTableWeight;
-		if (tableWeightTotal > 0.0f) ImGui::TextDisabled("Base: owned=%.1f%%  weapon=%.1f%%  item=%.1f%%",
+		if (tableWeightTotal > 0.0f) ImGui::TextDisabled("基本比率：所持済み %.1f%%、武器 %.1f%%、アイテム %.1f%%",
 			100.0f * settings.ownedUpgradeTableWeight / tableWeightTotal,
 			100.0f * settings.unownedWeaponTableWeight / tableWeightTotal,
 			100.0f * settings.unownedItemTableWeight / tableWeightTotal);
-		ImGui::TextDisabled("Available tables are normalized automatically.");
-		ImGui::SeparatorText("Gold Reward");
-		changed |= ImGui::DragInt("G for 1 reward", &settings.singleRewardMoney, 1.0f, 0, 1000000);
-		changed |= ImGui::DragInt("G for 3 rewards", &settings.tripleRewardMoney, 1.0f, 0, 1000000);
-		changed |= ImGui::DragInt("G for 5 rewards", &settings.quintupleRewardMoney, 1.0f, 0, 1000000);
+		ImGui::TextDisabled("利用可能な報酬テーブルの重みを自動調整します。");
+		ImGui::SeparatorText("獲得G");
+		changed |= ImGui::DragInt("報酬1個の獲得G", &settings.singleRewardMoney, 1.0f, 0, 1000000);
+		changed |= ImGui::DragInt("報酬3個の獲得G", &settings.tripleRewardMoney, 1.0f, 0, 1000000);
+		changed |= ImGui::DragInt("報酬5個の獲得G", &settings.quintupleRewardMoney, 1.0f, 0, 1000000);
 		if (changed) lootDropService_.SetBossRewardSettings(settings);
-		if (ImGui::Button("Save Boss Reward Settings")) lootDropService_.SaveBossRewardSettings();
+		if (ImGui::Button("ボス報酬設定を保存")) lootDropService_.SaveBossRewardSettings();
 	}
 	ImGui::End();
-	if (ImGui::Begin("Collision Performance")) {
+	ImGui::SetNextWindowViewport(ImGui::GetMainViewport()->ID);
+	if (ImGui::Begin("衝突判定の負荷###Collision Performance")) {
 		float cellSize = combatSystem_.GetCellSize();
-		if (ImGui::SliderFloat("Cell Size", &cellSize, 1.0f, 50.0f, "%.1f")) {
+		if (ImGui::SliderFloat("セルサイズ", &cellSize, 1.0f, 50.0f, "%.1f")) {
 			combatSystem_.SetCellSize(cellSize);
 		}
 		const CombatSystem::DebugStats& collisionDebugStats = combatSystem_.GetDebugStats();
 		const size_t colliderCount = collisionDebugStats.colliderObjects;
 		const size_t bruteForcePairs = colliderCount > 1 ? colliderCount * (colliderCount - 1) / 2 : 0;
-		ImGui::SeparatorText("General Colliders");
-		ImGui::Text("Objects: %zu", colliderCount);
-		ImGui::Text("Occupied cells: %zu", collisionDebugStats.occupiedCells);
-		ImGui::Text("Cell entries: %zu", collisionDebugStats.gridEntries);
-		ImGui::Text("Candidate pairs: %zu / %zu brute-force pairs",
+		ImGui::SeparatorText("一般コライダー");
+		ImGui::Text("オブジェクト数：%zu", colliderCount);
+		ImGui::Text("使用中のセル数：%zu", collisionDebugStats.occupiedCells);
+		ImGui::Text("セルへの登録数：%zu", collisionDebugStats.gridEntries);
+		ImGui::Text("候補ペア数：%zu / 全組み合わせ %zu",
 			collisionDebugStats.colliderCandidatePairs, bruteForcePairs);
-		ImGui::Text("Narrow phase tests: %zu", collisionDebugStats.colliderNarrowPhaseTests);
-		ImGui::SeparatorText("Projectile Hits");
-		ImGui::Text("Player projectile candidates: %zu", collisionDebugStats.playerProjectileCandidates);
-		ImGui::Text("Player projectile tests: %zu", collisionDebugStats.playerProjectileNarrowPhaseTests);
-		ImGui::Text("Enemy projectile candidates: %zu", collisionDebugStats.enemyProjectileCandidates);
-		ImGui::Text("Enemy projectile tests: %zu", collisionDebugStats.enemyProjectileNarrowPhaseTests);
+		ImGui::Text("詳細判定数：%zu", collisionDebugStats.colliderNarrowPhaseTests);
+		ImGui::SeparatorText("弾の命中判定");
+		ImGui::Text("プレイヤー弾の候補数：%zu", collisionDebugStats.playerProjectileCandidates);
+		ImGui::Text("プレイヤー弾の判定数：%zu", collisionDebugStats.playerProjectileNarrowPhaseTests);
+		ImGui::Text("敵弾の候補数：%zu", collisionDebugStats.enemyProjectileCandidates);
+		ImGui::Text("敵弾の判定数：%zu", collisionDebugStats.enemyProjectileNarrowPhaseTests);
 	}
 	ImGui::End();
 	DrawEditorGizmo();

@@ -147,10 +147,13 @@ protected:
 	void SetGameplayMode(GameplayMode mode);
 	Entity* CreateRuntimeEnemy(
 		const std::string& enemyTypeName, const Vector3& position, Entity* target,
-		const EnemySpawnPointComponent::EnemyStatMultipliers& statMultipliers = {});
+		const EnemySpawnPointComponent::EnemyStatMultipliers& statMultipliers = {},
+		const EnemyWaveMember* waveMember = nullptr);
 	Entity* CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest& request);
 	void BeginRuntimeBossEncounter(const Entity& boss);
 	Entity* FindObjectByName(const std::string& name) const;
+	/// <summary>シーン内で最初に見つかった有効なプレイヤーを返します。</summary>
+	PlayerComponent* FindActivePlayer() const;
 	/// <summary>派生シーン固有の演出で配置オブジェクトを変更するための非所有ポインタ一覧です。</summary>
 	std::vector<Entity*> GetMutableSceneObjects() {
 		std::vector<Entity*> objects;
@@ -186,6 +189,7 @@ private:
 	void DrawSceneObjectShadowMaps();
 	/// <summary>エディタ用ImGuiウィンドウを描画します。</summary>
 	void DrawEditorImGui();
+	void OpenEnemyWaveEditor();
 	/// <summary>エディタで配置したオブジェクト情報をJSONへ保存します。</summary>
 	void SaveEditorObjects();
 	/// <summary>JSONからエディタ配置オブジェクトを読み込みます。</summary>
@@ -231,7 +235,7 @@ private:
 	/// <summary>
 	/// 選択中オブジェクトのComponent固有設定を描画します。
 	/// </summary>
-	void DrawSelectedComponentInspector(Entity* selectedObject, const std::string& selectedComponentLabel);
+	void DrawSelectedComponentInspector(Entity* selectedObject, const std::string& selectedComponentId);
 	/// <summary>
 	/// EnemySpawnPointComponentの生成条件とスケジュール設定を描画します。
 	/// </summary>
@@ -246,6 +250,7 @@ private:
 	/// </summary>
 	void DrawPlayerPersistenceInspector(Entity* selectedObject, PlayerComponent* player, PlayerStats& stats, bool& statsChanged, bool statusSlotsChanged);
 	void DrawEnemyInspector();
+	void DrawEnemyWaveEditor();
 	void DrawPlayerAttackInspector();
 	void ReloadPlayerAttackInspectorCache();
 	PlayerAttackStats* FindCachedPlayerAttackStats(const std::string& attackName);
@@ -319,8 +324,6 @@ private:
 	void UpdateBossUpgradeRewards();
 	void UpdateBossRewardPresentation();
 	void CleanupExpiredPlayerAttackEntities();
-	/// <summary>シーン内で最初に見つかった有効なプレイヤーを返します。</summary>
-	PlayerComponent* FindActivePlayer() const;
 	void UpdateGameplayHud();
 	void UpdateLevelUpSelection();
 	bool BuildLevelUpChoices(PlayerComponent* player);

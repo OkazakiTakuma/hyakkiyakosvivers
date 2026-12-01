@@ -48,6 +48,11 @@ public:
 		Vector3 position{};
 		EnemyStatMultipliers statMultipliers{};
 	};
+	struct WaveSchedule {
+		std::string waveName;
+		float timeSeconds = 0.0f;
+		bool hasSpawned = false;
+	};
 	/// <summary>指定時刻に一度だけ発生するボス戦の設定です。</summary>
 	struct BossEncounterSettings {
 		bool enabled = false;
@@ -99,6 +104,9 @@ public:
 	float GetElapsedTimeSeconds() const;
 	const std::vector<SpawnSchedule>& GetSpawnSchedules() const;
 	void SetSpawnSchedules(const std::vector<SpawnSchedule>& schedules);
+	const std::vector<WaveSchedule>& GetWaveSchedules() const { return waveSchedules_; }
+	void SetWaveSchedules(std::vector<WaveSchedule> schedules);
+	std::vector<std::string> ConsumeWaveRequests();
 	const std::vector<TimeScalingTier>& GetTimeScalingTiers() const;
 	void SetTimeScalingTiers(const std::vector<TimeScalingTier>& tiers);
 	EnemyStatMultipliers GetCurrentTimeScaling() const;
@@ -140,6 +148,7 @@ private:
 	float elapsedTimeSeconds_ = 0.0f;
 	/// <summary>ゲーム時間帯ごとの敵生成設定です。</summary>
 	std::vector<SpawnSchedule> spawnSchedules_;
+	std::vector<WaveSchedule> waveSchedules_;
 	/// <summary>開始時刻の早い順に適用する、生成時能力の段階倍率です。</summary>
 	std::vector<TimeScalingTier> timeScalingTiers_;
 	BossEncounterSettings bossEncounterSettings_;

@@ -1113,11 +1113,8 @@ static void ImGui_ImplDX12_CreateWindow(ImGuiViewport* viewport)
     // PlatformHandleRaw should always be a HWND, whereas PlatformHandle might be a higher-level handle (e.g. GLFWWindow*, SDL's WindowID).
     // Some backends will leave PlatformHandleRaw == 0, in which case we assume PlatformHandle will contain the HWND.
     HWND hwnd = viewport->PlatformHandleRaw ? (HWND)viewport->PlatformHandleRaw : (HWND)viewport->PlatformHandle;
-    // Validate HWND and platform window state. If invalid, free allocated viewport data and bail out
-    // rather than triggering an assertion (useful during early/platform init or when PlatformHandle
-    // does not contain a real HWND). This prevents CreateSwapChainForHwnd from being called with
-    // an invalid HWND which returns DXGI_ERROR_INVALID_CALL.
-    if (hwnd == 0 || !viewport->PlatformWindowCreated || !::IsWindow(hwnd))
+    // ImGui sets PlatformWindowCreated after this renderer callback. Validate the HWND itself.
+    if (hwnd == 0 || !::IsWindow(hwnd))
     {
         // Cleanup allocated viewport data to avoid leaks.
         viewport->RendererUserData = nullptr;
@@ -1150,7 +1147,8 @@ static void ImGui_ImplDX12_CreateWindow(ImGuiViewport* viewport)
     sd1.BufferCount = bd->numFramesInFlight;
     sd1.Width = (UINT)viewport->Size.x;
     sd1.Height = (UINT)viewport->Size.y;
-    sd1.Format = bd->RTVFormat;
+    // Flip-model swap chains use UNORM buffers, even when the pipeline renders through an sRGB RTV.
+    sd1.Format = bd->RTVFormat == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB ? DXGI_FORMAT_R8G8B8A8_UNORM : bd->RTVFormat;
     sd1.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     sd1.SampleDesc.Count = 1;
     sd1.SampleDesc.Quality = 0;
@@ -1194,12 +1192,15 @@ static void ImGui_ImplDX12_CreateWindow(ImGuiViewport* viewport)
             rtv_handle.ptr += rtv_descriptor_size;
         }
 
+        D3D12_RENDER_TARGET_VIEW_DESC rtv_desc = {};
+        rtv_desc.Format = bd->RTVFormat;
+        rtv_desc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
         ID3D12Resource* back_buffer;
         for (UINT i = 0; i < bd->numFramesInFlight; i++)
         {
             IM_ASSERT(vd->FrameCtx[i].RenderTarget == nullptr);
             vd->SwapChain->GetBuffer(i, IID_PPV_ARGS(&back_buffer));
-            bd->pd3dDevice->CreateRenderTargetView(back_buffer, nullptr, vd->FrameCtx[i].RenderTargetCpuDescriptors);
+            bd->pd3dDevice->CreateRenderTargetView(back_buffer, &rtv_desc, vd->FrameCtx[i].RenderTargetCpuDescriptors);
             vd->FrameCtx[i].RenderTarget = back_buffer;
         }
 
@@ -1291,10 +1292,13 @@ static void ImGui_ImplDX12_SetWindowSize(ImGuiViewport* viewport, ImVec2 size)
         DXGI_SWAP_CHAIN_DESC1 desc = {};
         vd->SwapChain->GetDesc1(&desc);
         vd->SwapChain->ResizeBuffers(0, (UINT)size.x, (UINT)size.y, desc.Format, desc.Flags);
+        D3D12_RENDER_TARGET_VIEW_DESC rtv_desc = {};
+        rtv_desc.Format = bd->RTVFormat;
+        rtv_desc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
         for (UINT i = 0; i < bd->numFramesInFlight; i++)
         {
             vd->SwapChain->GetBuffer(i, IID_PPV_ARGS(&back_buffer));
-            bd->pd3dDevice->CreateRenderTargetView(back_buffer, nullptr, vd->FrameCtx[i].RenderTargetCpuDescriptors);
+            bd->pd3dDevice->CreateRenderTargetView(back_buffer, &rtv_desc, vd->FrameCtx[i].RenderTargetCpuDescriptors);
             vd->FrameCtx[i].RenderTarget = back_buffer;
         }
     }

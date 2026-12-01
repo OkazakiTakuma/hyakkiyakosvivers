@@ -17,9 +17,10 @@ void LineDrawer::Initialize() {
     DirectXCommon* dxCommon = LineCommon::GetInstance()->GetDxCommon();
     assert(dxCommon);
 
-    vertexResource = dxCommon->CreateBufferResource(sizeof(VertexLine) * kMaxLineCount * 2 * 2);
+    constexpr uint32_t vertexCapacity = kTriangleVertexOffset + kMaxTriangleCount * 3;
+    vertexResource = dxCommon->CreateBufferResource(sizeof(VertexLine) * vertexCapacity);
     vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
-    vertexBufferView.SizeInBytes = sizeof(VertexLine) * kMaxLineCount * 2 * 2;
+    vertexBufferView.SizeInBytes = sizeof(VertexLine) * vertexCapacity;
     vertexBufferView.StrideInBytes = sizeof(VertexLine);
     vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
 
@@ -43,33 +44,50 @@ void LineDrawer::DrawLine(const Vector3& p1, const Vector3& p2, const Vector4& c
     lineCount++;
 }
 
+void LineDrawer::DrawFilledTriangle(const Vector3& p1, const Vector3& p2, const Vector3& p3, const Vector4& color) {
+    if (currentTriangleCount_ >= kMaxTriangleCount) return;
+
+    const uint32_t index = kTriangleVertexOffset + currentTriangleCount_ * 3;
+    vertexData[index] = {p1, color};
+    vertexData[index + 1] = {p2, color};
+    vertexData[index + 2] = {p3, color};
+    ++currentTriangleCount_;
+}
+
 /// <summary>
 /// 現在の状態をもとに描画処理を行います。
 /// </summary>
 /// <param name="camera">描画や座標変換に使用するカメラを指定します。</param>
 /// <param name="blendMode">描画時に使用するブレンドモードを指定します。</param>
 void LineDrawer::Draw(Camera* camera, uint32_t blendMode) {
-    if (currentLineCount_ == 0 && currentIgnoreDepthLineCount_ == 0) return;
+    if (currentLineCount_ == 0 && currentIgnoreDepthLineCount_ == 0 && currentTriangleCount_ == 0) return;
 
     *constData = camera->GetViewProjectionMatrix();
 
     auto commandList = LineCommon::GetInstance()->GetDxCommon()->GetCommandList();
 
     commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
-    commandList->SetGraphicsRootConstantBufferView(0, constBuffer->GetGPUVirtualAddress());
-
     if (currentLineCount_ > 0) {
         LineCommon::GetInstance()->SetDraw(blendMode, false);
+        commandList->SetGraphicsRootConstantBufferView(0, constBuffer->GetGPUVirtualAddress());
         commandList->DrawInstanced(currentLineCount_ * 2, 1, 0, 0);
     }
 
     if (currentIgnoreDepthLineCount_ > 0) {
         LineCommon::GetInstance()->SetDraw(blendMode, true);
+        commandList->SetGraphicsRootConstantBufferView(0, constBuffer->GetGPUVirtualAddress());
         commandList->DrawInstanced(currentIgnoreDepthLineCount_ * 2, 1, kMaxLineCount * 2, 0);
+    }
+
+    if (currentTriangleCount_ > 0) {
+        LineCommon::GetInstance()->SetDrawFilledTriangles();
+        commandList->SetGraphicsRootConstantBufferView(0, constBuffer->GetGPUVirtualAddress());
+        commandList->DrawInstanced(currentTriangleCount_ * 3, 1, kTriangleVertexOffset, 0);
     }
 
     currentLineCount_ = 0;
     currentIgnoreDepthLineCount_ = 0;
+    currentTriangleCount_ = 0;
 }
 
 /// <summary>

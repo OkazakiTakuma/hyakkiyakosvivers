@@ -75,6 +75,24 @@ void DrawCountdownNumber(int value, const Vector3& center, const Vector3& right,
 	DrawCountdownDigit(value % 10, center + 0.65f * scale * right, right, scale, color);
 }
 
+/// <summary>攻撃方向の予測線を、地面上で平行線を重ねて見やすい太さに描画します。</summary>
+void DrawThickPredictionLine(const Vector3& start, const Vector3& end, const Vector4& color) {
+	Vector3 direction = end - start;
+	direction.y = 0.0f;
+	if (Length(direction) <= MathConstants::kDirectionEpsilon) {
+		return;
+	}
+
+	const Vector3 forward = Normalize(direction);
+	const Vector3 right{forward.z, 0.0f, -forward.x};
+	constexpr float kLineSpacing = 0.035f;
+	constexpr int kHalfLineCount = 2;
+	for (int index = -kHalfLineCount; index <= kHalfLineCount; ++index) {
+		const Vector3 offset = static_cast<float>(index) * kLineSpacing * right;
+		LineDrawer::GetInstance()->DrawLine(start + offset, end + offset, color, true);
+	}
+}
+
 }
 
 /// <summary>
@@ -251,6 +269,24 @@ void EnemyComponent::Initialize() {
 	knockbackActive_ = false;
 }
 
+void EnemyComponent::SetWaveMotion(const EnemyWaveMotionSettings& motion, const Vector3& offset) {
+	waveMotion_ = motion;
+	waveInitialOffset_ = offset;
+	waveAge_ = 0.0f;
+	waveExpired_ = false;
+}
+
+void EnemyComponent::UpdateWaveMotion(EulerTransform& transform, float moveDelta, float moveElapsed) {
+	const Vector3* player = target_ ? &target_->GetTransform().translate : nullptr;
+	const Vector3 next = AdvanceEnemyWaveMotion(
+		*waveMotion_, transform.translate, waveInitialOffset_, player, stats_.speed, moveDelta, moveElapsed);
+	const Vector3 direction = next - transform.translate;
+	if (Length(direction) > MathConstants::kDirectionEpsilon) {
+		transform.rotate.y = std::atan2(direction.x, direction.z);
+	}
+	transform.translate = next;
+}
+
 void EnemyComponent::Update() {
 	damageFlashTimer_ = (std::max)(0.0f, damageFlashTimer_ - GameTime::GetDeltaTime());
 
@@ -267,6 +303,23 @@ void EnemyComponent::Update() {
 			BeginDeathEffect(transform);
 		}
 		UpdateDeathEffect(transform);
+		return;
+	}
+	if (waveMotion_) {
+		const float delta = GameTime::GetDeltaTime();
+		const float previousAge = waveAge_;
+		waveAge_ += delta;
+		if (waveAge_ >= waveMotion_->despawnSeconds) {
+			waveExpired_ = true;
+			return;
+		}
+		const float moveElapsed = (std::min)(waveAge_, waveMotion_->moveSeconds);
+		const float moveDelta = moveElapsed - (std::min)(previousAge, waveMotion_->moveSeconds);
+		if (knockbackActive_) {
+			UpdateKnockback(transform, delta);
+		} else if (moveDelta > 0.0f) {
+			UpdateWaveMotion(transform, moveDelta, moveElapsed);
+		}
 		return;
 	}
 	if (knockbackActive_) {
@@ -417,7 +470,7 @@ void EnemyComponent::Draw3D() {
 			Vector3 direction = target_->GetTransform().translate - center;
 			direction.y = 0.0f;
 			if (Length(direction) > MathConstants::kDirectionEpsilon) {
-				LineDrawer::GetInstance()->DrawLine(center, center + 5.0f * Normalize(direction), color, true);
+				DrawThickPredictionLine(center, center + 5.0f * Normalize(direction), color);
 				if (isNightSlash && !isRangedPattern) {
 					// 連続斬りでは標的を中心としたX字を表示し、斬撃範囲と回避タイミングを伝える。
 					const Vector3 targetCenter = target_->GetTransform().translate + Vector3{0.0f, 0.08f, 0.0f};
@@ -562,6 +615,14 @@ bool EnemyComponent::UsesDefeatCinematic() const {
 		stats_.behavior == EnemyBehaviorType::TornadoBoss;
 }
 
+void EnemyComponent::ApplyDefeatBlur(float strength) const {
+	if (gentleDefeatBlur_) {
+		const float fadeIn = std::clamp(bossDefeatPresentationTimer_ / 0.15f, 0.0f, 1.0f);
+		strength *= 0.35f * fadeIn * fadeIn * (3.0f - 2.0f * fadeIn);
+	}
+	PostEffect::GetInstance()->SetCinematicRadialBlur(strength);
+}
+
 void EnemyComponent::BeginDeathEffect(EulerTransform& transform) {
 	deathEffectStarted_ = true;
 	deathEffectTimer_ = 0.0f;
@@ -584,7 +645,7 @@ void EnemyComponent::BeginDeathEffect(EulerTransform& transform) {
 			// 最終打撃を画面へ刻み、次フレーム以降は実時間タイマーでスローへつなげる。
 			bossDefeatPresentationTimer_ = 0.0f;
 			GameTime::SetTimeScale(0.0f);
-			PostEffect::GetInstance()->SetCinematicRadialBlur(0.24f);
+			ApplyDefeatBlur(0.24f);
 		}
 	}
 
@@ -624,22 +685,22 @@ void EnemyComponent::UpdateDeathEffect(EulerTransform& transform) {
 
 		if (bossDefeatPresentationTimer_ < kHitStopEnd) {
 			GameTime::SetTimeScale(0.0f);
-			PostEffect::GetInstance()->SetCinematicRadialBlur(0.24f);
+			ApplyDefeatBlur(0.24f);
 		} else if (bossDefeatPresentationTimer_ < kSlowMotionEnd) {
 			const float phase = (bossDefeatPresentationTimer_ - kHitStopEnd) /
 				(kSlowMotionEnd - kHitStopEnd);
 			const float eased = phase * phase * (3.0f - 2.0f * phase);
 			GameTime::SetTimeScale(0.12f + 0.18f * eased);
-			PostEffect::GetInstance()->SetCinematicRadialBlur(0.22f - 0.165f * eased);
+			ApplyDefeatBlur(0.22f - 0.165f * eased);
 		} else if (bossDefeatPresentationTimer_ < kRecoveryEnd) {
 			const float phase = (bossDefeatPresentationTimer_ - kSlowMotionEnd) /
 				(kRecoveryEnd - kSlowMotionEnd);
 			const float eased = phase * phase * (3.0f - 2.0f * phase);
 			GameTime::SetTimeScale(0.30f + 0.70f * eased);
-			PostEffect::GetInstance()->SetCinematicRadialBlur(0.055f * (1.0f - eased));
+			ApplyDefeatBlur(0.055f * (1.0f - eased));
 		} else {
 			GameTime::SetTimeScale(1.0f);
-			PostEffect::GetInstance()->SetCinematicRadialBlur(0.0f);
+			ApplyDefeatBlur(0.0f);
 		}
 	}
 
@@ -799,6 +860,9 @@ float EnemyComponent::GetNightSlashProgress() const {
 	}
 
 bool EnemyComponent::CanDealContactDamage() const {
+	if (waveMotion_) {
+		return !waveExpired_;
+	}
 	if (stats_.behavior == EnemyBehaviorType::SelfDestruct || stats_.behavior == EnemyBehaviorType::TornadoBoss ||
 		stats_.behavior == EnemyBehaviorType::BarrierBoss) {
 		return false;

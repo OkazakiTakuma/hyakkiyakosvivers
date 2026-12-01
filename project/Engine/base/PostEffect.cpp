@@ -1005,12 +1005,12 @@ void PostEffect::DrawImGui() {
 	ImGui::SetNextWindowPos(ImVec2(x > leftWidth ? x : leftWidth, 0.0f), ImGuiCond_Always);
 	ImGui::SetNextWindowSize(ImVec2(panelWidth, 420.0f), ImGuiCond_Always);
 	ImGui::Begin(
-	    "PostEffect Settings",
+	    "ポストエフェクト設定###PostEffect Settings",
 	    nullptr,
 	    ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings
 	);
 #else
-	ImGui::Begin("PostEffect Settings");
+	ImGui::Begin("ポストエフェクト設定###PostEffect Settings");
 #endif
 
 	const ImVec4 enabledColor{0.2f, 1.0f, 0.35f, 1.0f};
@@ -1018,7 +1018,7 @@ void PostEffect::DrawImGui() {
 	const auto drawEffectToggle = [&enabledColor, &disabledColor](const char* label, bool* enabled) {
 		const bool changed = ImGui::Checkbox(label, enabled);
 		ImGui::SameLine();
-		ImGui::TextColored(*enabled ? enabledColor : disabledColor, *enabled ? "[ON]" : "[OFF]");
+		ImGui::TextColored(*enabled ? enabledColor : disabledColor, *enabled ? "有効" : "無効");
 		return changed;
 	};
 
@@ -1029,51 +1029,51 @@ void PostEffect::DrawImGui() {
 		static_cast<int>(enableDissolve_) + static_cast<int>(enableVignetting_) +
 		static_cast<int>(enableFog_);
 
-	drawEffectToggle("Enable PostEffect", &isActive_);
+	drawEffectToggle("ポストエフェクトを有効化", &isActive_);
 	ImGui::TextColored(
 		isActive_ ? enabledColor : disabledColor,
 		isActive_ ? "APPLYING: %d effect(s)" : "MASTER OFF: effects are not applied",
 		enabledEffectCount
 	);
-	ImGui::TextDisabled("Hotkeys: 1 Master / 2-9 Effects");
+	ImGui::TextDisabled("ショートカット：1で全体、2～9で個別効果の切り替え");
 	ImGui::Separator();
-	if (ImGui::CollapsingHeader("Bloom Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
-		if (drawEffectToggle("Apply Bloom", &enableBloom_)) {
+	if (ImGui::CollapsingHeader("ブルームの設定###Bloom Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
+		if (drawEffectToggle("ブルームを適用", &enableBloom_)) {
 			colorData_->enableBloom = enableBloom_ ? 1 : 0;
 		}
 		if (!enableBloom_) {
 			ImGui::BeginDisabled();
 		}
-		ImGui::SliderFloat("Bloom Threshold", &bloomThreshold_, 0.0f, 1.5f);
-		ImGui::SliderFloat("Bloom Intensity", &bloomIntensity_, 0.0f, 2.0f);
-		ImGui::SliderFloat("Bloom Radius", &bloomRadius_, 0.5f, 4.0f);
-		ImGui::SliderFloat("Bloom Soft Knee", &bloomKnee_, 0.01f, 1.0f);
+		ImGui::SliderFloat("ブルームのしきい値", &bloomThreshold_, 0.0f, 1.5f);
+		ImGui::SliderFloat("ブルームの強度", &bloomIntensity_, 0.0f, 2.0f);
+		ImGui::SliderFloat("ブルームの半径", &bloomRadius_, 0.5f, 4.0f);
+		ImGui::SliderFloat("ブルームのしきい値のなめらかさ", &bloomKnee_, 0.01f, 1.0f);
 		if (!enableBloom_) {
 			ImGui::EndDisabled();
 		}
 	}
 	ImGui::Separator();
-	if (ImGui::CollapsingHeader("HDR / Tone Mapping", ImGuiTreeNodeFlags_DefaultOpen)) {
-		ImGui::Checkbox("Enable ACES Tone Mapping", &enableToneMapping_);
-		ImGui::SliderFloat("Exposure", &exposure_, 0.1f, 4.0f);
-		ImGui::TextDisabled("Tone mapping remains available when the effect master is off.");
+	if (ImGui::CollapsingHeader("HDR・トーンマッピング###HDR / Tone Mapping", ImGuiTreeNodeFlags_DefaultOpen)) {
+		ImGui::Checkbox("ACESトーンマッピングを有効化", &enableToneMapping_);
+		ImGui::SliderFloat("露出", &exposure_, 0.1f, 4.0f);
+		ImGui::TextDisabled("エフェクト全体が無効でもトーンマッピングは適用できます。");
 	}
 	ImGui::Separator();
-	if (ImGui::CollapsingHeader("Fog Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
-		drawEffectToggle("Apply Depth Fog", &enableFog_);
+	if (ImGui::CollapsingHeader("霧の設定###Fog Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
+		drawEffectToggle("深度フォグを適用", &enableFog_);
 		if (!enableFog_) {
 			ImGui::BeginDisabled();
 		}
 		ImGui::ColorEdit4("Fog Color", fogColor_);
-		ImGui::SliderFloat("Fog Density", &fogDensity_, 0.0f, 2.0f);
-		ImGui::SliderFloat("Fog Screen Height", &fogHeight_, 0.0f, 1.0f);
-		ImGui::SliderFloat("Fog Noise Scale", &fogNoiseScale_, 0.1f, 12.0f);
-		ImGui::SliderFloat("Fog Noise Strength", &fogNoiseStrength_, 0.0f, 1.0f);
-		ImGui::SliderFloat("Fog Particle Amount", &fogParticleAmount_, 0.0f, 1.0f);
-		ImGui::SliderFloat("Fog Wind Speed", &fogSpeed_, -0.2f, 0.2f);
-		ImGui::SliderFloat("Fog Distance Start", &fogDistanceStart_, 0.0f, 100.0f);
-		ImGui::SliderFloat("Fog Distance End", &fogDistanceEnd_, fogDistanceStart_ + 0.01f, 200.0f);
-		ImGui::Checkbox("Fog High Quality", &fogHighQuality_);
+		ImGui::SliderFloat("霧の密度", &fogDensity_, 0.0f, 2.0f);
+		ImGui::SliderFloat("画面内の霧の高さ", &fogHeight_, 0.0f, 1.0f);
+		ImGui::SliderFloat("霧のノイズの大きさ", &fogNoiseScale_, 0.1f, 12.0f);
+		ImGui::SliderFloat("霧のノイズの強度", &fogNoiseStrength_, 0.0f, 1.0f);
+		ImGui::SliderFloat("霧の粒子量", &fogParticleAmount_, 0.0f, 1.0f);
+		ImGui::SliderFloat("霧の風速", &fogSpeed_, -0.2f, 0.2f);
+		ImGui::SliderFloat("霧の開始距離", &fogDistanceStart_, 0.0f, 100.0f);
+		ImGui::SliderFloat("霧の終了距離", &fogDistanceEnd_, fogDistanceStart_ + 0.01f, 200.0f);
+		ImGui::Checkbox("高品質な霧", &fogHighQuality_);
 		if (!enableFog_) {
 			ImGui::EndDisabled();
 		}
@@ -1081,20 +1081,20 @@ void PostEffect::DrawImGui() {
 	ImGui::Separator();
 
 	// 小さいウィンドウでも見つけやすいよう、アウトライン設定を先頭の展開セクションに配置します。
-	if (ImGui::CollapsingHeader("Outline Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
-		if (drawEffectToggle("Apply Outline", &enableOutline_)) {
+	if (ImGui::CollapsingHeader("輪郭線の設定###Outline Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
+		if (drawEffectToggle("輪郭線を適用", &enableOutline_)) {
 			colorData_->enableOutline = enableOutline_ ? 1 : 0;
 		}
 		if (!enableOutline_) {
 			ImGui::BeginDisabled();
 		}
-		ImGui::TextDisabled("Depth-based outline (lower threshold = more edges)");
+		ImGui::TextDisabled("深度を使う輪郭線（しきい値が低いほど輪郭が増えます）");
 		ImGui::ColorEdit4("Outline Color", outlineColor_);
-		ImGui::SliderFloat("Outline Strength", &outlineStrength_, 0.0f, 2.0f);
-		ImGui::SliderFloat("Outline Threshold", &outlineThreshold_, 0.001f, 0.5f, "%.3f");
-		ImGui::SliderFloat("Outline Thickness", &outlineThickness_, 1.0f, 8.0f, "%.1f px");
+		ImGui::SliderFloat("輪郭線の強度", &outlineStrength_, 0.0f, 2.0f);
+		ImGui::SliderFloat("輪郭線のしきい値", &outlineThreshold_, 0.001f, 0.5f, "%.3f");
+		ImGui::SliderFloat("輪郭線の太さ", &outlineThickness_, 1.0f, 8.0f, "%.1f px");
 		// 調整中に基準値へすぐ戻せるよう、アウトライン項目だけを初期化します。
-		if (ImGui::Button("Reset Outline Settings")) {
+		if (ImGui::Button("輪郭線設定をリセット")) {
 			outlineColor_[0] = 0.0f;
 			outlineColor_[1] = 0.0f;
 			outlineColor_[2] = 0.0f;
@@ -1109,7 +1109,7 @@ void PostEffect::DrawImGui() {
 	}
 	ImGui::Separator();
 
-	drawEffectToggle("Apply Grayscale", &enableGrayscale_);
+	drawEffectToggle("グレースケールを適用", &enableGrayscale_);
 
 	if (ImGui::ColorEdit4("Tint Color", tintColor_)) {
 		colorData_->r = tintColor_[0];
@@ -1119,37 +1119,37 @@ void PostEffect::DrawImGui() {
 	}
 
 	ImGui::Separator();
-	if (drawEffectToggle("Apply Smoothing", &enableSmoothing_)) {
+	if (drawEffectToggle("平滑化を適用", &enableSmoothing_)) {
 		colorData_->enableSmoothing = enableSmoothing_ ? 1 : 0;
 	}
 
-	if (drawEffectToggle("Apply Gaussian Filter", &enableGaussianFilter_)) {
+	if (drawEffectToggle("ガウシアンフィルターを適用", &enableGaussianFilter_)) {
 		colorData_->enableGaussianFilter = enableGaussianFilter_ ? 1 : 0;
 	}
 
-	if (drawEffectToggle("Apply Radial Blur", &enableRadialBlur_)) {
+	if (drawEffectToggle("放射ブラーを適用", &enableRadialBlur_)) {
 		colorData_->enableRadialBlur = enableRadialBlur_ ? 1 : 0;
 	}
 	if (!enableRadialBlur_) {
 		ImGui::BeginDisabled();
 	}
-	if (ImGui::SliderFloat("Radial Strength", &radialBlurStrength_, 0.0f, 0.3f)) {
+	if (ImGui::SliderFloat("放射ブラーの強度", &radialBlurStrength_, 0.0f, 0.3f)) {
 		colorData_->radialBlurStrength = radialBlurStrength_;
 	}
-	if (ImGui::SliderInt("Radial Samples", &radialBlurSamples_, 2, 32)) {
+	if (ImGui::SliderInt("放射方向のサンプル数", &radialBlurSamples_, 2, 32)) {
 		colorData_->radialBlurSamples = radialBlurSamples_;
 	}
 	if (!enableRadialBlur_) {
 		ImGui::EndDisabled();
 	}
 
-	if (drawEffectToggle("Apply Random", &enableRandom_)) {
+	if (drawEffectToggle("ランダムノイズを適用", &enableRandom_)) {
 		colorData_->enableRandom = enableRandom_ ? 1 : 0;
 	}
 	if (!enableRandom_) {
 		ImGui::BeginDisabled();
 	}
-	if (ImGui::SliderFloat("Random Strength", &randomStrength_, 0.0f, 0.3f)) {
+	if (ImGui::SliderFloat("ランダム効果の強度", &randomStrength_, 0.0f, 0.3f)) {
 		colorData_->randomStrength = randomStrength_;
 	}
 	if (!enableRandom_) {
@@ -1157,33 +1157,33 @@ void PostEffect::DrawImGui() {
 	}
 
 	ImGui::Separator();
-	if (drawEffectToggle("Apply Dissolve", &enableDissolve_)) {
+	if (drawEffectToggle("ディゾルブを適用", &enableDissolve_)) {
 		colorData_->enableDissolve = enableDissolve_ ? 1 : 0;
 	}
 	if (!enableDissolve_) {
 		ImGui::BeginDisabled();
 	}
-	ImGui::SliderFloat("Dissolve Threshold", &dissolveThreshold_, 0.0f, 1.0f);
-	ImGui::SliderFloat("Dissolve Edge Width", &dissolveEdgeWidth_, 0.001f, 0.3f);
+	ImGui::SliderFloat("ディゾルブのしきい値", &dissolveThreshold_, 0.0f, 1.0f);
+	ImGui::SliderFloat("ディゾルブの縁の幅", &dissolveEdgeWidth_, 0.001f, 0.3f);
 	ImGui::ColorEdit4("Dissolve Edge Color", dissolveEdgeColor_);
 	if (!enableDissolve_) {
 		ImGui::EndDisabled();
 	}
 
 	ImGui::Separator();
-	if (drawEffectToggle("Apply Vignetting", &enableVignetting_)) {
+	if (drawEffectToggle("周辺減光を適用", &enableVignetting_)) {
 		colorData_->enableVignetting = enableVignetting_ ? 1 : 0;
 	}
 	if (!enableVignetting_) {
 		ImGui::BeginDisabled();
 	}
-	if (ImGui::SliderFloat("Vignette Intensity", &vignetteIntensity_, 0.0f, 1.0f)) {
+	if (ImGui::SliderFloat("周辺減光の強度", &vignetteIntensity_, 0.0f, 1.0f)) {
 		colorData_->vignetteIntensity = vignetteIntensity_;
 	}
-	if (ImGui::SliderFloat("Vignette Radius", &vignetteRadius_, 0.0f, 1.5f)) {
+	if (ImGui::SliderFloat("周辺減光の半径", &vignetteRadius_, 0.0f, 1.5f)) {
 		colorData_->vignetteRadius = vignetteRadius_;
 	}
-	if (ImGui::SliderFloat("Vignette Softness", &vignetteSoftness_, 0.01f, 1.0f)) {
+	if (ImGui::SliderFloat("周辺減光のぼかし", &vignetteSoftness_, 0.01f, 1.0f)) {
 		colorData_->vignetteSoftness = vignetteSoftness_;
 	}
 	if (!enableVignetting_) {
@@ -1191,12 +1191,12 @@ void PostEffect::DrawImGui() {
 	}
 
 	ImGui::Separator();
-	ImGui::Text("Damage Vignette");
-	ImGui::SliderFloat("Damage Intensity", &damageVignetteMaxIntensity_, 0.0f, 1.0f);
-	ImGui::SliderFloat("Damage Duration", &damageVignetteDuration_, 0.05f, 2.0f);
-	ImGui::SliderFloat("Damage Radius", &damageVignetteRadius_, 0.0f, 0.5f);
-	ImGui::SliderFloat("Damage Softness", &damageVignetteSoftness_, 0.01f, 0.5f);
-	if (ImGui::Button("Test Damage Vignette")) {
+	ImGui::Text("被ダメージの周辺減光");
+	ImGui::SliderFloat("被ダメージの強度", &damageVignetteMaxIntensity_, 0.0f, 1.0f);
+	ImGui::SliderFloat("被ダメージの持続時間", &damageVignetteDuration_, 0.05f, 2.0f);
+	ImGui::SliderFloat("被ダメージの半径", &damageVignetteRadius_, 0.0f, 0.5f);
+	ImGui::SliderFloat("被ダメージのぼかし", &damageVignetteSoftness_, 0.01f, 0.5f);
+	if (ImGui::Button("被ダメージ演出を試す")) {
 		TriggerDamageVignette();
 	}
 

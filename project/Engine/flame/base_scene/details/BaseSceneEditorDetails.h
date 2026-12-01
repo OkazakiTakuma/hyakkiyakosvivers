@@ -68,7 +68,7 @@ bool SelectionTextureCombo(const char* label, std::string& textureFilePath) {
 	const std::vector<std::string> textures = CollectResourceTexturePaths();
 	std::vector<std::string> labels;
 	labels.reserve(textures.size() + 1);
-	labels.push_back("None");
+	labels.push_back("なし");
 	labels.insert(labels.end(), textures.begin(), textures.end());
 	int selectedIndex = 0;
 	for (int index = 0; index < static_cast<int>(textures.size()); ++index) {
@@ -97,7 +97,7 @@ void DrawProjectAssetDragSource(const std::string& label, const char* payloadTyp
 void DrawProjectTextureDragSource(const std::string& texturePath) {
 	TextureManager* textureManager = TextureManager::GetInstance();
 	if (!textureManager->LoadTexture(texturePath)) {
-		ImGui::TextDisabled("%s (load failed)", texturePath.c_str());
+		ImGui::TextDisabled("%s（読み込み失敗）", texturePath.c_str());
 		return;
 	}
 	const D3D12_GPU_DESCRIPTOR_HANDLE textureHandle = textureManager->GetSRVHandleGPU(texturePath);
