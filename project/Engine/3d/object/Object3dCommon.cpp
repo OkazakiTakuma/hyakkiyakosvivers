@@ -34,8 +34,10 @@ void Object3dCommon::EnsureInitialized(DirectXCommon* dxCommon) {
 	Initialize(dxCommon);
 }
 
-void Object3dCommon::SetDraw() {
-	dxCommon_->GetCommandList()->SetPipelineState(graphicsPipelineState.Get());
+void Object3dCommon::SetDraw(bool placementPreview) {
+	dxCommon_->GetCommandList()->OMSetStencilRef(static_cast<UINT>(outlineGroup_));
+	dxCommon_->GetCommandList()->SetPipelineState(
+		placementPreview ? placementPreviewPipelineState_.Get() : graphicsPipelineState.Get());
 	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature.Get());
 	dxCommon_->GetCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
@@ -336,6 +338,13 @@ void Object3dCommon::CreatePipelineState() {
 	psoDesc.VS = {vertexShaderBlob->GetBufferPointer(), vertexShaderBlob->GetBufferSize()};
 	psoDesc.PS = {pixelShaderBlob->GetBufferPointer(), pixelShaderBlob->GetBufferSize()};
 	psoDesc.DepthStencilState = depthStencilDesc;
+	// 最前面のモデルの分類で、草など背後の描画が残した値を上書きする。
+	psoDesc.DepthStencilState.StencilEnable = TRUE;
+	psoDesc.DepthStencilState.StencilReadMask = D3D12_DEFAULT_STENCIL_READ_MASK;
+	psoDesc.DepthStencilState.StencilWriteMask = D3D12_DEFAULT_STENCIL_WRITE_MASK;
+	psoDesc.DepthStencilState.FrontFace = {D3D12_STENCIL_OP_KEEP, D3D12_STENCIL_OP_KEEP,
+		D3D12_STENCIL_OP_REPLACE, D3D12_COMPARISON_FUNC_ALWAYS};
+	psoDesc.DepthStencilState.BackFace = psoDesc.DepthStencilState.FrontFace;
 	psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
 	psoDesc.NumRenderTargets = 1;
 	// 1.0を超える発光と太陽光をPostEffectまで保持するHDR描画先です。
@@ -347,6 +356,13 @@ void Object3dCommon::CreatePipelineState() {
 	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&graphicsPipelineState));
 	assert(SUCCEEDED(hr));
 
+	D3D12_GRAPHICS_PIPELINE_STATE_DESC previewDesc = psoDesc;
+	previewDesc.BlendState = shadowBlendDesc;
+	previewDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+	previewDesc.DepthStencilState.StencilEnable = FALSE;
+	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&previewDesc, IID_PPV_ARGS(&placementPreviewPipelineState_));
+	assert(SUCCEEDED(hr));
+
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC shadowPsoDesc = psoDesc;
 	D3D12_DEPTH_STENCIL_DESC shadowDepthStencilDesc = depthStencilDesc;
 	shadowDepthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
@@ -356,6 +372,7 @@ void Object3dCommon::CreatePipelineState() {
 	assert(SUCCEEDED(hr));
 
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC shadowMapPsoDesc = psoDesc;
+	shadowMapPsoDesc.DepthStencilState = depthStencilDesc;
 	D3D12_RASTERIZER_DESC shadowMapRasterizer = PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE, TRUE);
 	// ライトに対して斜めの面で起きる自己シャドウを、深度バイアスで抑えます。
 	shadowMapRasterizer.DepthBias = 1000;

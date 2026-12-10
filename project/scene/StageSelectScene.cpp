@@ -1,4 +1,5 @@
 #include "StageSelectScene.h"
+#include "AudioManager.h"
 
 #include "SceneManager.h"
 #include "helpers/SceneUiUtility.h"
@@ -13,7 +14,7 @@ constexpr int kCardsPerRow = 3;
 constexpr int kRowsPerPage = 2;
 constexpr int kCardsPerPage = kCardsPerRow * kRowsPerPage;
 constexpr float kReturnToTitleTransitionSeconds = 1.65f;
-constexpr const char* kStageCardTexturePath = "Resources/UI/World/stage_ema_card.png";
+constexpr const char* kStageCardTexturePath = "Resources/2d/UI/World/stage_ema_card.png";
 using SceneUiUtility::CreateColorSprite;
 using SceneUiUtility::CreateTextObject;
 using SceneUiUtility::DrawColorSprite;
@@ -63,7 +64,7 @@ void StageSelectScene::CreateUi() {
 
 std::string StageSelectScene::MakeStageDescription(const std::string& stageId) const {
 	std::string displayName = sceneManager_ ? sceneManager_->GetGameplayStageDisplayName(stageId) : stageId;
-	if (stageId != "default" && stageId != "stage2") {
+	if (stageId != "default" && stageId != "stage2" && stageId != "stage3") {
 		std::transform(displayName.begin(), displayName.end(), displayName.begin(), [](unsigned char character) {
 			return static_cast<char>(std::toupper(character));
 		});
@@ -73,7 +74,7 @@ std::string StageSelectScene::MakeStageDescription(const std::string& stageId) c
 		std::string prerequisite = sceneManager_->GetGameplayStageUnlockPrerequisite(stageId);
 		const std::string prerequisiteId = prerequisite;
 		prerequisite = sceneManager_->GetGameplayStageDisplayName(prerequisite);
-		if (prerequisiteId != "default" && prerequisiteId != "stage2") {
+		if (prerequisiteId != "default" && prerequisiteId != "stage2" && prerequisiteId != "stage3") {
 			std::transform(prerequisite.begin(), prerequisite.end(), prerequisite.begin(), [](unsigned char character) {
 				return static_cast<char>(std::toupper(character));
 			});
@@ -85,6 +86,9 @@ std::string StageSelectScene::MakeStageDescription(const std::string& stageId) c
 	}
 	if (stageId == "stage2") {
 		return displayName + "\n\n妖の古道\n塀に囲まれ、東西へ巡る夜道";
+	}
+	if (stageId == "stage3") {
+		return displayName + "\n\n最難関・妖の大屋敷\n広間と回廊を巡る総力戦";
 	}
 	return displayName + "\n\nカスタムステージ\n配置パターン: " + stageId;
 }
@@ -105,6 +109,7 @@ void StageSelectScene::Update() {
 		const std::string& selectedStageId = stageIds_[selectedStageIndex_];
 		// ロック中カードも内容確認のため選択はできるが、次のキャラクター選択への決定だけを拒否する。
 		if (sceneManager_->IsGameplayStageUnlocked(selectedStageId)) {
+			AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
 			sceneManager_->SetSelectedGameplayStageId(selectedStageId);
 			sceneManager_->ChangeScene("PLAYER_SELECT");
 		}
@@ -142,15 +147,15 @@ void StageSelectScene::Draw2D() {
 	const bool isGrasslandSelected =
 		selectedStageIndex_ >= 0 && selectedStageIndex_ < stageCount && stageIds_[selectedStageIndex_] == "default";
 	if (isGrasslandSelected) {
-		if (backgroundSprite_->GetTextureFilePath() != "Resources/terrain/grass.png") {
-			backgroundSprite_->SetTexture("Resources/terrain/grass.png");
+		if (backgroundSprite_->GetTextureFilePath() != "Resources/3d/Stage/Terrain/grass.png") {
+			backgroundSprite_->SetTexture("Resources/3d/Stage/Terrain/grass.png");
 		}
 		DrawColorSprite(backgroundSprite_.get(), 0.0f, 0.0f, screenWidth, screenHeight, {0.94f, 0.55f, 0.28f, 1.0f});
 		// ステージ1の低い夕陽に合わせ、草原へ赤紫の薄暮レイヤーを重ねる。
 		DrawColorSprite(cardBorderSprites_.back().get(), 0.0f, 0.0f, screenWidth, screenHeight, {0.12f, 0.025f, 0.08f, 0.48f});
 	} else {
-		if (backgroundSprite_->GetTextureFilePath() != "Resources/human/white.png") {
-			backgroundSprite_->SetTexture("Resources/human/white.png");
+		if (backgroundSprite_->GetTextureFilePath() != "Resources/3d/Player/Human/white.png") {
+			backgroundSprite_->SetTexture("Resources/3d/Player/Human/white.png");
 		}
 		DrawColorSprite(backgroundSprite_.get(), 0.0f, 0.0f, screenWidth, screenHeight, {0.02f, 0.04f, 0.075f, 1.0f});
 	}

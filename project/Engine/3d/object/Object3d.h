@@ -264,7 +264,7 @@ private:
 	    {0.0f, 0.0f, 0.0f}
 	};
 	Camera* camera = nullptr;
-	std::string envMapTexturePath = "Resources/rostock_laage_airport_4k.dds";
+	std::string envMapTexturePath = "Resources/3d/Stage/rostock_laage_airport_4k.dds";
 	float animationTime = 0.0f;
 	float animationBlendWeight_ = 1.0f;
 	float animationBlendSpeed_ = 0.12f;

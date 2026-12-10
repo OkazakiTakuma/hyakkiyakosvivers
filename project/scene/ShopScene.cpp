@@ -1,4 +1,5 @@
 #include "ShopScene.h"
+#include "AudioManager.h"
 
 #include "SceneManager.h"
 #include "helpers/SceneUiUtility.h"
@@ -93,14 +94,14 @@ void ShopScene::Initialize() {
 	prayerPoseApplied_ = false;
 	prayerEffectTime_ = -1.0f;
 	// SceneManagerはInitialize直後にSHOP_objects.jsonを読むため、配置物が参照するモデルを先に登録する。
-	ModelManager::GetInstance()->LoadModel("miko.gltf", true, "/human");
-	ModelManager::GetInstance()->LoadModel("sand.obj", false, "/sand");
-	ModelManager::GetInstance()->LoadModel("japanese_block.obj", false, "/stage2_japanese");
-	ModelManager::GetInstance()->LoadModel("shop_shrine_hall.obj", false, "/shop_shrine");
-	ModelManager::GetInstance()->LoadModel("shop_shrine_roof.obj", false, "/shop_shrine");
-	ModelManager::GetInstance()->LoadModel("shop_torii_ornate.obj", false, "/shop_shrine");
-	TextureManager::GetInstance()->LoadTexture("Resources/human/white.png");
-	TextureManager::GetInstance()->LoadTexture("Resources/circle.png");
+	ModelManager::GetInstance()->LoadModel("miko.gltf", true, "/3d/Player/Human");
+	ModelManager::GetInstance()->LoadModel("sand.obj", false, "/3d/Stage/Sand");
+	ModelManager::GetInstance()->LoadModel("japanese_block.obj", false, "/3d/Stage/Stage2Japanese");
+	ModelManager::GetInstance()->LoadModel("shop_shrine_hall.obj", false, "/3d/Stage/ShopShrine");
+	ModelManager::GetInstance()->LoadModel("shop_shrine_roof.obj", false, "/3d/Stage/ShopShrine");
+	ModelManager::GetInstance()->LoadModel("shop_torii_ornate.obj", false, "/3d/Stage/ShopShrine");
+	TextureManager::GetInstance()->LoadTexture("Resources/3d/Player/Human/white.png");
+	TextureManager::GetInstance()->LoadTexture("Resources/2d/Sprite/circle.png");
 	backgroundSprite_ = CreateColorSprite();
 	panelSprite_ = CreateColorSprite();
 	dividerSprite_ = CreateColorSprite();
@@ -109,25 +110,25 @@ void ShopScene::Initialize() {
 	for (auto& sprite : itemPanelSprites_) sprite = CreateColorSprite();
 	for (auto& sprite : prayerTrailSprites_) {
 		sprite = std::make_unique<Sprite>();
-		sprite->Initialize("Resources/circle.png");
+		sprite->Initialize("Resources/2d/Sprite/circle.png");
 	}
 	prayerOrbSprite_ = std::make_unique<Sprite>();
-	prayerOrbSprite_->Initialize("Resources/circle.png");
+	prayerOrbSprite_->Initialize("Resources/2d/Sprite/circle.png");
 	prayerOrbGlowSprite_ = std::make_unique<Sprite>();
-	prayerOrbGlowSprite_->Initialize("Resources/circle.png");
+	prayerOrbGlowSprite_->Initialize("Resources/2d/Sprite/circle.png");
 	prayerSourceGlowSprite_ = std::make_unique<Sprite>();
-	prayerSourceGlowSprite_->Initialize("Resources/circle.png");
+	prayerSourceGlowSprite_->Initialize("Resources/2d/Sprite/circle.png");
 	prayerBeamSprite_ = CreateColorSprite();
 	prayerBeamCoreSprite_ = CreateColorSprite();
 	for (auto& sprite : prayerPulseSprites_) {
 		sprite = std::make_unique<Sprite>();
-		sprite->Initialize("Resources/circle.png");
+		sprite->Initialize("Resources/2d/Sprite/circle.png");
 	}
 	prayerArrivalGlowSprite_ = std::make_unique<Sprite>();
-	prayerArrivalGlowSprite_->Initialize("Resources/circle.png");
+	prayerArrivalGlowSprite_->Initialize("Resources/2d/Sprite/circle.png");
 	for (auto& sprite : prayerSparkSprites_) {
 		sprite = std::make_unique<Sprite>();
-		sprite->Initialize("Resources/circle.png");
+		sprite->Initialize("Resources/2d/Sprite/circle.png");
 	}
 	for (auto& sprite : prayerLaserSprites_) sprite = CreateColorSprite();
 	titleTextObject_ = SceneUiUtility::CreateHeadingText("奉納", 42.0f, {1.0f, 0.93f, 0.78f, 1.0f}, DWRITE_FONT_WEIGHT_EXTRA_BOLD);
@@ -344,6 +345,7 @@ void ShopScene::PurchaseSelectedUpgrade() {
 		RefreshText();
 		return;
 	}
+	AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
 	prayerEffectTime_ = 0.0f;
 	message_ = GetUpgradeDisplayName(definition) + " を購入しました";
 	RefreshText();

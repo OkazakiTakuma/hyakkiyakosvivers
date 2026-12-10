@@ -1,5 +1,6 @@
 {
     "stageUnlockPrerequisites": {
-        "stage2": "default"
+        "stage2": "default",
+        "stage3": "stage2"
     }
 }

@@ -1,4 +1,5 @@
 #include "components/Enemy/EnemyComponent.h"
+#include "AudioManager.h"
 #include "object/Object3dComponent.h"
 #include "particle/ParticleManager.h"
 #include "collision/OBBColliderComponent.h"
@@ -276,6 +277,26 @@ void EnemyComponent::SetWaveMotion(const EnemyWaveMotionSettings& motion, const 
 	waveExpired_ = false;
 }
 
+void EnemyComponent::SetBossShadowSummon(bool enabled) {
+	bossShadowSummon_ = enabled;
+	bossShadowExpired_ = false;
+	if (!enabled) {
+		return;
+	}
+
+	// 分身も本体と同じState処理を通す。開始パターンだけ、召喚演出に対応する攻撃へ固定する。
+	stateTimer_ = 0.0f;
+	knockbackActive_ = false;
+	if (stats_.behavior == EnemyBehaviorType::NightSlashBoss) {
+		bossPatternIndex_ = 0;
+		comboDashIndex_ = 0;
+		ChangeNightSlashState(NightSlashState::Approach);
+	} else if (stats_.behavior == EnemyBehaviorType::TornadoBoss) {
+		tornadoPatternIndex_ = 2;
+		tornadoBossState_ = TornadoBossState::Approach;
+	}
+}
+
 void EnemyComponent::UpdateWaveMotion(EulerTransform& transform, float moveDelta, float moveElapsed) {
 	const Vector3* player = target_ ? &target_->GetTransform().translate : nullptr;
 	const Vector3 next = AdvanceEnemyWaveMotion(
@@ -353,6 +374,9 @@ void EnemyComponent::Update() {
 		break;
 	case EnemyBehaviorType::TornadoBoss:
 		UpdateTornadoBoss(transform, normalized, distance);
+		break;
+	case EnemyBehaviorType::DoppelgangerBoss:
+		UpdateDoppelgangerBoss(transform, normalized, distance);
 		break;
 	case EnemyBehaviorType::BurstShooter:
 		UpdateBurstShooter(transform, normalized, distance);
@@ -516,6 +540,10 @@ void EnemyComponent::ApplyStats(const EnemyStats& stats) {
 			comboDashIndex_ = 0;
 			bossPatternIndex_ = 0;
 			rangedWaveIndex_ = 0;
+			doppelgangerAttack_ = DoppelgangerAttack::SkyLaser;
+			doppelgangerAttackCooldown_ = 0.9f;
+			doppelgangerAttackStep_ = 0;
+			summonTenguNext_ = false;
 			selfDestructArmed_ = false;
 			selfDestructRequested_ = false;
 			pendingShotRequests_.clear();
@@ -552,14 +580,18 @@ void EnemyComponent::SetCurrentHealth(float health) { currentHealth_ = health < 
 float EnemyComponent::GetCurrentHealth() const { return currentHealth_; }
 
 void EnemyComponent::TakeDamage(float damage) {
-	if (damage <= 0.0f || currentHealth_ <= 0.0f) {
+	if (bossShadowSummon_ || damage <= 0.0f || currentHealth_ <= 0.0f) {
 		return;
 	}
 	SetCurrentHealth(currentHealth_ - damage);
 	damageFlashTimer_ = kDamageFlashDuration;
+	AudioManager::GetInstance().PlayEvent(currentHealth_ <= 0.0f ? SoundEvent::EnemyDefeated : SoundEvent::EnemyHit);
 }
 
 void EnemyComponent::ApplyKnockback(const Vector3& direction, int level) {
+	if (bossShadowSummon_) {
+		return;
+	}
 	Entity* owner = GetOwner();
 	const int effectiveLevel = (std::clamp)(level - stats_.knockbackResistance, 0, 3);
 	if (!owner || currentHealth_ <= 0.0f || effectiveLevel == 0) {
@@ -602,7 +634,8 @@ bool EnemyComponent::IsDeathEffectFinished() const {
 bool EnemyComponent::IsBoss() const {
 	return stats_.dropsBossUpgrade ||
 		stats_.behavior == EnemyBehaviorType::NightSlashBoss ||
-		stats_.behavior == EnemyBehaviorType::TornadoBoss;
+		stats_.behavior == EnemyBehaviorType::TornadoBoss ||
+		stats_.behavior == EnemyBehaviorType::DoppelgangerBoss;
 }
 
 float EnemyComponent::GetDeathEffectDuration() const {
@@ -612,7 +645,8 @@ float EnemyComponent::GetDeathEffectDuration() const {
 bool EnemyComponent::UsesDefeatCinematic() const {
 	// dropsBossUpgradeだけを持つ中ボスは、倒れ込みを等速再生して戦闘テンポを維持する。
 	return stats_.behavior == EnemyBehaviorType::NightSlashBoss ||
-		stats_.behavior == EnemyBehaviorType::TornadoBoss;
+		stats_.behavior == EnemyBehaviorType::TornadoBoss ||
+		stats_.behavior == EnemyBehaviorType::DoppelgangerBoss;
 }
 
 void EnemyComponent::ApplyDefeatBlur(float strength) const {
@@ -653,7 +687,7 @@ void EnemyComponent::BeginDeathEffect(EulerTransform& transform) {
 	constexpr const char* kDeathParticleGroup = "EnemyDeathBurst";
 	ParticleManager* particleManager = ParticleManager::GetInstance();
 	if (!particleManager->HasGroup(kDeathParticleGroup)) {
-		particleManager->CreateParticleGroup(kDeathParticleGroup, "Resources/circle.png", kMeshTypeQuad);
+		particleManager->CreateParticleGroup(kDeathParticleGroup, "Resources/2d/Sprite/circle.png", kMeshTypeQuad);
 		particleManager->SetGroupBlendMode(kDeathParticleGroup, kBlendModeAdd);
 	}
 	ParticleEmitParam particle{};
@@ -864,7 +898,7 @@ bool EnemyComponent::CanDealContactDamage() const {
 		return !waveExpired_;
 	}
 	if (stats_.behavior == EnemyBehaviorType::SelfDestruct || stats_.behavior == EnemyBehaviorType::TornadoBoss ||
-		stats_.behavior == EnemyBehaviorType::BarrierBoss) {
+		stats_.behavior == EnemyBehaviorType::BarrierBoss || stats_.behavior == EnemyBehaviorType::DoppelgangerBoss) {
 		return false;
 	}
 	return stats_.behavior != EnemyBehaviorType::NightSlashBoss || IsNightSlashAttacking();
@@ -879,6 +913,8 @@ float EnemyComponent::GetContactAttackDamage() const {
 
 EnemyBehaviorPresentation EnemyComponent::GetBehaviorPresentation() {
 	switch (stats_.behavior) {
+	case EnemyBehaviorType::DoppelgangerBoss:
+		return MakeColoredPresentation("doppelganger.gltf", {0.85f, 0.69f, 1.0f, 1.0f});
 	case EnemyBehaviorType::Shooter:
 		return MakeColoredPresentation("enemy_shooter.gltf", {0.25f, 0.55f, 1.0f, 1.0f});
 	case EnemyBehaviorType::Charger: {
@@ -1107,6 +1143,10 @@ void EnemyComponent::UpdateTornadoBoss(EulerTransform& transform, const Vector3&
 			break;
 		case TornadoBossState::Recovering:
 			if (stateTimer_ >= stats_.bossTornadoRecovery) {
+				if (bossShadowSummon_) {
+					bossShadowExpired_ = true;
+					return;
+				}
 				tornadoBossState_ = TornadoBossState::Approach;
 				stateTimer_ = 0.0f;
 			}
@@ -1177,6 +1217,11 @@ void EnemyComponent::UpdateNightSlashBoss(EulerTransform& transform, const Vecto
 	// Stateはprivate関数を直接呼ばず、要求だけを返す。副作用の適用順はComponentが管理する。
 	if (update.resetStateTimer) {
 		stateTimer_ = 0.0f;
+	}
+	if (bossShadowSummon_ && nightSlashState_ == NightSlashState::Recovering &&
+		update.hasTransition && update.nextState == NightSlashState::Approach) {
+		bossShadowExpired_ = true;
+		return;
 	}
 	if (update.beginDash) {
 		BeginNightSlashDash(transform);
@@ -1368,6 +1413,92 @@ void EnemyComponent::EmitBossRangedWave(const EulerTransform& transform) {
 			});
 		}
 	}
+
+void EnemyComponent::UpdateDoppelgangerBoss(EulerTransform& transform, const Vector3& direction, float distance) {
+	doppelgangerAttackCooldown_ -= GameTime::GetDeltaTime();
+	if (doppelgangerAttackStep_ == 0 && distance > 9.0f) {
+		transform.translate = transform.translate + (stats_.speed * GameTime::GetFrameScale60()) * direction;
+	}
+	if (doppelgangerAttackCooldown_ > 0.0f || (doppelgangerAttackStep_ == 0 && distance > 13.0f)) return;
+
+	const auto nextAttack = [this](DoppelgangerAttack attack, float delay) {
+		doppelgangerAttack_ = attack;
+		doppelgangerAttackStep_ = 0;
+		doppelgangerAttackCooldown_ = delay;
+	};
+	EnemyShotRequest shot;
+	shot.position = transform.translate + 0.9f * direction + Vector3{0.0f, 0.45f, 0.0f};
+	shot.direction = direction;
+	switch (doppelgangerAttack_) {
+	case DoppelgangerAttack::SkyLaser:
+		// 毎回その瞬間の座標を記録し、警告中は着弾地点を固定する。
+		shot.position = target_->GetTransform().translate;
+		shot.appearance = EnemyAttackAppearance::SkyLaser;
+		shot.attack = stats_.attack * 0.72f;
+		shot.speed = 0.0f;
+		shot.size = 1.25f;
+		shot.windup = 0.60f;
+		shot.lifeTime = 0.88f;
+		pendingShotRequests_.push_back(shot);
+		if (++doppelgangerAttackStep_ == 4) {
+			nextAttack(DoppelgangerAttack::SplitShots, 1.12f);
+		} else {
+			doppelgangerAttackCooldown_ = 0.43f;
+		}
+		break;
+	case DoppelgangerAttack::SplitShots: {
+		shot.appearance = EnemyAttackAppearance::SplitSeed;
+		shot.attack = stats_.attack * 0.50f;
+		shot.speed = 0.095f;
+		shot.size = 0.48f;
+		shot.lifeTime = 0.87f;
+		const float aim = std::atan2(direction.x, direction.z);
+		for (float offset : {-0.37f, 0.0f, 0.37f}) {
+			const float angle = aim + offset;
+			shot.direction = {std::sin(angle), 0.0f, std::cos(angle)};
+			pendingShotRequests_.push_back(shot);
+		}
+		nextAttack(DoppelgangerAttack::SummonShadow, 2.05f);
+		break;
+	}
+	case DoppelgangerAttack::SummonShadow:
+		if (doppelgangerAttackStep_ == 0) {
+			shot.position = transform.translate + 1.5f * direction;
+			shot.appearance = summonTenguNext_ ? EnemyAttackAppearance::TenguShadow : EnemyAttackAppearance::CatShadow;
+			shot.attack = stats_.attack * 0.93f;
+			shot.speed = summonTenguNext_ ? 0.0f : 0.46f;
+			shot.size = 0.78f;
+			shot.windup = 0.72f;
+			shot.lifeTime = summonTenguNext_ ? 1.05f : 1.22f;
+			shot.homingTarget = target_;
+			pendingShotRequests_.push_back(shot);
+			doppelgangerAttackStep_ = 1;
+			doppelgangerAttackCooldown_ = 3.5f;
+		} else {
+			summonTenguNext_ = !summonTenguNext_;
+			nextAttack(DoppelgangerAttack::Magatama, 0.9f);
+		}
+		break;
+	case DoppelgangerAttack::Magatama: {
+		shot.appearance = EnemyAttackAppearance::PurpleMagatama;
+		shot.attack = stats_.attack * 0.47f;
+		shot.speed = 0.135f;
+		shot.size = 0.46f;
+		shot.lifeTime = 3.2f;
+		shot.motionType = EnemyAttackEntityMotionType::Homing;
+		shot.homingTarget = target_;
+		shot.homingTurnRate = 2.15f;
+		const float aim = std::atan2(direction.x, direction.z);
+		for (float offset : {-0.78f, -0.39f, 0.0f, 0.39f, 0.78f}) {
+			const float angle = aim + offset;
+			shot.direction = {std::sin(angle), 0.0f, std::cos(angle)};
+			pendingShotRequests_.push_back(shot);
+		}
+		nextAttack(DoppelgangerAttack::SkyLaser, 2.0f);
+		break;
+	}
+	}
+}
 
 void EnemyComponent::EmitBossTornadoPattern(const EulerTransform& transform) {
 		// ボスを中心に等角度で配置し、同じ向きへ回転しながら外側へ広げる。

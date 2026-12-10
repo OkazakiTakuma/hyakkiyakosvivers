@@ -293,12 +293,14 @@ void ImGuiManager::SetupExternalEditorDockSpaces() {
 		ImGui::DockBuilderDockWindow("インスペクター###Inspector", rightId);
 		ImGui::DockBuilderDockWindow("オブジェクト詳細###Object Inspector", rightId);
 		ImGui::DockBuilderDockWindow("シーン管理###Scene Manager", rightId);
+		ImGui::DockBuilderDockWindow("ボス報酬設定###Boss Reward Settings", rightId);
 		ImGui::DockBuilderDockWindow("ポストエフェクト設定###PostEffect Settings", bottomId);
 		ImGui::DockBuilderDockWindow("ポストエフェクト###Post Effects", bottomId);
 		ImGui::DockBuilderDockWindow("パーティクルエディター###Particle Editor", bottomId);
 		ImGui::DockBuilderDockWindow("プロジェクト###Project", bottomId);
 		ImGui::DockBuilderDockWindow("コンソール###Console", bottomId);
 		ImGui::DockBuilderDockWindow("ホットリロード###Hot Reload", bottomId);
+		ImGui::DockBuilderDockWindow("衝突判定の負荷###Collision Performance", bottomId);
 
 		ImGui::DockBuilderFinish(dockspaceId);
 		isLayoutBuilt = true;
@@ -335,7 +337,10 @@ void ImGuiManager::DrawUtilityWindows() {
 void ImGuiManager::DrawGameViewWindow() {
 #ifdef USE_IMGUI
 	isGameViewVisible_ = false;
+	gameViewAssetTargetHovered_ = false;
+	hasDroppedAssetPayload_ = false;
 	gameViewWindow_ = nullptr;
+	waveWorkspacePanelSize_ = {};
 	const ImGuiWindowFlags windowFlags =
 	    ImGuiWindowFlags_NoBackground |
 	    ImGuiWindowFlags_NoScrollbar |
@@ -347,16 +352,55 @@ void ImGuiManager::DrawGameViewWindow() {
 #ifdef IMGUI_HAS_DOCK
 	ImGui::PushStyleColor(ImGuiCol_DockingEmptyBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
 #endif
-	if (ImGui::Begin("ゲーム画面###GameView", nullptr, windowFlags)) {
+	const char* windowTitle = waveWorkspaceActive_ ? "ウェーブエディター###GameView" : "ゲーム画面###GameView";
+	if (ImGui::Begin(windowTitle, nullptr, windowFlags)) {
 		gameViewWindow_ = ImGui::GetCurrentWindow();
 		gameViewContentPosition_ = ImGui::GetCursorScreenPos();
 		gameViewContentSize_ = ImGui::GetContentRegionAvail();
+		if (waveWorkspaceActive_ && gameViewContentSize_.x > 2.0f && gameViewContentSize_.y > 2.0f) {
+			const float spacing = ImGui::GetStyle().ItemSpacing.x;
+			const float width = gameViewContentSize_.x;
+			const float panelWidth = (std::min)(std::clamp(width * 0.40f, 320.0f, 520.0f), width * 0.48f);
+			const float viewWidth = width - panelWidth - spacing;
+			if (viewWidth > 1.0f) {
+				waveWorkspacePanelPosition_ = {gameViewContentPosition_.x + viewWidth + spacing, gameViewContentPosition_.y};
+				waveWorkspacePanelSize_ = {panelWidth, gameViewContentSize_.y};
+				gameViewContentSize_.x = viewWidth;
+			}
+		}
 		isGameViewVisible_ = gameViewContentSize_.x > 1.0f && gameViewContentSize_.y > 1.0f;
+		if (isGameViewVisible_ && gameViewAspectOverride_ > 0.0f) {
+			// テストでサイドパネルが隠れても、描画領域だけを開始前と同じ縦横比に保つ。
+			float screenAspect = gameViewAspectOverride_;
+			const ImGuiViewport* viewport = ImGui::GetMainViewport();
+			if (dxcommon && viewport->Size.y > 0.0f && dxcommon->GetRenderWidth() > 0) {
+				screenAspect *= (viewport->Size.x * static_cast<float>(dxcommon->GetRenderHeight())) /
+					(viewport->Size.y * static_cast<float>(dxcommon->GetRenderWidth()));
+			}
+			if (screenAspect > 0.0f) {
+				const float width = (std::min)(gameViewContentSize_.x, gameViewContentSize_.y * screenAspect);
+				const float height = width / screenAspect;
+				gameViewContentPosition_.x += (gameViewContentSize_.x - width) * 0.5f;
+				gameViewContentPosition_.y += (gameViewContentSize_.y - height) * 0.5f;
+				gameViewContentSize_ = {width, height};
+			}
+		}
 		DrawEditorBackgroundMask(gameViewContentPosition_, gameViewContentSize_);
-		if (ImGui::BeginDragDropTarget()) {
+		const ImRect gameRect(gameViewContentPosition_, ImVec2(
+			gameViewContentPosition_.x + gameViewContentSize_.x,
+			gameViewContentPosition_.y + gameViewContentSize_.y));
+		if (isGameViewVisible_ && !waveWorkspaceActive_ &&
+			ImGui::BeginDragDropTargetCustom(gameRect, ImGui::GetID("StageAssetDrop"))) {
+			gameViewAssetTargetHovered_ = true;
 			auto acceptAssetPayload = [this](const char* payloadType, DroppedAssetPayload::Type assetType) {
 				const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(payloadType);
 				if (!payload || !payload->Data || payload->DataSize <= 0) {
+					return;
+				}
+				const ImVec2 mouse = ImGui::GetMousePos();
+				if (mouse.x < gameViewContentPosition_.x || mouse.y < gameViewContentPosition_.y ||
+					mouse.x > gameViewContentPosition_.x + gameViewContentSize_.x ||
+					mouse.y > gameViewContentPosition_.y + gameViewContentSize_.y) {
 					return;
 				}
 				droppedAssetPayload_.type = assetType;
@@ -364,11 +408,12 @@ void ImGuiManager::DrawGameViewWindow() {
 				if (!droppedAssetPayload_.path.empty() && droppedAssetPayload_.path.back() == '\0') {
 					droppedAssetPayload_.path.pop_back();
 				}
+				droppedAssetPayload_.normalizedX = (mouse.x - gameViewContentPosition_.x) / gameViewContentSize_.x;
+				droppedAssetPayload_.normalizedY = (mouse.y - gameViewContentPosition_.y) / gameViewContentSize_.y;
 				hasDroppedAssetPayload_ = true;
 			};
-			acceptAssetPayload("CG2_ASSET_MODEL", DroppedAssetPayload::Type::Model);
-			acceptAssetPayload("CG2_ASSET_ANIM_MODEL", DroppedAssetPayload::Type::AnimatedModel);
-			acceptAssetPayload("CG2_ASSET_SPRITE", DroppedAssetPayload::Type::SpriteTexture);
+			// ゲームビューへ配置できるプロジェクトリソースはStageモデルだけに限定する。
+			acceptAssetPayload("CG2_STAGE_MODEL", DroppedAssetPayload::Type::StageModel);
 			ImGui::EndDragDropTarget();
 		}
 	}
@@ -377,6 +422,36 @@ void ImGuiManager::DrawGameViewWindow() {
 	ImGui::PopStyleColor();
 #endif
 	ImGui::PopStyleColor(2);
+#endif
+}
+
+bool ImGuiManager::BeginWaveWorkspacePanel() {
+#ifdef USE_IMGUI
+	if (!waveWorkspaceActive_ || !gameViewWindow_ || waveWorkspacePanelSize_.x <= 0.0f) {
+		return false;
+	}
+	// GameViewへ描画を追加し、同じウィンドウの右側に設定パネルを置く。
+	if (!ImGui::Begin("ウェーブエディター###GameView")) {
+		ImGui::End();
+		return false;
+	}
+	ImGui::SetCursorScreenPos(waveWorkspacePanelPosition_);
+	ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyleColorVec4(ImGuiCol_WindowBg));
+	const bool visible = ImGui::BeginChild("##WaveWorkspacePanel", waveWorkspacePanelSize_, ImGuiChildFlags_Borders);
+	ImGui::PopStyleColor();
+	if (!visible) {
+		EndWaveWorkspacePanel();
+	}
+	return visible;
+#else
+	return false;
+#endif
+}
+
+void ImGuiManager::EndWaveWorkspacePanel() {
+#ifdef USE_IMGUI
+	ImGui::EndChild();
+	ImGui::End();
 #endif
 }
 

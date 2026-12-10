@@ -1,6 +1,4 @@
 #pragma once
-#include "struct.h"
-
 #include <Windows.h>
 #include <mfapi.h>
 #include <mfidl.h>
@@ -14,6 +12,11 @@
 #pragma comment(lib, "mfplat.lib")
 #pragma comment(lib, "mfreadwrite.lib")
 #pragma comment(lib, "mfuuid.lib")
+
+struct SoundData {
+	WAVEFORMATEXTENSIBLE format{};
+	std::vector<BYTE> buffer;
+};
 
 class Audio {
 public:
@@ -35,15 +38,14 @@ public:
 	/// </summary>
 	void Finalize();
 	/// <summary>
-	/// Wave を読み込み、内部データへ反映します。
+	/// 音声ファイルをPCMにデコードします。
 	/// </summary>
 	bool LoadWave(const std::string& filename, SoundData& outData);
-	// Windowsネイティブパスを直接渡す既存コード向けのオーバーロードです。
 	bool LoadWave(const std::wstring& filename, SoundData& outData);
 	/// <summary>
-	/// 読み込まれた音声データを再生します。
+	/// 再生を開始します。呼び出し側がVoiceと再生中のSoundDataを所有します。
 	/// </summary>
-	void Play(const SoundData& soundData, int mode = 0);
+	IXAudio2SourceVoice* Play(const SoundData& soundData, bool loop, float volume, float pitch);
 
 private:
 	Microsoft::WRL::ComPtr<IXAudio2> pXAudio2 = nullptr;

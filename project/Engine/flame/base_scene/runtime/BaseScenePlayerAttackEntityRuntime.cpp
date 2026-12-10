@@ -1,4 +1,5 @@
 #include "base_scene/BaseScene.h"
+#include "AudioManager.h"
 #include "helpers/BaseSceneCollisionHelpers.h"
 #include "helpers/BaseSceneEditorGeometry.h"
 #include "repositories/EnemyStatusRepository.h"
@@ -24,7 +25,7 @@
 
 namespace {
 constexpr const char* kPlayerHitSparkGroup = "RuntimePlayerHitSpark";
-constexpr const char* kPlayerHitSparkTexture = "Resources/circle.png";
+constexpr const char* kPlayerHitSparkTexture = "Resources/2d/Sprite/circle.png";
 
 Vector4 GetPlayerHitSparkColor(PlayerAttackEntityMotionType motionType) {
 	switch (motionType) {
@@ -114,7 +115,8 @@ Entity* BaseScene::FindNearestEnemy(const Vector3& position) const {
 	float nearestDistance = 0.0f;
 	for (Entity* object : sceneObjects_.GetEntitiesWith<EnemyComponent>()) {
 		EnemyComponent* enemy = object->GetComponent<EnemyComponent>();
-		if (!enemy || !enemy->IsEnabled() || enemy->GetCurrentHealth() <= 0.0f) {
+		if (!enemy || !enemy->IsEnabled() || enemy->GetCurrentHealth() <= 0.0f ||
+			enemy->IsBossShadowSummon()) {
 			continue;
 		}
 
@@ -231,6 +233,7 @@ Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest
 
 	auto object = std::make_unique<Entity>();
 	object->SetName(MakeUniqueObjectName(request.attackName.empty() ? "PlayerAttack" : request.attackName));
+	AudioManager::GetInstance().PlayEvent(SoundEvent::PlayerAttack);
 	object->SetEditorType("PlayerAttackEntity");
 	object->GetTransform().translate = request.position;
 	object->GetTransform().scale = {request.size, request.size, request.size};
@@ -427,7 +430,7 @@ Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest
 	if (presentation.addGlowEmitter) {
 		// 環境反射ではなく、加算合成パーティクルを弾から漏れ出す光として連続発生させる。
 		constexpr const char* kGlowParticleGroup = "MagatamaGlow";
-		constexpr const char* kGlowTexture = "Resources/circle.png";
+		constexpr const char* kGlowTexture = "Resources/2d/Sprite/circle.png";
 		if (!ParticleManager::GetInstance()->HasGroup(kGlowParticleGroup)) {
 			ParticleManager::GetInstance()->CreateParticleGroup(kGlowParticleGroup, kGlowTexture, kMeshTypeQuad);
 		}
@@ -634,7 +637,8 @@ void BaseScene::UpdatePlayerAttackEntityHits() {
 	collisionDebugStats_.playerProjectileNarrowPhaseTests = 0;
 	for (const auto& enemyObject : sceneObjects_) {
 		EnemyComponent* enemy = enemyObject->GetComponent<EnemyComponent>();
-		if (!enemy || !enemy->IsEnabled() || enemy->GetCurrentHealth() <= 0.0f) {
+		if (!enemy || !enemy->IsEnabled() || enemy->GetCurrentHealth() <= 0.0f ||
+			enemy->IsBossShadowSummon()) {
 			continue;
 		}
 		const float enemyRadius = 0.5f * enemy->GetStats().sizeScale;
@@ -723,10 +727,17 @@ void BaseScene::CleanupExpiredPlayerAttackEntities() {
 		    }
 		    ExperienceComponent* experience = object->GetComponent<ExperienceComponent>();
 		    if (experience && (experience->IsCollected() || experience->IsConsumedByCompression())) {
+			    if (experience->IsCollected() && !experience->IsBossUpgradeReward()) {
+				    AudioManager::GetInstance().PlayEvent(SoundEvent::ItemCollected);
+			    }
 			    return true;
 		    }
 		    ItemDropComponent* item = object->GetComponent<ItemDropComponent>();
-		    return item && item->IsCollected() && item->IsEffectApplied();
+		    if (item && item->IsCollected() && item->IsEffectApplied()) {
+			    AudioManager::GetInstance().PlayEvent(SoundEvent::ItemCollected);
+			    return true;
+		    }
+		    return false;
 	    }),
 	    sceneObjects_.end()
 	);

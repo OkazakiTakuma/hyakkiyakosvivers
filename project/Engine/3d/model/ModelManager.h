@@ -36,7 +36,8 @@ public:
 	/// <summary>
 	/// Model を読み込み、内部データへ反映します。
 	/// </summary>
-	void LoadModel(const std::string& filePath, bool isAnimation = false, const std::string& directoryPath = "/");
+	void LoadModel(const std::string& filePath, bool isAnimation = false, const std::string& directoryPath = "/",
+		const std::string& cacheKey = {});
 	/// <summary>
 	/// Model を検索して取得します。
 	/// </summary>

@@ -6,6 +6,7 @@
 #include "../../base/StringUtility.h"
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -14,6 +15,74 @@
 /// BaseSceneエディターで選択可能なリソース一覧を構築します。
 /// </summary>
 namespace {
+
+struct StageModelAsset {
+	std::string resourcePath;
+	std::string modelName;
+	std::string modelDirectory;
+};
+
+inline std::string NormalizeResourcePath(const std::filesystem::path& path) {
+	std::string result = StringUtility::PathToUtf8(path.lexically_normal());
+	std::replace(result.begin(), result.end(), '\\', '/');
+	return result;
+}
+
+/// <summary>Resources/3d/Stage 配下にある、配置可能な3Dモデルだけを列挙します。</summary>
+inline std::vector<StageModelAsset> CollectStageModelAssets() {
+	std::vector<StageModelAsset> assets;
+	const std::filesystem::path resourceRoot = StringUtility::Utf8ToPath("Resources");
+	const std::filesystem::path stageRoot = resourceRoot / "3d" / "Stage";
+	std::error_code error;
+	if (!std::filesystem::exists(stageRoot, error)) {
+		return assets;
+	}
+
+	for (std::filesystem::recursive_directory_iterator it(
+		stageRoot, std::filesystem::directory_options::skip_permission_denied, error), end;
+		it != end; it.increment(error)) {
+		if (error) {
+			error.clear();
+			continue;
+		}
+		if (!it->is_regular_file(error)) {
+			continue;
+		}
+		std::string extension = StringUtility::PathToUtf8(it->path().extension());
+		std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char value) {
+			return static_cast<char>(std::tolower(value));
+		});
+		if (extension != ".obj" && extension != ".gltf" && extension != ".glb") {
+			continue;
+		}
+
+		const std::filesystem::path relativeDirectory = it->path().parent_path().lexically_relative(resourceRoot);
+		StageModelAsset asset;
+		asset.resourcePath = NormalizeResourcePath(it->path());
+		asset.modelName = StringUtility::PathToUtf8(it->path().filename());
+		asset.modelDirectory = "/" + NormalizeResourcePath(relativeDirectory);
+		assets.push_back(std::move(asset));
+	}
+	std::sort(assets.begin(), assets.end(), [](const StageModelAsset& left, const StageModelAsset& right) {
+		return left.resourcePath < right.resourcePath;
+	});
+	return assets;
+}
+
+inline const StageModelAsset* FindStageModelAsset(
+	const std::vector<StageModelAsset>& assets, const std::string& resourcePath) {
+	const auto found = std::find_if(assets.begin(), assets.end(), [&](const StageModelAsset& asset) {
+		return asset.resourcePath == resourcePath;
+	});
+	return found != assets.end() ? &*found : nullptr;
+}
+
+inline bool LoadStageModelAsset(const StageModelAsset& asset) {
+	auto* models = ModelManager::GetInstance();
+	models->LoadModel(asset.modelName, false, asset.modelDirectory, asset.resourcePath);
+	const Model* model = models->FindModel(asset.resourcePath);
+	return model && model->GetVertexCount() != 0;
+}
 
 inline std::vector<std::string> CollectResourceTexturePaths() {
 	std::vector<std::string> paths = TextureManager::GetInstance()->GetLoadedTextureNames();

@@ -3,6 +3,7 @@
 #include "data/ComponentTypeMetadata.h"
 #include "repositories/EnemyStatusRepository.h"
 #include "MathConstants.h"
+#include "model/Model.h"
 #include "model/ModelManager.h"
 #include "repositories/PlayerStatusRepository.h"
 #include "helpers/ParticleEmitParamJson.h"
@@ -248,7 +249,7 @@ void LoadParticleEmitterComponent(Entity* object, const nlohmann::json& componen
 	}
 	emitter->SetEnabled(componentJson.value("enabled", emitter->IsEnabled()));
 	const std::string groupName = componentJson.value("groupName", object->GetName());
-	const std::string textureFilePath = componentJson.value("textureFilePath", std::string("Resources/circle.png"));
+	const std::string textureFilePath = componentJson.value("textureFilePath", std::string("Resources/2d/Sprite/circle.png"));
 	const ParticleMeshType meshType =
 		static_cast<ParticleMeshType>(componentJson.value("meshType", static_cast<int>(emitter->GetMeshType())));
 
@@ -660,6 +661,71 @@ void BaseScene::SaveEditorObjects() {
 /// <summary>
 /// JSONからエディタ配置オブジェクトを読み込みます。
 /// </summary>
+std::optional<BaseScene::WavePlaytestCamera> BaseScene::LoadWavePlaytestCamera(const std::string& stagePath) {
+	nlohmann::json root;
+	if (!SceneSerializer::Load(Utf8ToPath(stagePath), root).Succeeded()) {
+		return std::nullopt;
+	}
+	try {
+		const auto& objects = root.at("objects");
+		const auto findNamed = [&](const std::string& name) -> const nlohmann::json* {
+			if (!name.empty()) {
+				for (const auto& object : objects) {
+					if (object.value("name", std::string{}) == name) {
+						return &object;
+					}
+				}
+			}
+			return nullptr;
+		};
+		const nlohmann::json* player = nullptr;
+		for (const auto& object : objects) {
+			if (object.value("type", std::string{}) == "Player" &&
+			    object.value("player", nlohmann::json::object()).value("enabled", true)) {
+				player = &object;
+				break;
+			}
+		}
+		if (!player) {
+			return std::nullopt;
+		}
+		const auto* cameraObject = findNamed(root.value("activeCamera", std::string{}));
+		if (!cameraObject) {
+			cameraObject = player;
+		}
+		const auto transformVector = [](const nlohmann::json& object, const char* key) {
+			return JsonToVector3(object.value("transform", nlohmann::json::object()).value(key, nlohmann::json::array()), {});
+		};
+		const auto playerSettings = player->value("player", nlohmann::json::object());
+		const Vector3 playerSpawn = JsonToVector3(playerSettings.value("spawnPoint", nlohmann::json::array()),
+			transformVector(*player, "translate"));
+		const auto positionOf = [&](const nlohmann::json& object) {
+			return &object == player ? playerSpawn : transformVector(object, "translate");
+		};
+		const auto config = cameraObject->value("camera", nlohmann::json::object());
+		if (!config.value("enabled", true)) {
+			return std::nullopt;
+		}
+		const auto* followTarget = findNamed(config.value("followTarget", std::string{}));
+		WavePlaytestCamera camera;
+		const bool onPlayer = cameraObject == player;
+		const auto local = JsonToVector3(config.value("localOffset", nlohmann::json::array()), onPlayer ? camera.offset : Vector3{});
+		const auto position = followTarget
+			? positionOf(*followTarget) + JsonToVector3(config.value("followOffset", nlohmann::json::array()), {})
+			: positionOf(*cameraObject);
+		camera.offset = position + local - playerSpawn;
+		camera.rotation = config.value("overrideRotationEnabled", onPlayer)
+			? JsonToVector3(config.value("overrideRotation", nlohmann::json::array()), camera.rotation)
+			: transformVector(followTarget ? *followTarget : *cameraObject, "rotate");
+		camera.fovY = config.value("fovY", onPlayer ? camera.fovY : 0.45f);
+		camera.nearClip = config.value("nearClip", camera.nearClip);
+		camera.farClip = config.value("farClip", onPlayer ? camera.farClip : 100.0f);
+		return camera;
+	} catch (const nlohmann::json::exception&) {
+		return std::nullopt;
+	}
+}
+
 void BaseScene::LoadEditorObjects() {
 	const std::string filePath = GetSceneObjectFilePath();
 	nlohmann::json root;
@@ -669,6 +735,7 @@ void BaseScene::LoadEditorObjects() {
 
 	sceneObjects_.clear();
 	enemySpawnSystem_.Reset();
+	activeBossArena_.reset();
 	// ステージ再読み込みを新しい挑戦として扱い、前回の戦績をすべて破棄する。
 	gameplaySession_.Reset();
 	// シーン再読み込み時に前回挑戦の獲得額が引き継がれないよう初期化する。

@@ -74,11 +74,11 @@ void FlameWork::Initialize() {
 	winApp->Initialize();
 	// シーンやTextComponentを生成する前に、DirectWriteから参照できるよう
 	// 配布物に含めたフォントをプロセス専用で登録する。
-	std::filesystem::path fontDirectory = std::filesystem::path(GetExecutableDirectory()) / L"Resources" / L"Fonts";
+	std::filesystem::path fontDirectory = std::filesystem::path(GetExecutableDirectory()) / L"Resources" / L"2d" / L"Font" / L"ShipporiMinchoB1";
 	// 開発環境では作業ディレクトリがproject直下になるため、
 	// 出力先にFontsが無い場合はそちらも確認する。
 	if (!std::filesystem::exists(fontDirectory)) {
-		fontDirectory = std::filesystem::current_path() / L"Resources" / L"Fonts";
+		fontDirectory = std::filesystem::current_path() / L"Resources" / L"2d" / L"Font" / L"ShipporiMinchoB1";
 	}
 	FontManager::GetInstance()->LoadFromDirectory(fontDirectory.wstring());
 

@@ -1,0 +1,8 @@
+newmtl Tatami
+Ka 0.18 0.18 0.10
+Kd 0.72 0.70 0.42
+Ks 0.03 0.03 0.02
+Ns 8.0
+d 1.0
+illum 2
+map_Kd tatami.png

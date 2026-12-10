@@ -510,7 +510,7 @@ void Object3d::Draw() {
 		: GetCombinedGpuAddress(kIdentitySkinningOffset);
 	commandList->SetGraphicsRootShaderResourceView(7, skinningAddress);
 	if (envMapTexturePath.empty()) {
-		envMapTexturePath = "Resources/rostock_laage_airport_4k.dds";
+		envMapTexturePath = "Resources/3d/Stage/rostock_laage_airport_4k.dds";
 	}
 	TextureManager::GetInstance()->LoadTexture(envMapTexturePath);
 	D3D12_GPU_DESCRIPTOR_HANDLE envMapHandle = TextureManager::GetInstance()->GetSRVHandleGPU(envMapTexturePath);

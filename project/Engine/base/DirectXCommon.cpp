@@ -633,7 +633,6 @@ void DirectXCommon::Release() {
 		fenceEvent = nullptr;
 	}
 
-	xAudio2.Reset();
 	includeHandler.Reset();
 	dxcCompiler.Reset();
 	dxcUtils.Reset();
@@ -756,16 +755,5 @@ void DirectXCommon::CreateDXCompiler() {
 	assert(SUCCEEDED(hr));
 
 	hr = dxcUtils->CreateDefaultIncludeHandler(&includeHandler);
-	assert(SUCCEEDED(hr));
-}
-
-/// <summary>
-/// XAudio2 を作成し、利用できる状態にします。
-/// </summary>
-void DirectXCommon::CreateXAudio2() {
-	HRESULT hr;
-	hr = XAudio2Create(&xAudio2, 0, XAUDIO2_DEFAULT_PROCESSOR);
-	assert(SUCCEEDED(hr));
-	hr = xAudio2->CreateMasteringVoice(&masteringVoice);
 	assert(SUCCEEDED(hr));
 }

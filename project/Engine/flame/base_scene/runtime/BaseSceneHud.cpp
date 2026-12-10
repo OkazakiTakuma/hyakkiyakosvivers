@@ -1,4 +1,5 @@
 #include "base_scene/BaseScene.h"
+#include "AudioManager.h"
 #include "base_scene/runtime/GameplayHud.h"
 #include "data/PlayerAttackLevel.h"
 #include "helpers/BaseSceneCollisionHelpers.h"
@@ -37,7 +38,7 @@ PlayerComponent* BaseScene::FindActivePlayer() const {
 void BaseScene::UpdateGameplayHud() {
 	gameplayHud_.Update(
 		FindActivePlayer(),
-		sceneName_ == "GAMEPLAY",
+		sceneName_ == "GAMEPLAY" || sceneName_ == "WAVE_PLAYTEST",
 		gameplaySession_.GetChallengeMoney());
 }
 
@@ -109,12 +110,12 @@ void GameplayHud::UpdatePlayerHealth(PlayerComponent* player) {
 
 	if (!playerHealthBarBackground_) {
 		playerHealthBarBackground_ = std::make_unique<Sprite>();
-		playerHealthBarBackground_->Initialize("Resources/human/white.png");
+		playerHealthBarBackground_->Initialize("Resources/3d/Player/Human/white.png");
 		playerHealthBarBackground_->SetColor({0.08f, 0.08f, 0.08f, 1.0f});
 	}
 	if (!playerHealthBarFill_) {
 		playerHealthBarFill_ = std::make_unique<Sprite>();
-		playerHealthBarFill_->Initialize("Resources/human/white.png");
+		playerHealthBarFill_->Initialize("Resources/3d/Player/Human/white.png");
 	}
 
 	const float screenWidth = static_cast<float>(Input::GetInstance()->GetClientWidth());
@@ -181,11 +182,11 @@ void GameplayHud::UpdatePlayerExperience(PlayerComponent* player) {
 	// HUDリソースは初回表示時だけ生成し、以降のフレームでは再利用する。
 	if (!playerExperienceBarBackground_) {
 		playerExperienceBarBackground_ = std::make_unique<Sprite>();
-		playerExperienceBarBackground_->Initialize("Resources/human/white.png");
+		playerExperienceBarBackground_->Initialize("Resources/3d/Player/Human/white.png");
 	}
 	if (!playerExperienceBarFill_) {
 		playerExperienceBarFill_ = std::make_unique<Sprite>();
-		playerExperienceBarFill_->Initialize("Resources/human/white.png");
+		playerExperienceBarFill_->Initialize("Resources/3d/Player/Human/white.png");
 	}
 	if (!playerExperienceTextObject_) {
 		playerExperienceTextObject_ = std::make_unique<Entity>();
@@ -257,7 +258,7 @@ void GameplayHud::UpdatePlayerSlots(PlayerComponent* player) {
 	// 初回だけ白画像のSpriteを用意し、背景色または装備画像へ差し替えて再利用する。
 	auto createSprite = []() {
 		auto sprite = std::make_unique<Sprite>();
-		sprite->Initialize("Resources/human/white.png");
+		sprite->Initialize("Resources/3d/Player/Human/white.png");
 		return sprite;
 	};
 	auto createLabel = [](const std::string& label) {
@@ -733,6 +734,7 @@ void BaseScene::RerollLevelUpChoices() {
 
 void BaseScene::ApplyLevelUpChoice(int choiceIndex) {
 	if (!levelUpPlayer_ || choiceIndex < 0 || choiceIndex >= static_cast<int>(levelUpChoices_.size())) return;
+	AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
 	const bool wasBossAcquisitionOffer = gameplaySession_.GetMode() == GameplayMode::BossReward;
 	const LevelUpChoice choice = levelUpChoices_[choiceIndex];
 	PlayerStats stats = levelUpPlayer_->GetBaseStats();
@@ -786,7 +788,7 @@ void BaseScene::ApplyLevelUpChoice(int choiceIndex) {
 
 void BaseScene::EnsureLevelUpSelectionSprites() {
 	if (levelUpOverlaySprite_) return;
-	const std::string whiteTexture = "Resources/human/white.png";
+	const std::string whiteTexture = "Resources/3d/Player/Human/white.png";
 	auto createSprite = [&whiteTexture]() {
 		auto sprite = std::make_unique<Sprite>();
 		sprite->Initialize(whiteTexture);
@@ -798,7 +800,7 @@ void BaseScene::EnsureLevelUpSelectionSprites() {
 	for (int index = 0; index < 3; ++index) {
 		levelUpChoiceBorderSprites_[index] = createSprite();
 		levelUpChoiceSprites_[index] = std::make_unique<Sprite>();
-		levelUpChoiceSprites_[index]->Initialize("Resources/UI/World/level_up_ofuda_card.png");
+		levelUpChoiceSprites_[index]->Initialize("Resources/2d/UI/World/level_up_ofuda_card.png");
 		levelUpChoiceAccentSprites_[index] = createSprite();
 		levelUpChoiceIconSprites_[index] = createSprite();
 		for (auto& sprite : levelUpChoiceCorrespondingIconSprites_[index]) {
@@ -960,7 +962,7 @@ void BaseScene::DrawLevelUpSelection2D() {
 
 void BaseScene::EnsureBossRewardPresentationSprites() {
 	if (bossRewardOverlaySprite_) return;
-	const std::string whiteTexture = "Resources/human/white.png";
+	const std::string whiteTexture = "Resources/3d/Player/Human/white.png";
 	auto createSprite = [&whiteTexture]() {
 		auto sprite = std::make_unique<Sprite>();
 		sprite->Initialize(whiteTexture);

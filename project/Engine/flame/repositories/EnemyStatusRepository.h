@@ -38,6 +38,7 @@ inline const char* BehaviorToString(EnemyBehaviorType behavior) {
 	case EnemyBehaviorType::NightSlashBoss: return "NightSlashBoss";
 	case EnemyBehaviorType::SelfDestruct: return "SelfDestruct";
 	case EnemyBehaviorType::TornadoBoss: return "TornadoBoss";
+	case EnemyBehaviorType::DoppelgangerBoss: return "DoppelgangerBoss";
 	case EnemyBehaviorType::BurstShooter: return "BurstShooter";
 	case EnemyBehaviorType::BarrierBoss: return "BarrierBoss";
 	default: return "Chase";
@@ -50,6 +51,7 @@ inline EnemyBehaviorType BehaviorFromString(const std::string& behavior) {
 	if (behavior == "NightSlashBoss") return EnemyBehaviorType::NightSlashBoss;
 	if (behavior == "SelfDestruct") return EnemyBehaviorType::SelfDestruct;
 	if (behavior == "TornadoBoss") return EnemyBehaviorType::TornadoBoss;
+	if (behavior == "DoppelgangerBoss") return EnemyBehaviorType::DoppelgangerBoss;
 	if (behavior == "BurstShooter") return EnemyBehaviorType::BurstShooter;
 	if (behavior == "BarrierBoss") return EnemyBehaviorType::BarrierBoss;
 	return EnemyBehaviorType::Chase;

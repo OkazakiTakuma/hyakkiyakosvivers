@@ -68,7 +68,7 @@
         "frequency": 0.09000000357627869,
         "isActive": true,
         "meshType": 0,
-        "textureFilePath": "Resources/circle.png"
+        "textureFilePath": "Resources/2d/Sprite/circle.png"
     },
     "Fire": {
         "blendMode": 2,
@@ -139,7 +139,7 @@
         "frequency": 0.03500000014901161,
         "isActive": true,
         "meshType": 0,
-        "textureFilePath": "Resources/circle.png"
+        "textureFilePath": "Resources/2d/Sprite/circle.png"
     },
     "Lightning": {
         "blendMode": 2,
@@ -210,7 +210,7 @@
         "frequency": 0.0,
         "isActive": true,
         "meshType": 0,
-        "textureFilePath": "Resources/circle.png"
+        "textureFilePath": "Resources/2d/Sprite/circle.png"
     },
     "ParticleEmitter_3": {
         "blendMode": 2,
@@ -281,7 +281,7 @@
         "frequency": 0.3499999940395355,
         "isActive": true,
         "meshType": 0,
-        "textureFilePath": "Resources/circle.png"
+        "textureFilePath": "Resources/2d/Sprite/circle.png"
     },
     "Tornado": {
         "blendMode": 1,
@@ -357,7 +357,7 @@
         "frequency": 0.05,
         "isActive": true,
         "meshType": 0,
-        "textureFilePath": "Resources/tornado_wisp.png"
+        "textureFilePath": "Resources/2d/Sprite/tornado_wisp.png"
     },
     "Slash": {
         "blendMode": 2,
@@ -428,7 +428,7 @@
         "frequency": 0.0,
         "isActive": true,
         "meshType": 0,
-        "textureFilePath": "Resources/circle.png"
+        "textureFilePath": "Resources/2d/Sprite/circle.png"
     },
     "Slash_Trace": {
         "blendMode": 1,
@@ -499,6 +499,6 @@
         "frequency": 0.0,
         "isActive": true,
         "meshType": 0,
-        "textureFilePath": "Resources/uvChecker.png"
+        "textureFilePath": "Resources/2d/Sprite/uvChecker.png"
     }
 }

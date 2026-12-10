@@ -1,4 +1,5 @@
 #include "SceneFactory.h"
+#include "DebugBattleScene.h"
 #include <TitleScene.h>
 #include <GamePlayScene.h>
 #include <PlayerSelectScene.h>
@@ -11,6 +12,11 @@
 /// </summary>
 /// <param name="sceneName">対象となるシーン名を指定します。</param>
 std::unique_ptr<BaseScene> SceneFactory::CreateScene(const std::string& sceneName) { 
+#ifdef USE_IMGUI
+	if (sceneName == "DEBUG_BATTLE") {
+		return std::make_unique<DebugBattleScene>();
+	}
+#endif
 	if (sceneName == "TITLE") {
 		return std::make_unique<TitleScene>();
 	}

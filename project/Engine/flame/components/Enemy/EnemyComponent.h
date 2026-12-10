@@ -30,6 +30,9 @@ struct EnemyShotRequest {
 	float orbitHeight = 0.0f;
 	/// <summary>追尾弾が参照する対象です。要求および生成弾は所有権を持ちません。</summary>
 	Entity* homingTarget = nullptr;
+	EnemyAttackAppearance appearance = EnemyAttackAppearance::Default;
+	float windup = 0.0f;
+	float homingTurnRate = 0.0f;
 };
 
 class EnemyComponent;
@@ -67,8 +70,11 @@ public:
 
 	void ApplyStats(const EnemyStats& stats);
 	void SetWaveMotion(const EnemyWaveMotionSettings& motion, const Vector3& offset);
-	bool HasWaveExpired() const { return waveExpired_; }
+	bool HasWaveExpired() const { return waveExpired_ || bossShadowExpired_; }
 	bool BlocksPiercing() const { return waveMotion_ && waveMotion_->blocksPiercing; }
+	/// <summary>過去ボスと同じ攻撃を一巡だけ行う、ステージ3ボスの分身として設定します。</summary>
+	void SetBossShadowSummon(bool enabled);
+	bool IsBossShadowSummon() const { return bossShadowSummon_; }
 
 	const EnemyStats& GetStats() const;
 	void SetEnemyTypeName(const std::string& enemyTypeName);
@@ -134,6 +140,7 @@ private:
 	void UpdateSelfDestruct(EulerTransform& transform, const Vector3& direction, float distance);
 
 	void UpdateTornadoBoss(EulerTransform& transform, const Vector3& direction, float distance);
+	void UpdateDoppelgangerBoss(EulerTransform& transform, const Vector3& direction, float distance);
 
 	void UpdateBarrierBoss(EulerTransform& transform, const Vector3& direction, float distance);
 
@@ -170,6 +177,8 @@ private:
 	Vector3 waveInitialOffset_{};
 	float waveAge_ = 0.0f;
 	bool waveExpired_ = false;
+	bool bossShadowSummon_ = false;
+	bool bossShadowExpired_ = false;
 
 	std::string enemyTypeName_ = "Default";
 	std::string targetName_;
@@ -223,6 +232,11 @@ private:
 	int bossPatternIndex_ = 0;
 	/// <summary>現在発射済みの射撃ウェーブ番号です。</summary>
 	int rangedWaveIndex_ = 0;
+	enum class DoppelgangerAttack { SkyLaser, SplitShots, SummonShadow, Magatama };
+	DoppelgangerAttack doppelgangerAttack_ = DoppelgangerAttack::SkyLaser;
+	float doppelgangerAttackCooldown_ = 0.9f;
+	int doppelgangerAttackStep_ = 0;
+	bool summonTenguNext_ = false;
 	bool selfDestructArmed_ = false;
 	bool selfDestructRequested_ = false;
 	/// <summary>シーン側で敵弾へ変換される保留中の射撃要求です。</summary>

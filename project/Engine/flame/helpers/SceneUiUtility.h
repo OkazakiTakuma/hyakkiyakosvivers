@@ -12,7 +12,7 @@
 /// </summary>
 namespace SceneUiUtility {
 
-inline constexpr const char* kColorSpriteTexturePath = "Resources/human/white.png";
+inline constexpr const char* kColorSpriteTexturePath = "Resources/3d/Player/Human/white.png";
 
 inline std::unique_ptr<Sprite> CreateColorSprite() {
 	auto sprite = std::make_unique<Sprite>();

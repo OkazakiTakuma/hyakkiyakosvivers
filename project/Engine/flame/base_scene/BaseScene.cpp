@@ -1,6 +1,8 @@
 #include "base_scene/BaseScene.h"
 #include "PostEffect.h"
+#include "SceneManager.h"
 #include "repositories/PlayerStatusRepository.h"
+#include "particle/TrailRenderer.h"
 
 BaseScene::~BaseScene() {}
 
@@ -120,7 +122,12 @@ void BaseScene::Finalize() {
 	GameTime::SetTimeScale(1.0f);
 	PostEffect::GetInstance()->SetCinematicRadialBlur(0.0f);
 	sceneObjects_.clear();
+	wavePlacementEnemies_.clear();
+	wavePlacementCamera_.reset();
+	wavePlacementDraggedIndex_ = -1;
+	wavePlacementDragRecorded_ = false;
 	enemySpawnSystem_.Reset();
+	activeBossArena_.reset();
 	gameplaySession_.Reset();
 	sceneEditorSkyBox_.Reset();
 	gameplayHud_.Reset();
@@ -160,6 +167,10 @@ void BaseScene::Finalize() {
 	bossRewardTitleTextObject_.reset();
 	bossRewardMoneyTextObject_.reset();
 	bossRewardInstructionTextObject_.reset();
+	bossEntrancePresentation_ = {};
+	bossEntranceBarSprite_.reset();
+	bossEntranceAccentSprite_.reset();
+	bossEntranceTitleTextObject_.reset();
 	sceneEditorState_.Reset();
 	enemyInspectorObjectName_.clear();
 }
@@ -178,7 +189,21 @@ void BaseScene::UpdateSceneObjects() {
 	ResolveEnemySpawnPointLinks();
 	ResolveEnemyLinks();
 	sceneEditorSkyBox_.Update();
+	const bool useSweptObstacles = sceneName_ == "GAMEPLAY" && sceneManager_ &&
+		sceneManager_->GetActiveGameplayStageId() == "stage3";
+	std::vector<std::pair<Entity*, Vector3>> playerStarts;
+	if (useSweptObstacles) {
+		for (Entity* player : sceneObjects_.GetEntitiesWith<PlayerComponent>()) {
+			if (player->GetComponent<PlayerComponent>()->IsEnabled()) {
+				playerStarts.emplace_back(player, player->GetTransform().translate);
+			}
+		}
+	}
 	sceneObjects_.Update();
+	// ボス戦の開始座標への転送より先に、通常移動の軌跡だけを壁に対して判定する。
+	for (const auto& [player, start] : playerStarts) {
+		combatSystem_.ResolvePlayerObstacleMovement(sceneObjects_, *player, start);
+	}
 	bool hasExpiredWaveEnemies = false;
 	for (Entity* object : sceneObjects_.GetEntitiesWith<EnemyComponent>()) {
 		if (object->GetComponent<EnemyComponent>()->HasWaveExpired()) {
@@ -211,13 +236,16 @@ void BaseScene::UpdateSceneObjects() {
 	CleanupExpiredPlayerAttackEntities();
 	// G取得処理より後で更新し、このフレームに拾った金額を即座にHUDへ表示する。
 	UpdateGameplayHud();
-	UpdateEditorObjectPicking();
-	UpdateEditorCameraControl();
+	if (sceneName_ != "WAVE_PLAYTEST") {
+		UpdateEditorObjectPicking();
+		UpdateEditorCameraControl();
+	}
 	UpdateLoopingTerrain();
-	combatSystem_.UpdateColliderCollisions(sceneObjects_);
+	combatSystem_.UpdateColliderCollisions(sceneObjects_, useSweptObstacles);
 	// 薄い壁を1フレームで通過した場合や、他の衝突補正で外側へ押された場合も場内へ戻す。
 	ConstrainPlayersToBossArena();
 	ApplyActiveCamera();
+	UpdateBossEntrancePresentation();
 }
 
 /// <summary>
@@ -229,10 +257,13 @@ void BaseScene::UpdateEditorTools() {
 	ResolveEnemyLinks();
 	sceneEditorSkyBox_.Update();
 	UpdateGameplayHud();
-	UpdateEditorObjectPicking();
-	UpdateEditorCameraControl();
+	if (sceneName_ != "WAVE_PLAYTEST") {
+		UpdateEditorObjectPicking();
+		UpdateEditorCameraControl();
+	}
 	ApplyScenePointLight();
 	ApplyActiveCamera();
+	UpdateBossEntrancePresentation();
 }
 
 void BaseScene::ApplyScenePointLight() {
@@ -281,6 +312,7 @@ void BaseScene::DrawSceneObjects2D() {
 	DrawDamageNumbers();
 	// 開始演出中は戦闘HUDを隠し、霧が晴れて操作可能になる瞬間にまとめて表示する。
 	if (gameplaySession_.GetMode() == GameplayMode::Intro) {
+		DrawBossEntrancePresentation2D();
 		return;
 	}
 	// シーンオブジェクトより後に描画し、3Dステージや配置物に隠れないHUDとして重ねる。
@@ -292,8 +324,43 @@ void BaseScene::DrawSceneObjects2D() {
 /// <summary>
 /// シーン内オブジェクトの3D描画を行います。
 /// </summary>
-void BaseScene::DrawSceneObjects3D() {
-	sceneObjects_.Draw3D();
+void BaseScene::DrawSceneObjects3D(SceneDrawLayer layer) {
+	using OutlineGroup = Object3dCommon::OutlineGroup;
+	auto* common = Object3dCommon::GetInstance();
+	auto* trails = TrailRenderer::GetInstance();
+	for (const auto& object : sceneObjects_) {
+		const bool playerSide = object->GetComponent<PlayerComponent>() ||
+			object->GetComponent<PlayerAttackEntityComponent>();
+		const bool enemySide = object->GetComponent<EnemyComponent>() ||
+			object->GetComponent<EnemyAttackEntityComponent>();
+		const bool combat = playerSide || enemySide;
+		if (layer != SceneDrawLayer::All && combat != (layer == SceneDrawLayer::Combat)) {
+			continue;
+		}
+
+		OutlineGroup group = OutlineGroup::Default;
+		if (playerSide) {
+			group = OutlineGroup::Player;
+		} else if (enemySide) {
+			group = OutlineGroup::Enemy;
+		} else if (object->GetComponent<ItemDropComponent>() ||
+			object->GetComponent<ExperienceComponent>()) {
+			group = OutlineGroup::Drop;
+		}
+		common->SetOutlineGroup(group);
+		trails->SetOutlineGroup(combat ? static_cast<uint32_t>(group) : 0);
+		object->Draw3D();
+	}
+	if (stageAssetPreviewVisible_ && layer != SceneDrawLayer::Environment) {
+		common->SetOutlineGroup(OutlineGroup::Default);
+		common->SetDraw(true);
+		stageAssetPreview_->GetComponent<Object3dComponent>()->GetObject3d()->Draw();
+	}
+	trails->SetOutlineGroup(0);
+	common->SetOutlineGroup(OutlineGroup::Default);
+	if (layer != SceneDrawLayer::Environment) {
+		DrawBossEntranceWorldEffect();
+	}
 }
 
 void BaseScene::DrawSceneObjectShadowMaps() {
@@ -316,12 +383,21 @@ void BaseScene::DrawEditorImGui() {
 	UpdateLevelUpSelection();
 	UpdateBossRewardPresentation();
 #ifdef USE_IMGUI
+	stageAssetPreviewVisible_ = false;
+	if (sceneManager_ && sceneManager_->IsDebugBattleActive()) {
+		return;
+	}
+	if (sceneManager_ && sceneManager_->IsWavePlaytestActive()) {
+		DrawEnemyWaveEditor();
+		return;
+	}
 	DrawEditorHierarchy();
-	DrawEditorProjectAssets();
+	if (sceneName_ == "GAMEPLAY") {
+		DrawEditorProjectAssets();
+	}
 	DrawEditorInspector();
 	DrawPlayerInspector();
 	DrawEnemyInspector();
-	DrawEnemyWaveEditor();
 	DrawPlayerAttackInspector();
 	if (ImGui::Begin("ボス報酬設定###Boss Reward Settings")) {
 		BossRewardSettings settings = lootDropService_.GetBossRewardSettings();
@@ -377,7 +453,10 @@ void BaseScene::DrawEditorImGui() {
 	}
 	ImGui::End();
 	DrawEditorGizmo();
-	HandleGameViewAssetDrop();
+	if (sceneName_ == "GAMEPLAY") {
+		UpdateStageAssetDragPreview();
+		HandleGameViewAssetDrop();
+	}
 #endif
 }
 

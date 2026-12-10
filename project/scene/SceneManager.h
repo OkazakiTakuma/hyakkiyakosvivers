@@ -1,6 +1,7 @@
 #pragma once
 #include "core/AbstractSceneFactory.h"
 #include "base_scene/StageResultData.h"
+#include "data/EnemyWaveData.h"
 #include "DemoDirector.h"
 #include "GameProgress.h"
 #include "StageUnlockCatalog.h"
@@ -8,6 +9,7 @@
 
 #include <memory>
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -73,6 +75,7 @@ public:
 	bool IsTransitioning() const { return transitionPhase_ != TransitionPhase::Idle; }
 	/// <summary>現在表示中のシーン名を返します。</summary>
 	const std::string& GetCurrentSceneName() const { return currentSceneName_; }
+	bool IsDebugBattleActive() const { return currentSceneName_ == "DEBUG_BATTLE"; }
 	/// <summary>選択画面で決定したプレイヤータイプを、ゲームプレイ生成時まで保持します。</summary>
 	void SetSelectedPlayerTypeName(const std::string& playerTypeName) { selectedPlayerTypeName_ = playerTypeName; }
 	/// <summary>現在選択されているプレイヤータイプ名を返します。</summary>
@@ -107,6 +110,10 @@ public:
 	bool IsScenePlaying() const { return isScenePlaying_; }
 	/// <summary>F1で開始した自動デモが実行中かどうかを返します。</summary>
 	bool IsDemoPlayActive() const { return demoDirector_.IsActive(); }
+	bool RequestWavePlaytest(EnemyWave& wave);
+	bool IsWavePlaytestActive() const { return suspendedPlaytestScene_ != nullptr; }
+	bool IsWavePlacementEditing() const { return IsWavePlaytestActive() && wavePlacementEditing_; }
+	void RequestWavePlaytestMode(bool editPlacement);
 	void RequestFrameStep() { isFrameStepRequested_ = true; }
 	/// <summary>シーン遷移中でなければ、現在の配置JSONからシーンを再構築します。</summary>
 	bool ReloadCurrentSceneJson();
@@ -115,6 +122,7 @@ public:
 	void RefreshGameplayStagePatterns();
 	void SetSelectedGameplayStageId(const std::string& stageId);
 	const std::string& GetSelectedGameplayStageId() const { return selectedGameplayStageId_; }
+	const std::string& GetActiveGameplayStageId() const { return activeGameplayStageId_; }
 	/// <summary>内部ステージIDをプレイヤー向けの表示名へ変換します。</summary>
 	std::string GetGameplayStageDisplayName(const std::string& stageId) const;
 	const std::vector<std::string>& GetGameplayStageIds() const { return gameplayStageIds_; }
@@ -168,6 +176,8 @@ private:
 	void UpdateTransition();
 	/// <summary>F1入力とステージ2の自動デモの再上映を処理します。</summary>
 	void UpdateDemoPlay();
+	bool UpdateWavePlaytest();
+	void EndWavePlaytest();
 	/// <summary>デモ再生中であることと停止操作を、全シーン共通の最前面へ表示します。</summary>
 	void DrawDemoPlayGuide();
 	/// <summary>選択中のパターンに従って最前面の遷移オーバーレイを描画します。</summary>
@@ -189,6 +199,17 @@ private:
 
 	std::unique_ptr<BaseScene> scene_ = nullptr;
 	std::unique_ptr<BaseScene> nextScene_ = nullptr;
+	std::unique_ptr<BaseScene> suspendedPlaytestScene_;
+	EnemyWave* wavePlaytestDraft_ = nullptr; // ウェーブエディターが保持する下書き
+	std::optional<bool> requestedWavePlacementMode_;
+	std::optional<Vector3> lastWavePlacementCameraPosition_;
+	bool wavePlacementEditing_ = false;
+	std::string sceneNameBeforePlaytest_;
+	bool wavePlaytestExitRequested_ = false;
+	bool wasScenePlayingBeforePlaytest_ = false;
+	bool wasGamePausedBeforePlaytest_ = false;
+	float timeScaleBeforePlaytest_ = 1.0f;
+	float radialBlurBeforePlaytest_ = 0.0f;
 	/// <summary>HorizontalBarsで使用する横帯の数であり、共有スプライトの最大数です。</summary>
 	static constexpr size_t kTransitionSpriteCount = 8;
 	/// <summary>実行時生成した1px白テクスチャを拡大して描く遷移用スプライトです。</summary>
@@ -219,6 +240,7 @@ private:
 	AbstractSceneFactory* sceneFactory_ = nullptr;
 	Camera* fallbackCamera_ = nullptr;
 	std::string currentSceneName_ = "None";
+	bool audioEditorOpen_ = false;
 	std::string nextSceneName_ = "None";
 	int selectedSceneIndex_ = 0;
 	bool isScenePlaying_ = true;

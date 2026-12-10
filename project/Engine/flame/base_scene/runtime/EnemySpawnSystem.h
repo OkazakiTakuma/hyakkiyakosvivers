@@ -40,6 +40,8 @@ public:
 	void Reset();
 	/// <summary>生成済みボスの名前を記録し、撃破後の報酬完了まで追跡します。</summary>
 	void BeginBossEncounter(const std::string& bossObjectName);
+	bool HasBossEncounter() const { return !activeBossObjectName_.empty(); }
+	bool IsBossAlive(const SceneWorld& world) const;
 	/// <summary>各スポーン地点を更新し、生成要求またはステージクリアを返します。</summary>
 	EnemySpawnUpdateResult Update(
 		SceneWorld& world,

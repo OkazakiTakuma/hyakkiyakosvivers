@@ -1,0 +1,8 @@
+newmtl FusumaWashi
+Ka 0.20 0.18 0.14
+Kd 0.95 0.87 0.70
+Ks 0.01 0.01 0.01
+Ns 4.0
+d 1.0
+illum 2
+map_Kd fusuma_washi.png

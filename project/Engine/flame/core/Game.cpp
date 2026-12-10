@@ -1,4 +1,6 @@
 #include "core/Game.h"
+#include "AudioManager.h"
+#include "GameTime.h"
 #include "ImGuiManager.h"
 #include "Input.h"
 #include "LineDrawer.h"
@@ -22,6 +24,7 @@
 void Game::Initialize() {
 
 	FlameWork::Initialize();
+	AudioManager::GetInstance().Initialize();
 	camera = std::make_unique<Camera>();
 	camera->SetTranslate({ 0.0f, 0.0f, -20.0f });
 	Object3dCommon::GetInstance()->SetDefaultCamera(camera.get());
@@ -63,6 +66,7 @@ void Game::Update() {
 		return;
 	}
 	Input::GetInstance()->Update();
+	AudioManager::GetInstance().Update(GameTime::GetUnscaledDeltaTime());
 
 	// F11 に加えて Pad の BACK（View）ボタンにも同じ操作を割り当てる。
 	// シーン更新より前に共通処理として判定するため、タイトルを含む全シーンで
@@ -92,10 +96,13 @@ void Game::Update() {
 	}
 	PostEffect::GetInstance()->UpdateHotkeys();
 
+	const bool wasWavePlaytest = sceneManager->IsWavePlaytestActive();
 	sceneManager->Update();
 
-	// ゲームプレイ中のEscapeはポーズメニューが使用する。ほかの画面では従来どおり終了する。
+	// ゲームプレイとウェーブテストではEscapeを各シーンの操作に使う。
 	if (Input::GetInstance()->TriggerKey(DIK_ESCAPE) &&
+	    !wasWavePlaytest && !sceneManager->IsWavePlaytestActive() &&
+	    !sceneManager->IsDebugBattleActive() &&
 	    (!sceneManager || sceneManager->GetCurrentSceneName() != "GAMEPLAY")) {
 		RequestEnd();
 	}
@@ -169,6 +176,7 @@ void Game::Finalize() {
 	recordingIndicator_.reset();
 	sceneManager.reset();
 	sceneFactory.reset();
+	AudioManager::GetInstance().Finalize();
 	camera.reset();
 	FlameWork::Finalize();
 }

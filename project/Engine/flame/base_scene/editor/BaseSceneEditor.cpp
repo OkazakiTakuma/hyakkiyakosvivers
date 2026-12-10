@@ -7,6 +7,7 @@
 #include "repositories/PlayerStatusRepository.h"
 
 #include <array>
+#include <cmath>
 
 #ifdef USE_IMGUI
 #include "../../../../../imgui/ImGuizmo.h"
@@ -42,14 +43,14 @@ Entity* BaseScene::CreateEditorObject(EditorCreateType type, const std::string& 
 			object.SetName(scene.MakeUniqueObjectName("Cylinder"));
 			Object3dComponent* object3d = object.AddComponent<Object3dComponent>();
 			object3d->CreateCylinder(1.0f, 2.0f, 16, true, true);
-			object3d->SetTexture("Resources/gradationLine.png");
+			object3d->SetTexture("Resources/2d/Sprite/gradationLine.png");
 			return true;
 		}},
 		{EditorCreateType::Object3dCylinderOpen, [](BaseScene& scene, Entity& object, const std::string&) {
 			object.SetName(scene.MakeUniqueObjectName("OpenCylinder"));
 			Object3dComponent* object3d = object.AddComponent<Object3dComponent>();
 			object3d->CreateCylinder(1.0f, 2.0f, 16, false, false);
-			object3d->SetTexture("Resources/gradationLine.png");
+			object3d->SetTexture("Resources/2d/Sprite/gradationLine.png");
 			return true;
 		}},
 		{EditorCreateType::Sprite, [](BaseScene& scene, Entity& object, const std::string& resourceName) {
@@ -60,7 +61,7 @@ Entity* BaseScene::CreateEditorObject(EditorCreateType type, const std::string& 
 			const std::vector<std::string> textures = CollectResourceTexturePaths();
 			const std::string textureFilePath = !resourceName.empty()
 				? resourceName
-				: textures.empty() ? "Resources/uvChecker.png"
+				: textures.empty() ? "Resources/2d/Sprite/uvChecker.png"
 					: textures[(std::min)(scene.selectedTextureIndex_, static_cast<int>(textures.size()) - 1)];
 			TextureManager::GetInstance()->LoadTexture(textureFilePath);
 			sprite->Initialize(textureFilePath);
@@ -78,7 +79,18 @@ Entity* BaseScene::CreateEditorObject(EditorCreateType type, const std::string& 
 			return true;
 		}},
 		{EditorCreateType::LoadedModel, [](BaseScene& scene, Entity& object, const std::string& resourceName) {
-			if (resourceName.empty() || !ModelManager::GetInstance()->FindModel(resourceName)) {
+			if (resourceName.empty()) {
+				return false;
+			}
+			if (resourceName.starts_with("Resources/3d/Stage/") &&
+				!ModelManager::GetInstance()->FindModel(resourceName)) {
+				const auto assets = CollectStageModelAssets();
+				const auto* asset = FindStageModelAsset(assets, resourceName);
+				if (!asset || !LoadStageModelAsset(*asset)) {
+					return false;
+				}
+			}
+			if (!ModelManager::GetInstance()->FindModel(resourceName)) {
 				return false;
 			}
 			object.SetName(scene.MakeUniqueObjectName(StringUtility::PathToUtf8(StringUtility::Utf8ToPath(resourceName).stem())));
@@ -119,7 +131,7 @@ Entity* BaseScene::CreateEditorObject(EditorCreateType type, const std::string& 
 			const std::string groupName = object.GetName();
 			ParticlePresetData preset;
 			// プリセット未指定時は、従来と同じ円形テクスチャで新規エミッターを作る。
-			preset.textureFilePath = "Resources/circle.png";
+			preset.textureFilePath = "Resources/2d/Sprite/circle.png";
 			const bool hasPreset = ParticlePresetRepository::Load(resourceName, preset);
 			if (!ParticleManager::GetInstance()->HasGroup(groupName)) {
 				ParticleManager::GetInstance()->CreateParticleGroup(
@@ -441,6 +453,108 @@ void BaseScene::DrawEditorHierarchy() {
 #endif
 }
 
+#ifdef USE_IMGUI
+namespace {
+struct StageThumbnailVertex {
+	float x;
+	float y;
+	float depth;
+};
+
+struct StageThumbnailTriangle {
+	ImVec2 points[3];
+	float depth;
+	ImU32 color;
+};
+
+StageThumbnailVertex ProjectStageThumbnailVertex(const Vector4& position) {
+	constexpr float yaw = -0.72f;
+	constexpr float pitch = 0.48f;
+	const float yawX = std::cos(yaw) * position.x - std::sin(yaw) * position.z;
+	const float yawZ = std::sin(yaw) * position.x + std::cos(yaw) * position.z;
+	const float pitchY = std::cos(pitch) * position.y - std::sin(pitch) * yawZ;
+	const float pitchZ = std::sin(pitch) * position.y + std::cos(pitch) * yawZ;
+	return {yawX, -pitchY, pitchZ};
+}
+
+/// <summary>モデルの実頂点からドラッグ元用の軽量な形状サムネイルを描きます。</summary>
+void DrawStageModelThumbnail(Model* model, const ImVec2& topLeft, const ImVec2& size) {
+	ImDrawList* drawList = ImGui::GetWindowDrawList();
+	const ImVec2 bottomRight(topLeft.x + size.x, topLeft.y + size.y);
+	drawList->AddRectFilled(topLeft, bottomRight, IM_COL32(24, 28, 34, 255), 5.0f);
+	drawList->AddRect(topLeft, bottomRight, IM_COL32(74, 83, 96, 255), 5.0f);
+	if (!model || model->GetModelData().vertices.empty()) {
+		drawList->AddText(ImVec2(topLeft.x + 7.0f, topLeft.y + size.y * 0.5f - 7.0f),
+			IM_COL32(210, 110, 110, 255), "Preview unavailable");
+		return;
+	}
+
+	const ModelData& data = model->GetModelData();
+	std::vector<StageThumbnailVertex> projected;
+	projected.reserve(data.vertices.size());
+	float minX = (std::numeric_limits<float>::max)();
+	float minY = (std::numeric_limits<float>::max)();
+	float maxX = (std::numeric_limits<float>::lowest)();
+	float maxY = (std::numeric_limits<float>::lowest)();
+	for (const VertexData& vertex : data.vertices) {
+		const StageThumbnailVertex point = ProjectStageThumbnailVertex(vertex.position);
+		projected.push_back(point);
+		minX = (std::min)(minX, point.x);
+		minY = (std::min)(minY, point.y);
+		maxX = (std::max)(maxX, point.x);
+		maxY = (std::max)(maxY, point.y);
+	}
+	const float extentX = (std::max)(maxX - minX, 0.0001f);
+	const float extentY = (std::max)(maxY - minY, 0.0001f);
+	const float padding = 7.0f;
+	const float scale = (std::min)((size.x - padding * 2.0f) / extentX, (size.y - padding * 2.0f) / extentY);
+	const float offsetX = topLeft.x + (size.x - extentX * scale) * 0.5f - minX * scale;
+	const float offsetY = topLeft.y + (size.y - extentY * scale) * 0.5f - minY * scale;
+
+	const size_t triangleCount = !data.indices.empty() ? data.indices.size() / 3 : data.vertices.size() / 3;
+	const size_t triangleStep = (std::max)(size_t{1}, triangleCount / size_t{1800});
+	std::vector<StageThumbnailTriangle> triangles;
+	triangles.reserve((std::min)(triangleCount, size_t{1800}));
+	for (size_t triangleIndex = 0; triangleIndex < triangleCount; triangleIndex += triangleStep) {
+		uint32_t vertexIndices[3]{};
+		for (int corner = 0; corner < 3; ++corner) {
+			vertexIndices[corner] = !data.indices.empty()
+				? data.indices[triangleIndex * 3 + corner]
+				: static_cast<uint32_t>(triangleIndex * 3 + corner);
+		}
+		if (vertexIndices[0] >= projected.size() || vertexIndices[1] >= projected.size() ||
+			vertexIndices[2] >= projected.size()) {
+			continue;
+		}
+		StageThumbnailTriangle triangle{};
+		float normalY = 0.0f;
+		float normalZ = 0.0f;
+		for (int corner = 0; corner < 3; ++corner) {
+			const StageThumbnailVertex& point = projected[vertexIndices[corner]];
+			triangle.points[corner] = {offsetX + point.x * scale, offsetY + point.y * scale};
+			triangle.depth += point.depth / 3.0f;
+			normalY += data.vertices[vertexIndices[corner]].normal.y / 3.0f;
+			normalZ += data.vertices[vertexIndices[corner]].normal.z / 3.0f;
+		}
+		const float shade = std::clamp(0.50f + normalY * 0.32f - normalZ * 0.14f, 0.22f, 1.0f);
+		triangle.color = IM_COL32(
+			static_cast<int>(86.0f * shade), static_cast<int>(174.0f * shade),
+			static_cast<int>(126.0f * shade), 255);
+		triangles.push_back(triangle);
+	}
+	std::sort(triangles.begin(), triangles.end(), [](const StageThumbnailTriangle& left, const StageThumbnailTriangle& right) {
+		return left.depth > right.depth;
+	});
+	for (const StageThumbnailTriangle& triangle : triangles) {
+		drawList->AddTriangleFilled(triangle.points[0], triangle.points[1], triangle.points[2], triangle.color);
+	}
+	for (const StageThumbnailTriangle& triangle : triangles) {
+		drawList->AddTriangle(triangle.points[0], triangle.points[1], triangle.points[2], IM_COL32(20, 35, 29, 72), 0.55f);
+	}
+}
+}
+#endif
+
 void BaseScene::DrawEditorProjectAssets() {
 #ifdef USE_IMGUI
 	if (!ImGui::Begin("プロジェクト###Project")) {
@@ -448,65 +562,140 @@ void BaseScene::DrawEditorProjectAssets() {
 		return;
 	}
 
-	if (ImGui::CollapsingHeader("読み込み済みモデル###Loaded Models", ImGuiTreeNodeFlags_DefaultOpen)) {
-		const std::vector<std::string> loadedModels = CollectAllLoadedModelNames();
-		if (loadedModels.empty()) {
-			ImGui::Text("読み込み済みモデルがありません。");
-		}
-		for (const std::string& modelName : loadedModels) {
-			Model* model = ModelManager::GetInstance()->FindModel(modelName);
-			const bool isAnimation = model && model->GetIsAnimation();
-			const std::string label = std::string(isAnimation ? "[Anim] " : "[Model] ") + modelName;
-			DrawProjectAssetDragSource(label, isAnimation ? "CG2_ASSET_ANIM_MODEL" : "CG2_ASSET_MODEL", modelName);
-		}
-	}
+	ImGui::TextWrapped("Resources/3d/Stage のモデルだけをゲーム画面へ配置できます。");
+	ImGui::TextDisabled("一覧の形状を確認し、ドラッグ中はゲーム画面でも半透明表示します。");
+	ImGui::Separator();
 
-	if (ImGui::CollapsingHeader("スプライト・テクスチャ###Sprites / Textures", ImGuiTreeNodeFlags_DefaultOpen)) {
-		const std::vector<std::string> textures = CollectResourceTexturePaths();
-		bool hasSpriteTexture = false;
-		for (const std::string& texturePath : textures) {
-			if (!IsSpriteTexturePath(texturePath)) {
-				continue;
-			}
-			hasSpriteTexture = true;
-			DrawProjectTextureDragSource(texturePath);
-			const float windowContentRight = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
-			const float nextItemRight = ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + kProjectThumbnailSize + 12.0f;
-			if (nextItemRight < windowContentRight) {
-				ImGui::SameLine();
-			}
+	const std::vector<StageModelAsset> stageAssets = CollectStageModelAssets();
+	if (stageAssets.empty()) {
+		ImGui::Text("Stageモデルがありません。");
+	}
+	for (const StageModelAsset& asset : stageAssets) {
+		ImGui::PushID(asset.resourcePath.c_str());
+		Model* model = LoadStageModelAsset(asset) ? ModelManager::GetInstance()->FindModel(asset.resourcePath) : nullptr;
+		const std::string parentName = StringUtility::PathToUtf8(
+			StringUtility::Utf8ToPath(asset.resourcePath).parent_path().filename());
+		ImGui::BeginGroup();
+		const ImVec2 thumbnailTopLeft = ImGui::GetCursorScreenPos();
+		const ImVec2 thumbnailSize(112.0f, 92.0f);
+		ImGui::InvisibleButton("##StageModelThumbnail", thumbnailSize);
+		DrawStageModelThumbnail(model, thumbnailTopLeft, thumbnailSize);
+		if (model && ImGui::BeginDragDropSource()) {
+			ImGui::SetDragDropPayload("CG2_STAGE_MODEL", asset.resourcePath.c_str(), asset.resourcePath.size() + 1);
+			const ImVec2 dragPreviewTopLeft = ImGui::GetCursorScreenPos();
+			DrawStageModelThumbnail(model, dragPreviewTopLeft, ImVec2(150.0f, 120.0f));
+			ImGui::Dummy(ImVec2(150.0f, 120.0f));
+			ImGui::Text("%s", asset.modelName.c_str());
+			ImGui::EndDragDropSource();
 		}
-		if (!hasSpriteTexture) {
-			ImGui::Text("スプライトテクスチャがありません。");
+		if (ImGui::IsItemHovered()) {
+			ImGui::BeginTooltip();
+			const ImVec2 tooltipTopLeft = ImGui::GetCursorScreenPos();
+			DrawStageModelThumbnail(model, tooltipTopLeft, ImVec2(220.0f, 176.0f));
+			ImGui::Dummy(ImVec2(220.0f, 176.0f));
+			ImGui::Text("%s", asset.modelName.c_str());
+			ImGui::TextDisabled("%s", asset.resourcePath.c_str());
+			ImGui::EndTooltip();
 		}
+		ImGui::TextWrapped("%s", asset.modelName.c_str());
+		ImGui::TextDisabled("%s", parentName.c_str());
+		ImGui::EndGroup();
+		const float contentRight = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
+		if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + thumbnailSize.x < contentRight) {
+			ImGui::SameLine();
+		}
+		ImGui::PopID();
 	}
 
 	ImGui::End();
 #endif
 }
 
+namespace {
+bool CalculateStagePlacementPosition(float normalizedX, float normalizedY, Vector3& outPosition) {
+	Camera* camera = Object3dCommon::GetInstance()->GetDefaultCamera();
+	if (!camera) {
+		return false;
+	}
+	const float ndcX = normalizedX * 2.0f - 1.0f;
+	const float ndcY = 1.0f - normalizedY * 2.0f;
+	const Matrix4x4 inverseViewProjection = Inverse(camera->GetViewProjectionMatrix());
+	const Vector3 nearPoint = BaseSceneEditorGeometry::TransformCoord({ndcX, ndcY, 0.0f}, inverseViewProjection);
+	const Vector3 farPoint = BaseSceneEditorGeometry::TransformCoord({ndcX, ndcY, 1.0f}, inverseViewProjection);
+	const Vector3 rayDirection = Normalize(farPoint - nearPoint);
+	if (std::fabs(rayDirection.y) < 0.0001f) {
+		return false;
+	}
+	const float distance = -nearPoint.y / rayDirection.y;
+	if (!std::isfinite(distance) || distance < 0.0f || distance > Length(farPoint - nearPoint)) {
+		return false;
+	}
+	outPosition = nearPoint + distance * rayDirection;
+	outPosition.y = 0.0f;
+	return true;
+}
+}
+
+void BaseScene::UpdateStageAssetDragPreview() {
+#ifdef USE_IMGUI
+	auto* editor = ImGuiManager::GetInstance();
+	const ImGuiPayload* payload = ImGui::GetDragDropPayload();
+	if (!editor->IsGameViewAssetTargetHovered() || !ImGui::IsMouseDown(ImGuiMouseButton_Left) ||
+		!payload || !payload->IsDataType("CG2_STAGE_MODEL") || !payload->Data || payload->DataSize <= 0) {
+		return;
+	}
+
+	std::string resourcePath(static_cast<const char*>(payload->Data), static_cast<size_t>(payload->DataSize));
+	if (!resourcePath.empty() && resourcePath.back() == '\0') {
+		resourcePath.pop_back();
+	}
+	const ImVec2 viewPosition = editor->GetGameViewContentPosition();
+	const ImVec2 viewSize = editor->GetGameViewContentSize();
+	const ImVec2 mouse = ImGui::GetMousePos();
+	Vector3 position{};
+	if (!CalculateStagePlacementPosition(
+		(mouse.x - viewPosition.x) / viewSize.x, (mouse.y - viewPosition.y) / viewSize.y, position)) {
+		return;
+	}
+
+	Model* model = ModelManager::GetInstance()->FindModel(resourcePath);
+	if (!model || !model->GetVertexCount()) {
+		return;
+	}
+	if (!stageAssetPreview_) {
+		stageAssetPreview_ = std::make_unique<Entity>();
+		Object3dComponent* object3d = stageAssetPreview_->AddComponent<Object3dComponent>();
+		object3d->SetColor({0.65f, 1.0f, 0.72f, 0.48f});
+		object3d->SetShadowEnabled(false);
+	}
+	auto* object3d = stageAssetPreview_->GetComponent<Object3dComponent>();
+	if (stageAssetPreviewPath_ != resourcePath) {
+		object3d->SetModel(model);
+		stageAssetPreviewPath_ = resourcePath;
+	}
+	stageAssetPreview_->GetTransform().translate = position;
+	object3d->SetCamera(Object3dCommon::GetInstance()->GetDefaultCamera());
+	object3d->SyncRenderState();
+	stageAssetPreviewVisible_ = true;
+#endif
+}
+
 void BaseScene::HandleGameViewAssetDrop() {
 #ifdef USE_IMGUI
 	ImGuiManager::DroppedAssetPayload payload;
-	while (ImGuiManager::GetInstance()->ConsumeDroppedAsset(payload)) {
-		Entity* createdObject = nullptr;
-		switch (payload.type) {
-		case ImGuiManager::DroppedAssetPayload::Type::Model:
-			createdObject = CreateEditorObject(EditorCreateType::LoadedModel, payload.path);
-			break;
-		case ImGuiManager::DroppedAssetPayload::Type::AnimatedModel:
-			createdObject = CreateEditorObject(EditorCreateType::AnimatedModel, payload.path);
-			break;
-		case ImGuiManager::DroppedAssetPayload::Type::SpriteTexture:
-			createdObject = CreateEditorObject(EditorCreateType::Sprite, payload.path);
-			break;
-		case ImGuiManager::DroppedAssetPayload::Type::None:
-		default:
-			break;
-		}
-
-		if (createdObject) {
-			createdObject->Update();
+	Vector3 position{};
+	if (!ImGuiManager::GetInstance()->ConsumeDroppedAsset(payload) ||
+		payload.type != ImGuiManager::DroppedAssetPayload::Type::StageModel ||
+		!CalculateStagePlacementPosition(payload.normalizedX, payload.normalizedY, position)) {
+		return;
+	}
+	const auto assets = CollectStageModelAssets();
+	const auto* asset = FindStageModelAsset(assets, payload.path);
+	if (asset && LoadStageModelAsset(*asset)) {
+		if (auto* object = CreateEditorObject(EditorCreateType::LoadedModel, asset->resourcePath)) {
+			object->GetTransform().translate = position;
+			object->GetComponent<Object3dComponent>()->SyncRenderState();
+			selectedInspectorComponentIndex_ = 0;
 		}
 	}
 #endif

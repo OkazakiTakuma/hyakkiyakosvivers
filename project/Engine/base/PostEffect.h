@@ -47,6 +47,7 @@ public:
 	void TriggerDamageVignette();
 	/// <summary>一時演出用ラジアルブラー強度を設定します。0で通常設定だけへ戻ります。</summary>
 	void SetCinematicRadialBlur(float strength);
+	float GetCinematicRadialBlur() const { return cinematicRadialBlurStrength_; }
 	/// <summary>深度と画面位置から合成する低層霧の有効状態と外観を設定します。</summary>
 	void SetFogSettings(bool enabled, const Vector4& color, float density, float height,
 		float noiseScale, float noiseStrength, float particleAmount, float speed,
@@ -121,9 +122,11 @@ private:
 
 	uint32_t srvIndex_ = UINT32_MAX;
 	uint32_t depthSrvIndex_ = UINT32_MAX;
+	uint32_t stencilSrvIndex_ = UINT32_MAX;
 	uint32_t dissolveMaskSrvIndex_ = UINT32_MAX;
 	D3D12_GPU_DESCRIPTOR_HANDLE srvHandleGPU_{};
 	D3D12_GPU_DESCRIPTOR_HANDLE depthSrvHandleGPU_{};
+	D3D12_GPU_DESCRIPTOR_HANDLE stencilSrvHandleGPU_{};
 	D3D12_GPU_DESCRIPTOR_HANDLE dissolveMaskSrvHandleGPU_{};
 	D3D12_GPU_DESCRIPTOR_HANDLE fogNoiseSrvHandleGPU_{};
 	uint32_t fogSrvIndex_ = UINT32_MAX;
@@ -205,8 +208,11 @@ private:
 		float fogParticleAmount;
 		int32_t fogHighQuality;
 		float paddingFog[2];
+		float playerOutlineColor[4];
+		float enemyOutlineColor[4];
+		float dropOutlineColor[4];
 	};
-	static_assert(sizeof(ColorData) == 256, "ColorData must match the FullScreen.PS.hlsl constant buffer layout");
+	static_assert(sizeof(ColorData) == 304, "ColorData must match the FullScreen.PS.hlsl constant buffer layout");
 
 	ColorData* colorData_ = nullptr;
 
@@ -217,7 +223,7 @@ private:
 	bool enableGaussianFilter_ = false;
 	bool enableRadialBlur_ = false;
 	bool enableRandom_ = false;
-	bool enableOutline_ = false;
+	bool enableOutline_ = true;
 	bool enableDissolve_ = false;
 	float vignetteIntensity_ = 0.9f;
 	float vignetteRadius_ = 0.05f;
@@ -230,8 +236,14 @@ private:
 	// 深度差アウトラインの描画濃度、検出感度、サンプリング間隔です。
 	float outlineStrength_ = 1.6f;
 	float outlineThreshold_ = 0.05f;
-	float outlineThickness_ = 2.0f;
+	float outlineThickness_ = 1.0f;
 	float outlineColor_[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+	static constexpr std::array<float, 4> kPlayerOutlineColor{0.02f, 0.16f, 1.0f, 1.0f};
+	static constexpr std::array<float, 4> kEnemyOutlineColor{1.0f, 0.025f, 0.02f, 1.0f};
+	static constexpr std::array<float, 4> kDropOutlineColor{0.025f, 0.85f, 0.04f, 1.0f};
+	std::array<float, 4> playerOutlineColor_ = kPlayerOutlineColor;
+	std::array<float, 4> enemyOutlineColor_ = kEnemyOutlineColor;
+	std::array<float, 4> dropOutlineColor_ = kDropOutlineColor;
 	float dissolveThreshold_ = 0.5f;
 	float dissolveEdgeWidth_ = 0.14f;
 	float dissolveEdgeColor_[4] = { 1.0f, 0.25f, 0.02f, 1.0f };

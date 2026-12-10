@@ -21,7 +21,7 @@ public:
     void Finalize();
     /// <summary>変更されたHLSLを反映するため、インスタンシング用PSOを再生成します。</summary>
     void ReloadPipelineState() { CreatePipelineState(); }
-    void SetDraw();
+    void SetDraw(bool writeDepth);
 
 private:
     InstancingModelCommon() = default;
@@ -39,4 +39,5 @@ private:
     DirectXCommon* dxCommon_ = nullptr;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> readOnlyDepthPipelineState_;
 };

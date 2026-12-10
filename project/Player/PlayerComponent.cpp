@@ -1,4 +1,5 @@
 #include "PlayerComponent.h"
+#include "AudioManager.h"
 #include "MathConstants.h"
 #include "core/Entity.h"
 #include "Input.h"
@@ -387,6 +388,7 @@ int PlayerComponent::TakeDamage(float rawDamage) {
 	damageInvincibilityTimer_ = effectiveStats_.damageInvincibilityDuration;
 	// 防御計算後に実ダメージが発生した場合だけ、被弾用ポストエフェクトを再生する。
 	PostEffect::GetInstance()->TriggerDamageVignette();
+	AudioManager::GetInstance().PlayEvent(SoundEvent::PlayerDamaged);
 	return damage;
 }
 
@@ -449,6 +451,9 @@ void PlayerComponent::UpdateLevelFromExperience() {
 	effectiveStats_.level = stats_.level;
 	const int gainedLevels = stats_.level - previousLevel;
 	pendingLevelUpCount_ += gainedLevels;
+	if (gainedLevels > 0) {
+		AudioManager::GetInstance().PlayEvent(SoundEvent::LevelUp);
+	}
 	if (playerTypeName_ == "巫女" && gainedLevels > 0) {
 		// Lv5、10、15…をまたいだ回数だけ、通常分とは別の報酬選択を追加する。
 		pendingLevelUpCount_ +=

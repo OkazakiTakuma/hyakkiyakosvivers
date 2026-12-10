@@ -129,12 +129,6 @@ struct ParticleForGPU {
 	float padding1;
 	Vector4 color;
 };
-/// <summary>XAudio2へ渡す音声形式とPCMバッファです。</summary>
-struct SoundData {
-	WAVEFORMATEX wfx;
-	std::vector<BYTE> buffer;
-};
-
 struct PointLight {
 	Vector4 color;
 	Vector3 position;

@@ -430,7 +430,7 @@ ModelData Model::LoadModelFile(const std::string& directoryPath, const std::stri
 		}
 	}
 	if (modelData.material.textureFilePath.empty()) {
-		modelData.material.textureFilePath = "Resources/uvChecker.png";
+		modelData.material.textureFilePath = "Resources/2d/Sprite/uvChecker.png";
 	}
 
 	if (scene->mRootNode != nullptr) {

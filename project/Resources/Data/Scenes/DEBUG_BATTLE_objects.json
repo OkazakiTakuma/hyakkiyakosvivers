@@ -1,0 +1,55 @@
+{
+    "activeCamera": "DebugPlayer",
+    "objects": [
+        {
+            "name": "DebugPlayer",
+            "type": "Player",
+            "transform": {
+                "scale": [0.455, 0.455, 0.455],
+                "rotate": [0.0, 3.14159265, 0.0],
+                "translate": [0.0, 0.0, 6.0]
+            },
+            "player": {
+                "typeName": "巫女",
+                "spawnPoint": [0.0, 0.0, 6.0]
+            },
+            "camera": {
+                "enabled": true,
+                "localOffset": [0.0, 17.0, -6.0],
+                "overrideRotationEnabled": true,
+                "overrideRotation": [1.186824, 0.0, 0.0],
+                "fovY": 0.75,
+                "nearClip": 0.1,
+                "farClip": 1000.0
+            },
+            "obbCollider": {
+                "enabled": true,
+                "drawDebug": false,
+                "centerOffset": [0.0, 0.75, 0.0],
+                "halfSize": [0.5, 0.85, 0.5],
+                "pushBack": true
+            }
+        },
+        {
+            "name": "DebugFloor",
+            "type": "LoadedModel",
+            "model": "Resources/3d/Stage/Terrain/terrain.obj",
+            "transform": {
+                "scale": [12.0, 0.01, 12.0]
+            },
+            "object3d": {
+                "material": {
+                    "color": [0.28, 0.30, 0.34, 1.0],
+                    "receiveLighting": false
+                }
+            },
+            "obbCollider": {
+                "enabled": true,
+                "drawDebug": false,
+                "centerOffset": [0.0, -50.0, 0.0],
+                "halfSize": [10.0, 50.0, 10.0],
+                "pushBack": false
+            }
+        }
+    ]
+}

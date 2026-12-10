@@ -14,8 +14,6 @@
 #include <dxgi1_6.h>
 #include <format>
 #include <wrl.h>
-#include <xaudio2.h>
-#pragma comment(lib, "xaudio2.lib")
 
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -176,11 +174,6 @@ private:
 	/// </summary>
 	void CreateDXCompiler();
 
-	/// <summary>
-	/// XAudio2 を作成し、利用できる状態にします。
-	/// </summary>
-	void CreateXAudio2();
-
 	WinApp* winApp = nullptr;
 	static constexpr uint32_t kFrameCount = 2;
 	struct FrameResource {
@@ -224,8 +217,6 @@ private:
 
 	D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle;
 
-	Microsoft::WRL::ComPtr<IXAudio2> xAudio2;
-	IXAudio2MasteringVoice* masteringVoice = nullptr;
 	// バックバッファの読み戻しと PNG／MP4 のファイル出力を担当する。
 	ScreenCapture screenCapture_;
 };

@@ -109,7 +109,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/human/miko_texture.png",
+                "modelTextureFilePath": "Resources/3d/Player/Human/miko_texture.png",
                 "pointLight": {
                     "color": [
                         1.0,
@@ -222,7 +222,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/terrain/grass.png",
+                "modelTextureFilePath": "Resources/3d/Stage/Terrain/grass.png",
                 "pointLight": {
                     "color": [
                         1.0,
@@ -290,7 +290,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/terrain/grass.png",
+                "modelTextureFilePath": "Resources/3d/Stage/Terrain/grass.png",
                 "pointLight": {
                     "color": [
                         1.0,
@@ -358,7 +358,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/terrain/grass.png",
+                "modelTextureFilePath": "Resources/3d/Stage/Terrain/grass.png",
                 "pointLight": {
                     "color": [
                         1.0,
@@ -426,7 +426,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/terrain/grass.png",
+                "modelTextureFilePath": "Resources/3d/Stage/Terrain/grass.png",
                 "pointLight": {
                     "color": [
                         1.0,
@@ -494,7 +494,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/terrain/grass.png",
+                "modelTextureFilePath": "Resources/3d/Stage/Terrain/grass.png",
                 "pointLight": {
                     "color": [
                         1.0,
@@ -562,7 +562,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/terrain/grass.png",
+                "modelTextureFilePath": "Resources/3d/Stage/Terrain/grass.png",
                 "pointLight": {
                     "color": [
                         1.0,
@@ -630,7 +630,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/terrain/grass.png",
+                "modelTextureFilePath": "Resources/3d/Stage/Terrain/grass.png",
                 "pointLight": {
                     "color": [
                         1.0,
@@ -698,7 +698,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/terrain/grass.png",
+                "modelTextureFilePath": "Resources/3d/Stage/Terrain/grass.png",
                 "pointLight": {
                     "color": [
                         1.0,
@@ -766,7 +766,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/terrain/grass.png",
+                "modelTextureFilePath": "Resources/3d/Stage/Terrain/grass.png",
                 "pointLight": {
                     "color": [
                         1.0,
@@ -1013,7 +1013,7 @@
                     "emissionIntensity": 0.550000011920929,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/enemy_drop_texture.png",
+                "modelTextureFilePath": "Resources/3d/Enemy/Drop/enemy_drop_texture.png",
                 "pointLight": {
                     "color": [
                         1.0,
@@ -1080,7 +1080,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/magatama_palette.bmp",
+                "modelTextureFilePath": "Resources/3d/Player/Magatama/magatama_palette.bmp",
                 "pointLight": {
                     "color": [
                         1.0,
@@ -1178,7 +1178,7 @@
                     "vortexHeight": 6.0,
                     "vortexTopRadius": 3.0
                 },
-                "textureFilePath": "Resources/circle.png"
+                "textureFilePath": "Resources/2d/Sprite/circle.png"
             },
             "transform": {
                 "rotate": [

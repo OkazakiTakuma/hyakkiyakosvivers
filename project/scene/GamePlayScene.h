@@ -39,6 +39,7 @@ public:
 	void Finalize() override;
 	/// ゲームプレイ画面の「Show Particles」設定を共通描画処理へ反映します。
 	bool IsParticleRenderingEnabled() const override { return isShowParticles_; }
+	bool DrawsGrassBetweenSceneLayers() const override { return isShowInstancing_ && instancingModel_ != nullptr; }
 	const char* GetDemoParticleCue() const override { return demoParticleCue_; }
 
 private:
@@ -68,7 +69,15 @@ private:
 	std::unique_ptr<Entity> pauseTitleTextObject_;
 	std::vector<std::unique_ptr<Entity>> pauseMenuTextObjects_;
 	std::unique_ptr<Entity> pauseInstructionTextObject_;
-	std::unique_ptr<Audio> audio_ = nullptr;
+	/// <summary>プレイ中だけ画面右下へ表示する操作ガイドを生成します。</summary>
+	void InitializeControlGuide();
+	/// <summary>直前に操作された入力デバイスを調べ、表示するアイコンを切り替えます。</summary>
+	void UpdateControlGuideDevice();
+	/// <summary>入力アイコンと対応する操作を画面右下へ描画します。</summary>
+	void DrawControlGuide();
+	bool controlGuideUsesGamepad_ = false;
+	std::array<std::array<std::unique_ptr<Sprite>, 3>, 2> controlGuideIcons_;
+	std::array<std::unique_ptr<Entity>, 3> controlGuideActionTextObjects_;
 	std::unique_ptr<Entity> spriteObject_ = nullptr;
 	SpriteComponent* sprite = nullptr;
 
@@ -126,6 +135,8 @@ private:
 	void SetPauseMenuOpen(bool isOpen);
 	/// <summary>選択中のステージに合わせた環境光を全3Dモデルへ反映します。</summary>
 	void ApplyStageLighting();
+	/// <summary>プレイヤーと近い敵を、草を押し分けるGPU入力へ反映します。</summary>
+	void UpdateGrassInteractors(const Vector3& cameraPosition);
 	bool startPresentationInitialized_ = false;
 	bool startPresentationActive_ = false;
 	float startPresentationElapsed_ = 0.0f;

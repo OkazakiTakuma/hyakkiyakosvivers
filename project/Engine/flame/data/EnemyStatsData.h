@@ -13,7 +13,8 @@ enum class EnemyBehaviorType {
 	SelfDestruct,
 	TornadoBoss,
 	BurstShooter,
-	BarrierBoss
+	BarrierBoss,
+	DoppelgangerBoss
 };
 
 /// <summary>敵タイプごとにJSONから読み込む、Component非依存の能力・行動設定です。</summary>

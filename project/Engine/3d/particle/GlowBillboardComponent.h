@@ -118,7 +118,7 @@ private:
 	}
 
 	std::string groupName_;
-	std::string textureFilePath_ = "Resources/circle.png";
+	std::string textureFilePath_ = "Resources/2d/Sprite/circle.png";
 	Vector4 innerColor_ = {1.0f, 0.62f, 0.20f, 1.0f};
 	Vector4 outerColor_ = {1.0f, 0.18f, 0.025f, 1.0f};
 	Vector3 positionOffset_ = {0.0f, 0.0f, 0.0f};

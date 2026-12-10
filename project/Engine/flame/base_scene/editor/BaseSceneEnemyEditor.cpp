@@ -1,4 +1,5 @@
 #include "base_scene/BaseScene.h"
+#include "SceneManager.h"
 #include "StringUtility.h"
 #include "helpers/BaseSceneEditorGeometry.h"
 #include "helpers/BaseSceneResourceCatalog.h"
@@ -13,6 +14,7 @@
 
 #ifdef USE_IMGUI
 #include "../../../../../imgui/ImGuizmo.h"
+#include "../../../../../imgui/imgui_internal.h"
 #include <cctype>
 #include <limits>
 #endif
@@ -21,8 +23,7 @@
 #ifdef USE_IMGUI
 namespace {
 
-bool waveEditorOpen = false;
-bool waveEditorFocusRequested = false;
+EnemyWave waveEditorDraft;
 
 void DrawWaveSchedules(EnemySpawnPointComponent& spawnPoint) {
 	if (!ImGui::CollapsingHeader("ウェーブ出現予定###Wave Schedules", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -109,6 +110,35 @@ struct WaveUndoEntry {
 	int selected;
 };
 
+Vector3 GetWavePlacementDirection(const EnemyWaveMember& member) {
+	if (member.motion.moveSeconds <= 0.0f) {
+		return {};
+	}
+	switch (member.motion.type) {
+	case EnemyWaveMotion::TowardPlayer:
+		return {-member.offset.x, 0.0f, -member.offset.z};
+	case EnemyWaveMotion::Linear:
+		return GetEnemyWaveLinearDirection(member.motion.directionDegrees);
+	case EnemyWaveMotion::OrbitPlayer:
+		// 実行時の周回式を開始位置で微分したXZ方向。
+		return member.motion.orbitDegreesPerSecond * Vector3{member.offset.z, 0.0f, -member.offset.x};
+	case EnemyWaveMotion::Stationary:
+		return {};
+	}
+	return {};
+}
+
+void DrawWaveDirectionArrow(ImDrawList* draw, const ImVec2& point, const ImVec2& forward,
+	float startDistance, float tipDistance, ImU32 color) {
+	const ImVec2 start{point.x + forward.x * startDistance, point.y + forward.y * startDistance};
+	const ImVec2 tip{point.x + forward.x * tipDistance, point.y + forward.y * tipDistance};
+	const ImVec2 headBase{tip.x - forward.x * 8.0f, tip.y - forward.y * 8.0f};
+	draw->AddLine(start, headBase, color, 2.0f);
+	draw->AddTriangleFilled(tip,
+		{headBase.x - forward.y * 4.0f, headBase.y + forward.x * 4.0f},
+		{headBase.x + forward.y * 4.0f, headBase.y - forward.x * 4.0f}, color);
+}
+
 void DrawWavePreviewControls(WavePreview& preview, const EnemyWave& wave) {
 	if (wave.empty()) {
 		preview = {};
@@ -150,7 +180,11 @@ void DrawWavePreviewControls(WavePreview& preview, const EnemyWave& wave) {
 
 void DrawWavePlacement(EnemyWave& wave, int& selected, std::vector<bool>& rangeSelection, float& halfRange,
 	const std::optional<std::array<Vector3, 4>>& footprint, const WavePreview& preview, auto&& rememberEdit) {
-	const ImVec2 size{(std::max)(50.0f, ImGui::GetContentRegionAvail().x), 250.0f};
+	const float availableWidth = (std::max)(1.0f, ImGui::GetContentRegionAvail().x);
+	const float gameAspect = ImGuiManager::GetInstance()->GetGameViewAspectRatio();
+	const float aspect = gameAspect > 0.0f ? gameAspect : 16.0f / 9.0f;
+	const float height = (std::min)(250.0f, availableWidth / aspect);
+	const ImVec2 size{height * aspect, height};
 	std::unordered_map<std::string, float> defaultSpeeds;
 	const auto positionAt = [&](const EnemyWaveMember& member, float time) {
 		const float moveTime = (std::min)(time, member.motion.moveSeconds);
@@ -174,7 +208,9 @@ void DrawWavePlacement(EnemyWave& wave, int& selected, std::vector<bool>& rangeS
 	};
 	ImGui::SetNextItemWidth(120.0f);
 	ImGui::DragFloat("プレビュー範囲", &halfRange, 0.5f, 2.0f, 5000.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-	ImGui::SameLine();
+	if (availableWidth >= 395.0f) {
+		ImGui::SameLine();
+	}
 	if (ImGui::Button("カメラ範囲と敵を画面に収める")) {
 		halfRange = 2.0f;
 		const auto include = [&](const Vector3& point) {
@@ -200,6 +236,7 @@ void DrawWavePlacement(EnemyWave& wave, int& selected, std::vector<bool>& rangeS
 	ImGui::TextDisabled("%s", preview.time
 		? "原点にプレイヤーを固定して、移動と時間切れの消滅を再生します。"
 		: "マーカーをドラッグで移動。空白からドラッグ（または Shift＋ドラッグ）で範囲選択。");
+	ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (availableWidth - size.x) * 0.5f);
 	const ImVec2 topLeft = ImGui::GetCursorScreenPos();
 	const ImVec2 bottomRight{topLeft.x + size.x, topLeft.y + size.y};
 	const ImVec2 origin{topLeft.x + size.x * 0.5f, topLeft.y + size.y * 0.5f};
@@ -288,7 +325,7 @@ void DrawWavePlacement(EnemyWave& wave, int& selected, std::vector<bool>& rangeS
 	draw->AddLine({topLeft.x, origin.y}, {bottomRight.x, origin.y}, xAxisColor);
 	draw->AddLine({origin.x, topLeft.y}, {origin.x, bottomRight.y}, zAxisColor);
 	draw->AddText({bottomRight.x - ImGui::CalcTextSize("+X").x - 8.0f, origin.y + 4.0f}, xAxisColor, "+X");
-	draw->AddText({origin.x + 5.0f, topLeft.y + 6.0f}, zAxisColor, "+Z");
+	draw->AddText({origin.x + 5.0f, topLeft.y + 44.0f}, zAxisColor, "+Z");
 	if (showRange) {
 		draw->AddRectFilled(rangeMin, rangeMax, IM_COL32(110, 210, 255, 35));
 		draw->AddRect(rangeMin, rangeMax, IM_COL32(110, 210, 255, 235));
@@ -310,12 +347,7 @@ void DrawWavePlacement(EnemyWave& wave, int& selected, std::vector<bool>& rangeS
 			(!preview.time || *preview.time < member.motion.moveSeconds)) {
 			const Vector3 direction = GetEnemyWaveLinearDirection(member.motion.directionDegrees);
 			const ImVec2 forward{direction.x, -direction.z};
-			const ImVec2 tip{point.x + forward.x * 30.0f, point.y + forward.y * 30.0f};
-			const ImVec2 headBase{tip.x - forward.x * 8.0f, tip.y - forward.y * 8.0f};
-			draw->AddLine(point, headBase, color, 2.0f);
-			draw->AddTriangleFilled(tip,
-				{headBase.x - forward.y * 4.0f, headBase.y + forward.x * 4.0f},
-				{headBase.x + forward.y * 4.0f, headBase.y - forward.x * 4.0f}, color);
+			DrawWaveDirectionArrow(draw, point, forward, 0.0f, 30.0f, color);
 			if (forward.x > 0.0f) {
 				labelX = point.x - ImGui::CalcTextSize(label.c_str()).x - 8.0f;
 			}
@@ -512,37 +544,15 @@ void DrawWaveBulkEdit(EnemyWave& wave, int sourceIndex, const std::vector<bool>&
 
 void BaseScene::OpenEnemyWaveEditor() {
 #ifdef USE_IMGUI
-	waveEditorOpen = true;
-	waveEditorFocusRequested = true;
+	if (sceneManager_) {
+		sceneManager_->RequestWavePlaytest(waveEditorDraft);
+	}
 #endif
 }
 
 void BaseScene::DrawEnemyWaveEditor() {
 #ifdef USE_IMGUI
-	if (!waveEditorOpen) {
-		return;
-	}
-	ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoDocking;
-#ifdef IMGUI_HAS_DOCK
-	if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
-		ImGuiWindowClass windowClass;
-		windowClass.ParentViewportId = 0;
-		windowClass.ViewportFlagsOverrideSet = ImGuiViewportFlags_NoAutoMerge;
-		windowClass.ViewportFlagsOverrideClear = ImGuiViewportFlags_NoDecoration | ImGuiViewportFlags_NoTaskBarIcon;
-		ImGui::SetNextWindowClass(&windowClass);
-		windowFlags |= ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove;
-	}
-#endif
-	if (waveEditorFocusRequested) {
-		ImGui::SetNextWindowFocus();
-		waveEditorFocusRequested = false;
-	}
-	ImGui::SetNextWindowSize({590.0f, 620.0f}, ImGuiCond_FirstUseEver);
-	if (!ImGui::Begin("ウェーブエディター###WaveEditorPlatform", &waveEditorOpen, windowFlags)) {
-		ImGui::End();
-		return;
-	}
-	static EnemyWave draft;
+	auto& draft = waveEditorDraft;
 	static std::vector<bool> rangeSelection;
 	static std::array<char, 256> nameBuffer{};
 	static int selected = -1;
@@ -551,6 +561,8 @@ void BaseScene::DrawEnemyWaveEditor() {
 	static std::string saveMessage;
 	static std::deque<WaveUndoEntry> undoHistory;
 	static ImGuiID continuousEditId = 0;
+	static std::optional<ImVec2> worldRangeStart;
+	static bool worldDragFromEmpty = false;
 	const auto rememberEdit = [&](bool continuous) {
 		// 同じ入力欄やマーカーを操作し続けている間は、最初の変更だけを履歴に残す。
 		const bool editingItem = continuous && (ImGui::IsItemActive() || ImGui::IsItemDeactivated());
@@ -566,11 +578,10 @@ void BaseScene::DrawEnemyWaveEditor() {
 		undoHistory.push_back({draft, rangeSelection, nameBuffer, selected});
 		saveMessage.clear();
 	};
-	const bool shortcutUndo = !ImGui::IsAnyItemActive() && ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z);
-	ImGui::BeginDisabled(undoHistory.empty());
-	const bool undoClicked = ImGui::Button("元に戻す (Ctrl+Z)");
-	ImGui::EndDisabled();
-	if ((undoClicked || shortcutUndo) && !undoHistory.empty()) {
+	const auto undo = [&]() {
+		if (undoHistory.empty()) {
+			return;
+		}
 		auto entry = std::move(undoHistory.back());
 		undoHistory.pop_back();
 		draft = std::move(entry.members);
@@ -580,10 +591,264 @@ void BaseScene::DrawEnemyWaveEditor() {
 		continuousEditId = 0;
 		preview = {};
 		saveMessage.clear();
+		worldRangeStart.reset();
+		wavePlacementDraggedIndex_ = -1;
+	};
+
+	Entity* placementPlayer = nullptr;
+	Camera* playbackCamera = nullptr;
+	auto* gui = ImGuiManager::GetInstance();
+	const ImVec2 view = gui->GetGameViewContentPosition();
+	const ImVec2 size = gui->GetGameViewContentSize();
+	const ImVec2 viewEnd{view.x + size.x, view.y + size.y};
+	const auto project = [&](const Vector3& point) -> std::optional<ImVec2> {
+		const auto cameraPoint = Transformation(point, wavePlacementCamera_->GetViewMatrix());
+		if (cameraPoint.z < wavePlacementCamera_->GetNearClip() ||
+		    cameraPoint.z > wavePlacementCamera_->GetFarClip()) {
+			return std::nullopt;
+		}
+		const auto ndc = Transformation(cameraPoint, wavePlacementCamera_->GetProjectionMatrix());
+		return ImVec2{view.x + (ndc.x + 1.0f) * size.x * 0.5f,
+			view.y + (1.0f - ndc.y) * size.y * 0.5f};
+	};
+	std::optional<ImRect> worldRange;
+	if (wavePlacementCamera_) {
+		if (auto* player = FindActivePlayer()) {
+			placementPlayer = player->GetOwner();
+		}
+	}
+	if (placementPlayer) {
+		const auto* gameView = gui->GetGameViewWindow();
+		const auto& context = *ImGui::GetCurrentContext();
+		const bool hovered = gameView && context.HoveredWindow == gameView;
+		const bool gameFocused = gameView && context.NavWindow == gameView;
+		const auto& io = ImGui::GetIO();
+		const Vector3 previousPosition = wavePlacementCamera_->GetTranslate();
+		Vector3 position = previousPosition;
+		if ((gameFocused || hovered) && !ImGui::IsAnyItemActive()) {
+			const float step = 16.0f * io.DeltaTime;
+			const float yaw = wavePlacementCamera_->GetRotate().y;
+			const Vector3 right{std::cos(yaw), 0.0f, -std::sin(yaw)};
+			const Vector3 forward{std::sin(yaw), 0.0f, std::cos(yaw)};
+			const int lateral = ImGui::IsKeyDown(ImGuiKey_RightArrow) - ImGui::IsKeyDown(ImGuiKey_LeftArrow);
+			const int depth = ImGui::IsKeyDown(ImGuiKey_UpArrow) - ImGui::IsKeyDown(ImGuiKey_DownArrow);
+			position = position + (step * lateral) * right + (step * depth) * forward;
+			if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_RouteGlobal)) {
+				undo();
+				SyncWavePlacementEnemies(draft, placementPlayer);
+			}
+		}
+		if (hovered && io.KeyCtrl && io.MouseWheel != 0.0f) {
+			position.y = std::clamp(position.y + io.MouseWheel * 2.0f, 3.0f, 120.0f);
+		}
+		if (position.x != previousPosition.x || position.y != previousPosition.y || position.z != previousPosition.z) {
+			wavePlacementCamera_->SetTranslate(position);
+			ApplyCamera(&*wavePlacementCamera_);
+		}
+
+		if (auto* camera = placementPlayer->GetComponent<CameraComponent>()) {
+			playbackCamera = camera->GetCamera();
+			playbackCamera->SetAspectRatio(wavePlacementCamera_->GetAspectRatio());
+			camera->Update();
+		}
+		const Vector3 origin = placementPlayer->GetTransform().translate;
+		const ImVec2 mouse = io.MousePos;
+		const bool overCanvas = hovered && size.x > 1.0f && size.y > 1.0f &&
+			mouse.x >= view.x && mouse.x < view.x + size.x && mouse.y >= view.y && mouse.y < view.y + size.y;
+		if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+			if (ImGui::IsMouseReleased(ImGuiMouseButton_Left) && wavePlacementDraggedIndex_ >= 0 &&
+				worldDragFromEmpty && !ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left)) {
+				std::fill(rangeSelection.begin(), rangeSelection.end(), false);
+			}
+			wavePlacementDraggedIndex_ = -1;
+		}
+		const bool beginsDrag = overCanvas && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+		if (beginsDrag) {
+			worldRangeStart.reset();
+			worldDragFromEmpty = false;
+			wavePlacementDraggedIndex_ = -1;
+		}
+		if (overCanvas && ((beginsDrag && !io.KeyShift) || wavePlacementDraggedIndex_ >= 0)) {
+			const float x = 2.0f * (mouse.x - view.x) / size.x - 1.0f;
+			const float y = 1.0f - 2.0f * (mouse.y - view.y) / size.y;
+			const auto inverse = Inverse(wavePlacementCamera_->GetViewProjectionMatrix());
+			const Vector3 rayStart = Transformation({x, y, 0.0f}, inverse);
+			const Vector3 ray = Normalize(Transformation({x, y, 1.0f}, inverse) - rayStart);
+			if (std::fabs(ray.y) > MathConstants::kDirectionEpsilon) {
+				const auto pointAtHeight = [&](float yPosition) -> std::optional<Vector3> {
+					const float distance = (yPosition - rayStart.y) / ray.y;
+					// 斜めから見下ろすカメラでは、地平線より上のレイが配置面に届かない。
+					if (distance < 0.0f) {
+						return std::nullopt;
+					}
+					return rayStart + distance * ray;
+				};
+				if (beginsDrag) {
+					float nearest = (std::numeric_limits<float>::max)();
+					for (int index = 0; index < static_cast<int>(wavePlacementEnemies_.size()); ++index) {
+						auto* object = wavePlacementEnemies_[index].object;
+						float distance = 0.0f;
+						if (BaseSceneEditorGeometry::IntersectRayToOBB(rayStart, ray,
+							BaseSceneEditorGeometry::MakePickOBB(object), distance) && distance < nearest) {
+							nearest = distance;
+							wavePlacementDraggedIndex_ = index;
+						}
+					}
+					if (wavePlacementDraggedIndex_ < 0) {
+						const auto firstSelected = std::find(rangeSelection.begin(), rangeSelection.end(), true);
+						if (firstSelected != rangeSelection.end()) {
+							wavePlacementDraggedIndex_ = static_cast<int>(firstSelected - rangeSelection.begin());
+							worldDragFromEmpty = true;
+						}
+					}
+					if (wavePlacementDraggedIndex_ >= 0) {
+						const auto& offset = draft[wavePlacementDraggedIndex_].offset;
+						if (!worldDragFromEmpty && !rangeSelection[wavePlacementDraggedIndex_]) {
+							selected = wavePlacementDraggedIndex_;
+						}
+						if (const auto point = pointAtHeight(origin.y + offset.y)) {
+							wavePlacementDragOffset_ = origin + offset - *point;
+							wavePlacementDragRecorded_ = false;
+						} else {
+							wavePlacementDraggedIndex_ = -1;
+						}
+					}
+				} else if (ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+					auto& offset = draft[wavePlacementDraggedIndex_].offset;
+					if (const auto point = pointAtHeight(origin.y + offset.y)) {
+						const auto next = *point + wavePlacementDragOffset_ - origin;
+						const float deltaX = next.x - offset.x;
+						const float deltaZ = next.z - offset.z;
+						if (deltaX != 0.0f || deltaZ != 0.0f) {
+							if (!wavePlacementDragRecorded_) {
+								rememberEdit(false);
+								wavePlacementDragRecorded_ = true;
+							}
+							if (rangeSelection[wavePlacementDraggedIndex_]) {
+								for (size_t index = 0; index < draft.size(); ++index) {
+									if (rangeSelection[index]) {
+										draft[index].offset.x += deltaX;
+										draft[index].offset.z += deltaZ;
+									}
+								}
+							}
+							offset.x = next.x;
+							offset.z = next.z;
+						}
+					}
+				}
+			}
+		}
+		if (beginsDrag && wavePlacementDraggedIndex_ < 0) {
+			worldRangeStart = mouse;
+		}
+		if (worldRangeStart && gameView && size.x > 1.0f && size.y > 1.0f && ImGui::IsMousePosValid()) {
+			const ImVec2 end{std::clamp(mouse.x, view.x, viewEnd.x), std::clamp(mouse.y, view.y, viewEnd.y)};
+			const ImRect bounds{
+				{(std::min)(worldRangeStart->x, end.x), (std::min)(worldRangeStart->y, end.y)},
+				{(std::max)(worldRangeStart->x, end.x), (std::max)(worldRangeStart->y, end.y)}};
+			const bool hasArea = bounds.GetWidth() >= 4.0f || bounds.GetHeight() >= 4.0f;
+			if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
+				for (size_t index = 0; index < draft.size(); ++index) {
+					const auto center = project(origin + draft[index].offset);
+					rangeSelection[index] = hasArea && center && bounds.Contains(*center);
+				}
+			} else if (hasArea) {
+				worldRange = bounds;
+			}
+		}
+		if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+			worldRangeStart.reset();
+		}
+	} else {
+		worldRangeStart.reset();
+	}
+
+	const auto drawPlacementGuides = [&]() {
+		if (!placementPlayer) {
+			return;
+		}
+		SyncWavePlacementEnemies(draft, placementPlayer);
+		const Vector3 origin = placementPlayer->GetTransform().translate;
+		if (!gui->GetGameViewWindow()) {
+			return;
+		}
+		auto* draw = ImGui::GetForegroundDrawList(ImGui::GetMainViewport());
+		draw->PushClipRect(view, viewEnd, true);
+		constexpr ImU32 cyan = IM_COL32(77, 226, 255, 255);
+		if (worldRange) {
+			draw->AddRectFilled(worldRange->Min, worldRange->Max, IM_COL32(77, 226, 255, 55));
+			draw->AddRect(worldRange->Min, worldRange->Max, cyan, 0.0f, 2.0f);
+		}
+		const auto line = [&](const ImVec2& from, const ImVec2& to) {
+			draw->AddLine(from, to, IM_COL32(14, 36, 51, 230), 4.0f);
+			draw->AddLine(from, to, cyan, 2.0f);
+		};
+		const auto footprint = GetWaveCameraFootprint(playbackCamera, placementPlayer);
+		if (footprint) {
+			for (size_t corner = 0; corner < footprint->size(); ++corner) {
+				const auto from = project(origin + (*footprint)[corner]);
+				const auto to = project(origin + (*footprint)[(corner + 1) % footprint->size()]);
+				if (from && to) {
+					line(*from, *to);
+				}
+			}
+		}
+		if (const auto center = project(origin)) {
+			line({center->x - 8.0f, center->y}, {center->x + 8.0f, center->y});
+			line({center->x, center->y - 8.0f}, {center->x, center->y + 8.0f});
+		}
+		for (size_t index = 0; index < draft.size(); ++index) {
+			const auto& member = draft[index];
+			const Vector3 position = origin + member.offset;
+			if (const auto point = project(position)) {
+				if (worldRange ? worldRange->Contains(*point) : rangeSelection[index]) {
+					draw->AddCircle(*point, 13.0f, cyan, 0, 2.0f);
+				}
+				const Vector3 direction = GetWavePlacementDirection(member);
+				const float length = Length(direction);
+				if (length > MathConstants::kDirectionEpsilon) {
+					if (const auto ahead = project(position + (1.0f / length) * direction)) {
+						const ImVec2 delta{ahead->x - point->x, ahead->y - point->y};
+						const float screenLength = std::hypot(delta.x, delta.y);
+						if (screenLength > MathConstants::kDirectionEpsilon) {
+							const ImVec2 forward{delta.x / screenLength, delta.y / screenLength};
+							constexpr ImU32 arrowColor = IM_COL32(255, 208, 96, 255);
+							DrawWaveDirectionArrow(draw, *point, forward, 15.0f, 38.0f, arrowColor);
+						}
+					}
+				}
+			}
+		}
+		if (selected >= 0) {
+			if (const auto point = project(origin + draft[selected].offset)) {
+				draw->AddCircle(*point, 10.0f, IM_COL32(255, 194, 85, 255), 0, 2.0f);
+			}
+		}
+		draw->PopClipRect();
+	};
+	if (!gui->BeginWaveWorkspacePanel()) {
+		drawPlacementGuides();
+		return;
+	}
+	if (!placementPlayer) {
+		ImGui::TextWrapped("再生中です。変更するには「配置編集に戻る」を押してください。");
+	}
+	ImGui::BeginDisabled(!placementPlayer);
+	ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.47f);
+	const bool shortcutUndo = placementPlayer && !ImGui::IsAnyItemActive() &&
+		ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z);
+	ImGui::BeginDisabled(undoHistory.empty());
+	const bool undoClicked = ImGui::Button("元に戻す (Ctrl+Z)");
+	ImGui::EndDisabled();
+	if (undoClicked || shortcutUndo) {
+		undo();
 	}
 
 	const auto& library = EnemyWaveRepository::CachedLibrary();
-	if (ImGui::BeginCombo("保存したウェーブを読み込み", "ウェーブを選択")) {
+	ImGui::TextUnformatted("保存したウェーブを読み込み");
+	ImGui::SetNextItemWidth(-1.0f);
+	if (ImGui::BeginCombo("##SavedWave", "ウェーブを選択")) {
 		for (const auto& [name, members] : library.waves) {
 			if (ImGui::Selectable(name.c_str())) {
 				rememberEdit(false);
@@ -599,7 +864,9 @@ void BaseScene::DrawEnemyWaveEditor() {
 		ImGui::EndCombo();
 	}
 	auto editedName = nameBuffer;
-	if (ImGui::InputText("ウェーブ名", editedName.data(), editedName.size())) {
+	ImGui::TextUnformatted("ウェーブ名");
+	ImGui::SetNextItemWidth(-1.0f);
+	if (ImGui::InputText("##WaveName", editedName.data(), editedName.size())) {
 		rememberEdit(true);
 		nameBuffer = editedName;
 	}
@@ -623,6 +890,10 @@ void BaseScene::DrawEnemyWaveEditor() {
 		selected = -1;
 		saveMessage.clear();
 	}
+	if (placementPlayer) {
+		ImGui::TextWrapped("3D画面：Shift＋ドラッグで範囲選択。選択中は空白や選択済みの敵をドラッグするとまとめて移動します。空白をクリックで選択解除。矢印キーでカメラ移動、Ctrl＋ホイールで高さ調整。");
+		ImGui::TextDisabled("水色の枠は再生時の視野、黄色の矢印は敵の進行方向です。");
+	}
 	if (!saveMessage.empty()) {
 		ImGui::TextWrapped("%s", saveMessage.c_str());
 	}
@@ -641,9 +912,11 @@ void BaseScene::DrawEnemyWaveEditor() {
 	if (!player && !players.empty()) {
 		player = players.front();
 	}
-	Camera* camera = Object3dCommon::GetInstance()->GetDefaultCamera();
-	DrawWavePreviewControls(preview, draft);
-	DrawWavePlacement(draft, selected, rangeSelection, previewRange, GetWaveCameraFootprint(camera, player), preview, rememberEdit);
+	Camera* camera = playbackCamera ? playbackCamera : Object3dCommon::GetInstance()->GetDefaultCamera();
+	if (ImGui::CollapsingHeader("XZプレビュー")) {
+		DrawWavePreviewControls(preview, draft);
+		DrawWavePlacement(draft, selected, rangeSelection, previewRange, GetWaveCameraFootprint(camera, player), preview, rememberEdit);
+	}
 	DrawWaveRangeAlignment(draft, rangeSelection, preview.time.has_value(), rememberEdit);
 
 	if (ImGui::Button("敵を追加")) {
@@ -758,7 +1031,10 @@ void BaseScene::DrawEnemyWaveEditor() {
 	if (!ImGui::IsAnyItemActive()) {
 		continuousEditId = 0;
 	}
-	ImGui::End();
+	ImGui::PopItemWidth();
+	ImGui::EndDisabled();
+	gui->EndWaveWorkspacePanel();
+	drawPlacementGuides();
 #endif
 }
 
@@ -1123,9 +1399,9 @@ void BaseScene::DrawEnemyInspector() {
 		statsChanged = true;
 	}
 	const char* behaviorLabels[] = {
-		"追跡", "射撃", "突進", "夜叉ボス", "自爆", "竜巻ボス", "連射", "結界ボス"};
+		"追跡", "射撃", "突進", "夜叉ボス", "自爆", "竜巻ボス", "連射", "結界ボス", "ドッペルゲンガー"};
 	int behaviorIndex = static_cast<int>(stats.behavior);
-	if (ImGui::Combo("行動タイプ", &behaviorIndex, behaviorLabels, 8)) {
+	if (ImGui::Combo("行動タイプ", &behaviorIndex, behaviorLabels, IM_ARRAYSIZE(behaviorLabels))) {
 		stats.behavior = static_cast<EnemyBehaviorType>(behaviorIndex);
 		statsChanged = true;
 	}

@@ -32,7 +32,9 @@ public:
 	};
 
 	/// <summary>空間グリッドで候補を絞り、一般コライダー間の接触判定と押し戻しを行います。</summary>
-	void UpdateColliderCollisions(SceneWorld& world);
+	void UpdateColliderCollisions(SceneWorld& world, bool sweptPlayerObstacles);
+	/// <summary>プレイヤーの移動経路を固定障害物に当て、壁に沿う移動を残します。</summary>
+	void ResolvePlayerObstacleMovement(const SceneWorld& world, Entity& player, const Vector3& start);
 	/// <summary>敵弾とプレイヤーの候補抽出、命中処理、弾の無効化を行います。</summary>
 	void UpdateEnemyProjectileHits(SceneWorld& world);
 	/// <summary>プレイヤー弾1個と敵1体を精密判定し、ダメージとノックバックを適用します。</summary>

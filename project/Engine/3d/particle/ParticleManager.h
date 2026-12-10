@@ -38,6 +38,8 @@ public:
 	/// <summary>変更されたHLSLを反映するため、パーティクル用PSOを再生成します。</summary>
 	void ReloadPipelineState() { CreatePipelineState(); }
 	void ClearGroups();
+	void SuspendGroups();
+	void RestoreGroups();
 	static const uint32_t kMaxParticle;
 	/// <summary>
 	/// ParticleGroup を作成し、利用できる状態にします。
@@ -121,4 +123,5 @@ private:
 	void CreatePipelineState();
 
 	std::unordered_map<std::string, ParticleGroup> particleGroups_;
+	std::unordered_map<std::string, ParticleGroup> suspendedGroups_;
 };

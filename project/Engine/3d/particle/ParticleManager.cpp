@@ -49,6 +49,15 @@ void ParticleManager::ClearGroups() {
 	}
 	particleGroups_.clear();
 }
+
+void ParticleManager::SuspendGroups() {
+	suspendedGroups_.swap(particleGroups_);
+}
+
+void ParticleManager::RestoreGroups() {
+	ClearGroups();
+	particleGroups_.swap(suspendedGroups_);
+}
 /// <summary>
 /// 必要なリソースを準備し、オブジェクトを初期化します。
 /// </summary>

@@ -206,6 +206,7 @@ copy  "$(WindowsSdkDir)bin\$(TargetPlatFormVersion)\x64\dxil.dll" "$(TargetDir)d
 	<ClCompile Include="Engine\flame\services\PlayerAssembler.cpp" />
 	<ClCompile Include="Engine\flame\services\ParticlePresetAssembler.cpp" />
     <ClCompile Include="Engine\audio\Audio.cpp" />
+    <ClCompile Include="Engine\audio\AudioManager.cpp" />
     <ClCompile Include="Engine\base\D3DResourceLeakChecker.cpp" />
     <ClCompile Include="Engine\base\DirectXCommon.cpp" />
     <ClCompile Include="Engine\base\ScreenCapture.cpp" />
@@ -234,6 +235,7 @@ copy  "$(WindowsSdkDir)bin\$(TargetPlatFormVersion)\x64\dxil.dll" "$(TargetDir)d
 	<ClCompile Include="scene\StageUnlockCatalog.cpp" />
 	<ClCompile Include="scene\DemoDirector.cpp" />
     <ClCompile Include="scene\GamePlayScene.cpp" />
+    <ClCompile Include="scene\DebugBattleScene.cpp" />
 	<ClCompile Include="scene\PlayerSelectScene.cpp" />
 	<ClCompile Include="scene\StageSelectScene.cpp" />
 	<ClCompile Include="scene\ResultScene.cpp" />
@@ -435,6 +437,7 @@ copy  "$(WindowsSdkDir)bin\$(TargetPlatFormVersion)\x64\dxil.dll" "$(TargetDir)d
     <ClInclude Include="Engine\flame\base_scene\details\BaseSceneRuntimeDetails.h" />
     <ClInclude Include="Engine\flame\base_scene\details\BaseSceneEditorDetails.h" />
     <ClInclude Include="Engine\audio\Audio.h" />
+    <ClInclude Include="Engine\audio\AudioManager.h" />
     <ClInclude Include="Engine\base\struct.h" />
     <ClInclude Include="Engine\base\D3DResourceLeakChecker.h" />
     <ClInclude Include="Engine\base\DirectXCommon.h" />
@@ -488,6 +491,7 @@ copy  "$(WindowsSdkDir)bin\$(TargetPlatFormVersion)\x64\dxil.dll" "$(TargetDir)d
 	<ClInclude Include="scene\DemoSceneControl.h" />
 	<ClInclude Include="scene\DemoDirector.h" />
     <ClInclude Include="scene\GamePlayScene.h" />
+    <ClInclude Include="scene\DebugBattleScene.h" />
 	<ClInclude Include="scene\PlayerSelectScene.h" />
 	<ClInclude Include="scene\StageSelectScene.h" />
 	<ClInclude Include="scene\ResultScene.h" />
@@ -512,9 +516,9 @@ copy  "$(WindowsSdkDir)bin\$(TargetPlatFormVersion)\x64\dxil.dll" "$(TargetDir)d
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="CopyBundledFonts" AfterTargets="Build">
     <ItemGroup>
-      <BundledFontAsset Include="$(ProjectDir)Resources\Fonts\*.otf;$(ProjectDir)Resources\Fonts\OFL.txt" />
+      <BundledFontAsset Include="$(ProjectDir)Resources\2d\Font\ShipporiMinchoB1\*.otf;$(ProjectDir)Resources\2d\Font\ShipporiMinchoB1\OFL.txt" />
     </ItemGroup>
-    <Copy SourceFiles="@(BundledFontAsset)" DestinationFolder="$(OutDir)Resources\Fonts" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(BundledFontAsset)" DestinationFolder="$(OutDir)Resources\2d\Font\ShipporiMinchoB1" SkipUnchangedFiles="true" />
   </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
