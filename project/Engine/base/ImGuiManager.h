@@ -18,6 +18,11 @@
 struct ImGuiWindow;
 #else
 struct ImFont;
+#endif
+
+namespace SVEngine {
+
+#ifndef USE_IMGUI
 struct ImVec2 {
 	float x = 0.0f;
 	float y = 0.0f;
@@ -31,13 +36,13 @@ public:
 	struct DroppedAssetPayload {
 		enum class Type {
 			None,
-			Model,
-			AnimatedModel,
-			SpriteTexture
+			StageModel
 		};
 
 		Type type = Type::None;
 		std::string path;
+		float normalizedX = 0.5f;
+		float normalizedY = 0.5f;
 	};
 
 	/// <summary>
@@ -67,6 +72,7 @@ public:
 	void Draw();
 	void DrawPlatformWindows();
 	bool ConsumeDroppedAsset(DroppedAssetPayload& outPayload);
+	bool IsGameViewAssetTargetHovered() const { return gameViewAssetTargetHovered_; }
 	std::vector<std::string> GetAvailableFontNames() const;
 	ImFont* GetFont(const std::string& fontName) const;
 	ImVec2 GetGameViewContentPosition() const { return gameViewContentPosition_; }
@@ -75,6 +81,10 @@ public:
 	ImGuiWindow* GetGameViewWindow() const { return gameViewWindow_; }
 #endif
 	float GetGameViewAspectRatio() const;
+	void SetGameViewAspectOverride(float aspect) { gameViewAspectOverride_ = aspect; }
+	void SetWaveWorkspaceActive(bool active) { waveWorkspaceActive_ = active; }
+	bool BeginWaveWorkspacePanel();
+	void EndWaveWorkspacePanel();
 	bool ApplyGameViewRenderArea();
 	void RestoreFullRenderArea();
 	/// <summary>
@@ -110,15 +120,20 @@ private:
 	ImGuiManager& operator=(const ImGuiManager&) = delete;
 
 private:
-	DirectXCommon* dxcommon = nullptr;
+	DirectXCommon* dxCommon_ = nullptr;
 	HWND gameWindowHandle_ = nullptr;
 	PerformanceMonitor performanceMonitor_;
 	DroppedAssetPayload droppedAssetPayload_;
 	bool hasDroppedAssetPayload_ = false;
+	bool gameViewAssetTargetHovered_ = false;
 	std::vector<std::string> fontNames_;
 	std::unordered_map<std::string, ImFont*> fonts_;
 	ImVec2 gameViewContentPosition_ = {};
 	ImVec2 gameViewContentSize_ = {};
+	float gameViewAspectOverride_ = 0.0f;
+	bool waveWorkspaceActive_ = false;
+	ImVec2 waveWorkspacePanelPosition_{};
+	ImVec2 waveWorkspacePanelSize_{};
 #ifdef USE_IMGUI
 	ImGuiWindow* gameViewWindow_ = nullptr;
 #endif
@@ -145,3 +160,5 @@ private:
 	std::future<uint32_t> hotReloadScanFuture_;
 	bool hotReloadScanRunning_ = false;
 };
+
+} // namespace SVEngine

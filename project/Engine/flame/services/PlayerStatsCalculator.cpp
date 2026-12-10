@@ -1,18 +1,26 @@
 #include "services/PlayerStatsCalculator.h"
 
-#include <algorithm>
-#include <cstdlib>
+#include "repositories/PlayerStatusRepository.h"
 
-namespace {
-int StatusLevelToIndex(const std::string& level) {
-	const int parsedLevel = (std::max)(1, std::atoi(level.c_str()));
-	return (std::min)(4, parsedLevel - 1);
-}
-}
+namespace SVEngine {
 
 PlayerStats ApplyPlayerStatusItems(
 	const PlayerStats& baseStats,
 	const PlayerStatusItemDefinitions& definitions) {
+	struct StatusTarget {
+		PlayerStatusItemType type;
+		float PlayerStats::* field;
+	};
+	static constexpr StatusTarget kStatusTargets[] = {
+		{PlayerStatusItemType::Attack, &PlayerStats::attack},
+		{PlayerStatusItemType::Health, &PlayerStats::health},
+		{PlayerStatusItemType::AttackSpeed, &PlayerStats::attackSpeed},
+		{PlayerStatusItemType::Speed, &PlayerStats::speed},
+		{PlayerStatusItemType::Defense, &PlayerStats::defense},
+		{PlayerStatusItemType::AttackSize, &PlayerStats::attackSize},
+		{PlayerStatusItemType::Experience, &PlayerStats::experienceCorrection},
+	};
+
 	PlayerStats effectiveStats = baseStats;
 	for (const PlayerStatusSlot& slot : baseStats.statusSlots) {
 		if (!slot.enabled || slot.statusName.empty()) {
@@ -24,16 +32,15 @@ PlayerStats ApplyPlayerStatusItems(
 			continue;
 		}
 		const PlayerStatusItemStats& itemStats = definition->second;
-		const float amount = itemStats.levelAmounts[StatusLevelToIndex(slot.level)];
-		switch (itemStats.type) {
-		case PlayerStatusItemType::Attack: effectiveStats.attack += amount; break;
-		case PlayerStatusItemType::Health: effectiveStats.health += amount; break;
-		case PlayerStatusItemType::AttackSpeed: effectiveStats.attackSpeed += amount; break;
-		case PlayerStatusItemType::Speed: effectiveStats.speed += amount; break;
-		case PlayerStatusItemType::Defense: effectiveStats.defense += amount; break;
-		case PlayerStatusItemType::AttackSize: effectiveStats.attackSize += amount; break;
-		case PlayerStatusItemType::Experience: effectiveStats.experienceCorrection += amount; break;
+		const float amount = itemStats.levelAmounts[PlayerStatusSlotLevelToIndex(slot.level)];
+		for (const auto& target : kStatusTargets) {
+			if (target.type == itemStats.type) {
+				effectiveStats.*(target.field) += amount;
+				break;
+			}
 		}
 	}
 	return effectiveStats;
 }
+
+} // namespace SVEngine

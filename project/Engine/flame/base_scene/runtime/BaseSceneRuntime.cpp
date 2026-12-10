@@ -1,14 +1,18 @@
 #include "base_scene/BaseScene.h"
+#include "AudioManager.h"
 #include "helpers/BaseSceneCollisionHelpers.h"
 #include "helpers/BaseSceneEditorGeometry.h"
 #include "repositories/EnemyStatusRepository.h"
 #include "repositories/ParticlePresetRepository.h"
 #include "MathConstants.h"
 #include "model/ModelManager.h"
+#include "PostEffect.h"
 #include "repositories/PlayerStatusRepository.h"
 #include "SceneManager.h"
 #include "StringUtility.h"
 #include "particle/TrailRenderer.h"
+#include "helpers/SceneUiUtility.h"
+#include "LineDrawer.h"
 #include <array>
 #include <cmath>
 #include <filesystem>
@@ -19,6 +23,8 @@
 #ifdef USE_IMGUI
 #include "../../../../../imgui/ImGuizmo.h"
 #endif
+
+namespace SVEngine {
 
 void BaseScene::ApplyCamera(Camera* camera) {
 	if (!camera) {
@@ -53,6 +59,10 @@ void BaseScene::ApplyCamera(Camera* camera) {
 /// 現在選択されているアクティブカメラを反映します。
 /// </summary>
 void BaseScene::ApplyActiveCamera() {
+	if (wavePlacementCamera_) {
+		ApplyCamera(&*wavePlacementCamera_);
+		return;
+	}
 	if (!sceneEditorState_.HasActiveCamera()) {
 		ApplyCamera(fallbackCamera_);
 		return;
@@ -187,6 +197,141 @@ void BaseScene::ResolveEnemyLinks() {
 
 void BaseScene::BeginRuntimeBossEncounter(const Entity& boss) {
 	enemySpawnSystem_.BeginBossEncounter(boss.GetName());
+	AudioManager::GetInstance().PlayEvent(SoundEvent::BossAppear);
+}
+
+std::optional<BaseScene::WavePlaytestCamera> BaseScene::GetWavePlaytestCamera() const {
+	const auto* player = FindActivePlayer();
+	const Entity* cameraObject = FindObjectByName(sceneEditorState_.GetActiveCameraName());
+	const auto* component = cameraObject ? cameraObject->GetComponent<CameraComponent>() : nullptr;
+	if (!player || !player->GetOwner() || !component || !component->IsEnabled() || !component->GetCamera()) {
+		return std::nullopt;
+	}
+	// カメラの値をスナップショットとして取得し、テストのプレイヤー位置に相対化する。
+	Camera camera = *component->GetCamera();
+	return WavePlaytestCamera{
+		camera.GetTranslate() - player->GetOwner()->GetTransform().translate,
+		camera.GetRotate(), camera.GetFovY(), camera.GetNearClip(), camera.GetFarClip()};
+}
+
+void BaseScene::InitializeWavePlaytest(const EnemyWave& wave, const std::string& playerType,
+	const WavePlaytestCamera& cameraSettings, bool editPlacement) {
+	ModelManager::GetInstance()->LoadModel("terrain.obj", false, "/3d/Stage/Terrain");
+	if (auto* floor = CreateEditorObject(EditorCreateType::LoadedModel, "terrain.obj")) {
+		// テスト中は地形の衝突を入れず、配置したウェーブの動きを確認できる平面を表示する。
+		float halfExtent = editPlacement ? 160.0f : 40.0f;
+		for (const auto& member : wave) {
+			halfExtent = (std::max)(halfExtent, (std::max)(std::fabs(member.offset.x), std::fabs(member.offset.z)) + 12.0f);
+		}
+		floor->GetTransform().scale = {halfExtent / 10.0f, 0.01f, halfExtent / 10.0f};
+		floor->GetTransform().translate.y = -0.05f;
+		floor->Update();
+	}
+
+	Entity* player = CreateEditorObject(EditorCreateType::Player, playerType);
+	if (!player) {
+		return;
+	}
+	if (auto* model = player->GetComponent<Object3dComponent>()) {
+		model->SetDrawSkeleton(false);
+	}
+	if (auto* camera = player->GetComponent<CameraComponent>()) {
+		camera->SetLocalOffset(cameraSettings.offset);
+		camera->SetOverrideRotation(cameraSettings.rotation);
+		camera->SetFovY(cameraSettings.fovY);
+		camera->SetNearClip(cameraSettings.nearClip);
+		camera->SetFarClip(cameraSettings.farClip);
+	}
+	const Vector3 origin = player->GetTransform().translate;
+	if (editPlacement) {
+		wavePlacementCamera_.emplace();
+		wavePlacementCamera_->SetTranslate(origin + cameraSettings.offset);
+		wavePlacementCamera_->SetRotate(cameraSettings.rotation);
+		wavePlacementCamera_->SetFovY(cameraSettings.fovY);
+		wavePlacementCamera_->SetNearClip(cameraSettings.nearClip);
+		wavePlacementCamera_->SetFarClip((std::max)(cameraSettings.farClip, 250.0f));
+		SyncWavePlacementEnemies(wave, player);
+	} else {
+		for (const auto& member : wave) {
+			CreateRuntimeEnemy(member.enemyType, origin + member.offset, player, {}, &member);
+		}
+	}
+	sceneEditorState_.ClearSelection();
+	ApplyActiveCamera();
+}
+
+void BaseScene::SyncWavePlacementEnemies(const EnemyWave& wave, Entity* player) {
+	const bool rebuild = wave.size() != wavePlacementEnemies_.size() ||
+		!std::equal(wave.begin(), wave.end(), wavePlacementEnemies_.begin(),
+			[](const EnemyWaveMember& member, const WavePlacementEnemy& placement) {
+				return member.enemyType == placement.type;
+			});
+	const Vector3 origin = player->GetTransform().translate;
+	if (rebuild) {
+		if (!wavePlacementEnemies_.empty()) {
+			SpriteCommon::GetInstance()->GetDxCommon()->FlushGPU();
+			sceneObjects_.erase(std::remove_if(sceneObjects_.begin(), sceneObjects_.end(),
+				[](const std::unique_ptr<Entity>& object) { return object->GetComponent<EnemyComponent>() != nullptr; }),
+				sceneObjects_.end());
+		}
+		wavePlacementEnemies_.clear();
+		wavePlacementDraggedIndex_ = -1;
+		for (const auto& member : wave) {
+			auto* object = CreateRuntimeEnemy(member.enemyType, origin + member.offset, player, {}, &member);
+			wavePlacementEnemies_.push_back({object, member.enemyType, LoadEnemyStats(member.enemyType).sizeScale});
+		}
+	}
+	for (size_t index = 0; index < wave.size(); ++index) {
+		const auto& member = wave[index];
+		const auto& placement = wavePlacementEnemies_[index];
+		const float scale = 0.75f * (member.stats ? member.stats->sizeScale : placement.defaultSize);
+		auto& transform = placement.object->GetTransform();
+		transform.scale = {scale, scale, scale};
+		transform.translate = origin + member.offset;
+		if (auto* model = placement.object->GetComponent<Object3dComponent>()) {
+			model->SetCamera(&*wavePlacementCamera_);
+			model->SyncRenderState();
+		}
+	}
+}
+
+void BaseScene::StartBossEncounter(
+	const EnemySpawnPointComponent::BossEncounterSettings& bossSettings, Entity* player) {
+	if (player) {
+		// ボス生成より先にプレイヤーを戦闘位置へ移し、落下速度を残さない。
+		player->GetTransform().translate = bossSettings.playerWarpPosition;
+		if (GravityComponent* gravity = player->GetComponent<GravityComponent>()) {
+			gravity->ResetVelocity();
+		}
+	}
+
+	// ボス戦へ通常敵や途中の中ボスを持ち越さないよう、全EnemyComponentを即時除去する。
+	// erase中はunique_ptrの並び替えが発生するため、事前走査で全参照を安全に解除する。
+	for (const auto& object : sceneObjects_) {
+		if (object->GetComponent<EnemyComponent>()) {
+			ClearEntityReferences(object.get());
+		}
+	}
+	sceneObjects_.erase(
+	    std::remove_if(sceneObjects_.begin(), sceneObjects_.end(), [](const std::unique_ptr<Entity>& object) {
+		    return object->GetComponent<EnemyComponent>() != nullptr;
+	    }),
+	    sceneObjects_.end()
+	);
+	sceneEditorState_.ClearSelection();
+	for (const auto& object : sceneObjects_) {
+		if (EnemySpawnPointComponent* spawnPoint = object->GetComponent<EnemySpawnPointComponent>()) {
+			spawnPoint->SetBossEncounterActive(true);
+		}
+	}
+	CreateBossArenaWalls(bossSettings);
+
+	Entity* bossObject = CreateRuntimeEnemy(bossSettings.enemyTypeName, bossSettings.bossPosition, player);
+	if (bossObject) {
+		activeBossArena_ = bossSettings;
+		BeginRuntimeBossEncounter(*bossObject);
+		BeginBossEntrancePresentation(*bossObject, player);
+	}
 }
 
 void BaseScene::UpdateEnemySpawning() {
@@ -195,47 +340,15 @@ void BaseScene::UpdateEnemySpawning() {
 		IsLevelUpSelectionActive(),
 		!bossAcquisitionOfferQueue_.empty());
 	if (updateResult.stageCleared) {
-		gameplaySession_.MarkStageCleared();
+		if (!sceneManager_ || !sceneManager_->IsDebugBattleActive()) {
+			gameplaySession_.MarkStageCleared();
+		}
 		return;
 	}
 
 	if (updateResult.hasBossEncounterRequest) {
-		const EnemySpawnPointComponent::BossEncounterSettings& bossSettings =
-			updateResult.bossEncounter.settings;
-		Entity* player = updateResult.bossEncounter.player;
-		if (player) {
-			// ボス生成より先にプレイヤーを戦闘位置へ移し、落下速度を残さない。
-			player->GetTransform().translate = bossSettings.playerWarpPosition;
-			if (GravityComponent* gravity = player->GetComponent<GravityComponent>()) {
-				gravity->ResetVelocity();
-			}
-		}
-
-		// ボス戦へ通常敵や途中の中ボスを持ち越さないよう、全EnemyComponentを即時除去する。
-		// erase中はunique_ptrの並び替えが発生するため、事前走査で全参照を安全に解除する。
-		for (const auto& object : sceneObjects_) {
-			if (object->GetComponent<EnemyComponent>()) {
-				ClearEntityReferences(object.get());
-			}
-		}
-		sceneObjects_.erase(
-		    std::remove_if(sceneObjects_.begin(), sceneObjects_.end(), [](const std::unique_ptr<Entity>& object) {
-			    return object->GetComponent<EnemyComponent>() != nullptr;
-		    }),
-		    sceneObjects_.end()
-		);
-		sceneEditorState_.ClearSelection();
-		for (const auto& object : sceneObjects_) {
-			if (EnemySpawnPointComponent* spawnPoint = object->GetComponent<EnemySpawnPointComponent>()) {
-				spawnPoint->SetBossEncounterActive(true);
-			}
-		}
-		CreateBossArenaWalls(bossSettings);
-
-		Entity* bossObject = CreateRuntimeEnemy(bossSettings.enemyTypeName, bossSettings.bossPosition, player);
-		if (bossObject) {
-			BeginRuntimeBossEncounter(*bossObject);
-		}
+		const auto& request = updateResult.bossEncounter;
+		StartBossEncounter(request.settings, request.player);
 		return;
 	}
 
@@ -248,6 +361,195 @@ void BaseScene::UpdateEnemySpawning() {
 		}
 		CreateRuntimeEnemy(request.enemyTypeName, spawnPosition, request.target, request.statMultipliers, request.waveMember);
 	}
+}
+
+namespace {
+constexpr float kBossEntranceDuration = 2.65f;
+
+float BossEntranceSaturate(float value) {
+	return (std::clamp)(value, 0.0f, 1.0f);
+}
+
+float BossEntranceSmoothStep(float value) {
+	value = BossEntranceSaturate(value);
+	return value * value * (3.0f - 2.0f * value);
+}
+}
+
+void BaseScene::BeginBossEntrancePresentation(Entity& boss, Entity* player) {
+	bossEntrancePresentation_.active = true;
+	bossEntrancePresentation_.bossObjectName = boss.GetName();
+	bossEntrancePresentation_.playerObjectName = player ? player->GetName() : "";
+	bossEntrancePresentation_.elapsedSeconds = 0.0f;
+	if (Camera* camera = Object3dCommon::GetInstance()->GetDefaultCamera()) {
+		bossEntrancePresentation_.cameraFovY = camera->GetFovY();
+	}
+	bossEntrancePresentation_.finalTransform = boss.GetTransform();
+
+	EulerTransform entranceTransform = bossEntrancePresentation_.finalTransform;
+	entranceTransform.translate.y += 5.5f;
+	entranceTransform.rotate.y += MathConstants::kPi;
+	entranceTransform.scale = 0.22f * entranceTransform.scale;
+	boss.GetTransform() = entranceTransform;
+	if (Object3dComponent* object3d = boss.GetComponent<Object3dComponent>()) {
+		object3d->SyncRenderState();
+	}
+
+	if (!bossEntranceBarSprite_) {
+		bossEntranceBarSprite_ = SceneUiUtility::CreateColorSprite();
+		bossEntranceAccentSprite_ = SceneUiUtility::CreateColorSprite();
+		bossEntranceTitleTextObject_ = SceneUiUtility::CreateHeadingText(
+			"強敵出現", 52.0f, {1.0f, 0.88f, 0.70f, 1.0f}, DWRITE_FONT_WEIGHT_BOLD);
+	}
+	SetGameplayMode(GameplayMode::Intro);
+}
+
+void BaseScene::UpdateBossEntrancePresentation() {
+	if (!bossEntrancePresentation_.active) {
+		return;
+	}
+
+	Entity* boss = FindObjectByName(bossEntrancePresentation_.bossObjectName);
+	if (!boss) {
+		if (Camera* camera = Object3dCommon::GetInstance()->GetDefaultCamera()) {
+			camera->SetFovY(bossEntrancePresentation_.cameraFovY);
+		}
+		bossEntrancePresentation_ = {};
+		PostEffect::GetInstance()->SetCinematicRadialBlur(0.0f);
+		SetGameplayMode(GameplayMode::Playing);
+		return;
+	}
+
+	bossEntrancePresentation_.elapsedSeconds += GameTime::GetUnscaledDeltaTime();
+	const float normalizedTime = BossEntranceSaturate(
+		bossEntrancePresentation_.elapsedSeconds / kBossEntranceDuration);
+	const float descent = BossEntranceSmoothStep((normalizedTime - 0.08f) / 0.58f);
+	const float remaining = 1.0f - descent;
+	const float impactPulse = std::sin(BossEntranceSaturate((normalizedTime - 0.58f) / 0.20f) * MathConstants::kPi);
+
+	EulerTransform transform = bossEntrancePresentation_.finalTransform;
+	transform.translate.y += remaining * remaining * 5.5f;
+	transform.rotate.y += remaining * MathConstants::kPi;
+	const float scale = 0.22f + descent * 0.78f + impactPulse * 0.10f;
+	transform.scale = scale * bossEntrancePresentation_.finalTransform.scale;
+	boss->GetTransform() = transform;
+	if (Object3dComponent* object3d = boss->GetComponent<Object3dComponent>()) {
+		object3d->SyncRenderState();
+	}
+
+	// 通常の追従カメラを先に反映した後、このフレームだけボスへ寄った構図で上書きする。
+	Camera* camera = Object3dCommon::GetInstance()->GetDefaultCamera();
+	if (camera) {
+		Entity* player = bossEntrancePresentation_.playerObjectName.empty()
+			? nullptr
+			: FindObjectByName(bossEntrancePresentation_.playerObjectName);
+		Vector3 cameraSide = player
+			? player->GetTransform().translate - bossEntrancePresentation_.finalTransform.translate
+			: Vector3{0.0f, 0.0f, -1.0f};
+		cameraSide.y = 0.0f;
+		if (Length(cameraSide) <= MathConstants::kDirectionEpsilon) {
+			cameraSide = {0.0f, 0.0f, -1.0f};
+		} else {
+			cameraSide = Normalize(cameraSide);
+		}
+		const float cameraPullback = 7.0f + (1.0f - normalizedTime) * 1.4f;
+		const Vector3 cameraPosition = bossEntrancePresentation_.finalTransform.translate +
+			cameraPullback * cameraSide + Vector3{0.0f, 3.2f, 0.0f};
+		const Vector3 focus = bossEntrancePresentation_.finalTransform.translate + Vector3{0.0f, 0.85f, 0.0f};
+		const Vector3 lookDirection = Normalize(focus - cameraPosition);
+		camera->SetTranslate(cameraPosition);
+		camera->SetRotate({
+			-std::asin((std::clamp)(lookDirection.y, -1.0f, 1.0f)),
+			std::atan2(lookDirection.x, lookDirection.z),
+			0.0f});
+		camera->SetFovY(0.50f - impactPulse * 0.06f);
+		camera->Update();
+	}
+
+	PostEffect::GetInstance()->SetCinematicRadialBlur(impactPulse * 0.22f);
+	if (normalizedTime >= 1.0f) {
+		boss->GetTransform() = bossEntrancePresentation_.finalTransform;
+		if (Object3dComponent* object3d = boss->GetComponent<Object3dComponent>()) {
+			object3d->SyncRenderState();
+		}
+		bossEntrancePresentation_.active = false;
+		PostEffect::GetInstance()->SetCinematicRadialBlur(0.0f);
+		SetGameplayMode(GameplayMode::Playing);
+		if (Camera* camera = Object3dCommon::GetInstance()->GetDefaultCamera()) {
+			camera->SetFovY(bossEntrancePresentation_.cameraFovY);
+		}
+		ApplyActiveCamera();
+	}
+}
+
+void BaseScene::DrawBossEntranceWorldEffect() {
+	if (!bossEntrancePresentation_.active) {
+		return;
+	}
+	const Entity* boss = FindObjectByName(bossEntrancePresentation_.bossObjectName);
+	if (!boss) {
+		return;
+	}
+	const float normalizedTime = BossEntranceSaturate(
+		bossEntrancePresentation_.elapsedSeconds / kBossEntranceDuration);
+	const float ringProgress = BossEntranceSmoothStep((normalizedTime - 0.48f) / 0.34f);
+	if (ringProgress <= 0.0f || ringProgress >= 1.0f) {
+		return;
+	}
+
+	constexpr int kSegments = 56;
+	const Vector3 center = bossEntrancePresentation_.finalTransform.translate + Vector3{0.0f, 0.045f, 0.0f};
+	for (int ring = 0; ring < 3; ++ring) {
+		const float localProgress = BossEntranceSaturate(ringProgress - ring * 0.11f);
+		const float radius = 0.7f + localProgress * (4.8f + ring * 0.8f);
+		const float alpha = (1.0f - localProgress) * (0.72f - ring * 0.14f);
+		const Vector4 color{1.0f, 0.24f + ring * 0.12f, 0.08f, alpha};
+		Vector3 previous = center + Vector3{0.0f, 0.0f, radius};
+		for (int segment = 1; segment <= kSegments; ++segment) {
+			const float angle = MathConstants::kTwoPi * segment / kSegments;
+			const Vector3 point = center + radius * Vector3{std::sin(angle), 0.0f, std::cos(angle)};
+			LineDrawer::GetInstance()->DrawLine(previous, point, color, true);
+			previous = point;
+		}
+	}
+}
+
+void BaseScene::DrawBossEntrancePresentation2D() {
+	if (!bossEntrancePresentation_.active || !bossEntranceBarSprite_ ||
+		!bossEntranceAccentSprite_ || !bossEntranceTitleTextObject_) {
+		return;
+	}
+	DirectXCommon* dxCommon = SpriteCommon::GetInstance()->GetDxCommon();
+	if (!dxCommon) {
+		return;
+	}
+	const float width = static_cast<float>(dxCommon->GetRenderWidth());
+	const float height = static_cast<float>(dxCommon->GetRenderHeight());
+	const float normalizedTime = BossEntranceSaturate(
+		bossEntrancePresentation_.elapsedSeconds / kBossEntranceDuration);
+	const float fadeIn = BossEntranceSmoothStep(normalizedTime / 0.12f);
+	const float fadeOut = 1.0f - BossEntranceSmoothStep((normalizedTime - 0.80f) / 0.20f);
+	const float alpha = fadeIn * fadeOut;
+	const float barHeight = height * 0.105f * fadeIn;
+
+	SpriteCommon::GetInstance()->SetDraw(kBlendModeNormal);
+	SceneUiUtility::DrawColorSprite(
+		bossEntranceBarSprite_.get(), 0.0f, 0.0f, width, barHeight,
+		{0.025f, 0.004f, 0.008f, 0.94f * alpha});
+	SceneUiUtility::DrawColorSprite(
+		bossEntranceBarSprite_.get(), 0.0f, height - barHeight, width, barHeight,
+		{0.025f, 0.004f, 0.008f, 0.94f * alpha});
+	SceneUiUtility::DrawColorSprite(
+		bossEntranceAccentSprite_.get(), width * 0.23f, height * 0.69f,
+		width * 0.54f, 2.0f + 2.0f * fadeIn,
+		{1.0f, 0.18f, 0.05f, 0.82f * alpha});
+
+	bossEntranceTitleTextObject_->GetTransform().translate = {width * 0.5f, height * 0.76f, 0.0f};
+	if (TextComponent* text = bossEntranceTitleTextObject_->GetComponent<TextComponent>()) {
+		text->SetColor({1.0f, 0.90f, 0.74f, alpha});
+		text->SetFontSize(48.0f + 8.0f * (1.0f - fadeIn));
+	}
+	bossEntranceTitleTextObject_->Draw2D();
 }
 
 namespace {
@@ -310,7 +612,7 @@ void BaseScene::CreateBossArenaWalls(const EnemySpawnPointComponent::BossEncount
 
 		Object3dComponent* visual = barrierVisual->AddComponent<Object3dComponent>();
 		visual->CreatePlane(2.0f, 2.0f);
-		visual->SetTexture("Resources/gradationLine.png");
+		visual->SetTexture("Resources/2d/Sprite/gradationLine.png");
 		visual->SetColor({0.24f, 0.72f, 1.0f, 0.82f});
 		visual->SetEmission({0.08f, 0.48f, 1.0f}, 2.4f);
 		visual->SetLightingEnabled(false);
@@ -322,33 +624,18 @@ void BaseScene::CreateBossArenaWalls(const EnemySpawnPointComponent::BossEncount
 }
 
 void BaseScene::UpdateBossArenaWalls() {
-	bool encounterActive = false;
-	for (const auto& object : sceneObjects_) {
-		const EnemySpawnPointComponent* spawnPoint = object->GetComponent<EnemySpawnPointComponent>();
-		if (spawnPoint && spawnPoint->IsBossEncounterActive()) {
-			encounterActive = true;
-			break;
-		}
-	}
-	if (!encounterActive) {
+	if (activeBossArena_ && !enemySpawnSystem_.IsBossAlive(sceneObjects_)) {
 		RemoveBossArenaWalls();
+		activeBossArena_.reset();
 	}
 }
 
 void BaseScene::ConstrainPlayersToBossArena() {
-	const EnemySpawnPointComponent::BossEncounterSettings* activeSettings = nullptr;
-	for (const auto& object : sceneObjects_) {
-		const EnemySpawnPointComponent* spawnPoint = object->GetComponent<EnemySpawnPointComponent>();
-		if (spawnPoint && spawnPoint->IsBossEncounterActive() &&
-		    spawnPoint->IsBossEncounterTriggered()) {
-			activeSettings = &spawnPoint->GetBossEncounterSettings();
-			break;
-		}
-	}
-	if (!activeSettings || !activeSettings->arenaWallsEnabled) {
+	if (!activeBossArena_ || !activeBossArena_->arenaWallsEnabled) {
 		return;
 	}
 
+	const auto* activeSettings = &*activeBossArena_;
 	const float extent = (std::max)(2.0f, activeSettings->arenaHalfExtent);
 	const float arenaMinX = activeSettings->bossPosition.x - extent;
 	const float arenaMaxX = activeSettings->bossPosition.x + extent;
@@ -445,14 +732,14 @@ void BaseScene::UpdateLoopingTerrain() {
 
 	// プレイヤーが中央タイルの端を越えた分だけ、地形側をタイル1枚分ずつ送る。
 	// プレイヤー・敵・弾・ドロップなどのワールド座標は一切変更しない。
-	constexpr float halfWidth = 10.0f;
-	const float width = halfWidth * 2.0f;
+	constexpr float kHalfWidth = 10.0f;
+	const float width = kHalfWidth * 2.0f;
 	const Vector3 playerPosition = playerObject->GetTransform().translate;
 	const Vector3 terrainPosition = centerTerrain->GetTransform().translate;
 	Vector3 shift{};
 	// 1フレームで複数タイル分移動しても、プレイヤーを囲む位置まで追い付かせる。
-	while (playerPosition.x > terrainPosition.x + shift.x + halfWidth) shift.x += width;
-	while (playerPosition.x < terrainPosition.x + shift.x - halfWidth) shift.x -= width;
+	while (playerPosition.x > terrainPosition.x + shift.x + kHalfWidth) shift.x += width;
+	while (playerPosition.x < terrainPosition.x + shift.x - kHalfWidth) shift.x -= width;
 	if (wrapsBothAxes) {
 		constexpr float kHalfDepth = 10.0f;
 		constexpr float kDepth = kHalfDepth * 2.0f;
@@ -669,5 +956,7 @@ Entity* BaseScene::FindFirstCameraObject() {
 Entity* BaseScene::FindObjectByName(const std::string& name) const {
 	return sceneObjects_.FindByName(name);
 }
+
+} // namespace SVEngine
 
 

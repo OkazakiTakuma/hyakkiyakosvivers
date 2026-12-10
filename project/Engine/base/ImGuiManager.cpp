@@ -23,6 +23,8 @@
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 #endif
 
+namespace SVEngine {
+
 namespace {
 float ClampLayoutValue(float value, float minValue, float maxValue) {
 	if (maxValue < minValue) {
@@ -88,7 +90,7 @@ ImGuiManager* ImGuiManager::GetInstance() {
 /// <param name="dxCommon">DirectX 共通処理へアクセスするための参照を指定します。</param>
 void ImGuiManager::Initialize([[maybe_unused]] WinApp* winApp, [[maybe_unused]] DirectXCommon* dxCommon) {
 #ifdef USE_IMGUI
-	dxcommon = dxCommon;
+	dxCommon_ = dxCommon;
 	gameWindowHandle_ = winApp->GetHwnd();
 
 	ImGui::CreateContext();
@@ -206,7 +208,7 @@ void ImGuiManager::Finalize() {
 	ImGui_ImplDX12_Shutdown();
 	ImGui_ImplWin32_Shutdown();
 	ImGui::DestroyContext();
-	dxcommon = nullptr;
+	dxCommon_ = nullptr;
 	gameWindowHandle_ = nullptr;
 #endif
 }
@@ -293,12 +295,14 @@ void ImGuiManager::SetupExternalEditorDockSpaces() {
 		ImGui::DockBuilderDockWindow("インスペクター###Inspector", rightId);
 		ImGui::DockBuilderDockWindow("オブジェクト詳細###Object Inspector", rightId);
 		ImGui::DockBuilderDockWindow("シーン管理###Scene Manager", rightId);
+		ImGui::DockBuilderDockWindow("ボス報酬設定###Boss Reward Settings", rightId);
 		ImGui::DockBuilderDockWindow("ポストエフェクト設定###PostEffect Settings", bottomId);
 		ImGui::DockBuilderDockWindow("ポストエフェクト###Post Effects", bottomId);
 		ImGui::DockBuilderDockWindow("パーティクルエディター###Particle Editor", bottomId);
 		ImGui::DockBuilderDockWindow("プロジェクト###Project", bottomId);
 		ImGui::DockBuilderDockWindow("コンソール###Console", bottomId);
 		ImGui::DockBuilderDockWindow("ホットリロード###Hot Reload", bottomId);
+		ImGui::DockBuilderDockWindow("衝突判定の負荷###Collision Performance", bottomId);
 
 		ImGui::DockBuilderFinish(dockspaceId);
 		isLayoutBuilt = true;
@@ -335,7 +339,10 @@ void ImGuiManager::DrawUtilityWindows() {
 void ImGuiManager::DrawGameViewWindow() {
 #ifdef USE_IMGUI
 	isGameViewVisible_ = false;
+	gameViewAssetTargetHovered_ = false;
+	hasDroppedAssetPayload_ = false;
 	gameViewWindow_ = nullptr;
+	waveWorkspacePanelSize_ = {};
 	const ImGuiWindowFlags windowFlags =
 	    ImGuiWindowFlags_NoBackground |
 	    ImGuiWindowFlags_NoScrollbar |
@@ -347,16 +354,55 @@ void ImGuiManager::DrawGameViewWindow() {
 #ifdef IMGUI_HAS_DOCK
 	ImGui::PushStyleColor(ImGuiCol_DockingEmptyBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
 #endif
-	if (ImGui::Begin("ゲーム画面###GameView", nullptr, windowFlags)) {
+	const char* windowTitle = waveWorkspaceActive_ ? "ウェーブエディター###GameView" : "ゲーム画面###GameView";
+	if (ImGui::Begin(windowTitle, nullptr, windowFlags)) {
 		gameViewWindow_ = ImGui::GetCurrentWindow();
 		gameViewContentPosition_ = ImGui::GetCursorScreenPos();
 		gameViewContentSize_ = ImGui::GetContentRegionAvail();
+		if (waveWorkspaceActive_ && gameViewContentSize_.x > 2.0f && gameViewContentSize_.y > 2.0f) {
+			const float spacing = ImGui::GetStyle().ItemSpacing.x;
+			const float width = gameViewContentSize_.x;
+			const float panelWidth = (std::min)(std::clamp(width * 0.40f, 320.0f, 520.0f), width * 0.48f);
+			const float viewWidth = width - panelWidth - spacing;
+			if (viewWidth > 1.0f) {
+				waveWorkspacePanelPosition_ = {gameViewContentPosition_.x + viewWidth + spacing, gameViewContentPosition_.y};
+				waveWorkspacePanelSize_ = {panelWidth, gameViewContentSize_.y};
+				gameViewContentSize_.x = viewWidth;
+			}
+		}
 		isGameViewVisible_ = gameViewContentSize_.x > 1.0f && gameViewContentSize_.y > 1.0f;
+		if (isGameViewVisible_ && gameViewAspectOverride_ > 0.0f) {
+			// テストでサイドパネルが隠れても、描画領域だけを開始前と同じ縦横比に保つ。
+			float screenAspect = gameViewAspectOverride_;
+			const ImGuiViewport* viewport = ImGui::GetMainViewport();
+			if (dxCommon_ && viewport->Size.y > 0.0f && dxCommon_->GetRenderWidth() > 0) {
+				screenAspect *= (viewport->Size.x * static_cast<float>(dxCommon_->GetRenderHeight())) /
+					(viewport->Size.y * static_cast<float>(dxCommon_->GetRenderWidth()));
+			}
+			if (screenAspect > 0.0f) {
+				const float width = (std::min)(gameViewContentSize_.x, gameViewContentSize_.y * screenAspect);
+				const float height = width / screenAspect;
+				gameViewContentPosition_.x += (gameViewContentSize_.x - width) * 0.5f;
+				gameViewContentPosition_.y += (gameViewContentSize_.y - height) * 0.5f;
+				gameViewContentSize_ = {width, height};
+			}
+		}
 		DrawEditorBackgroundMask(gameViewContentPosition_, gameViewContentSize_);
-		if (ImGui::BeginDragDropTarget()) {
+		const ImRect gameRect(gameViewContentPosition_, ImVec2(
+			gameViewContentPosition_.x + gameViewContentSize_.x,
+			gameViewContentPosition_.y + gameViewContentSize_.y));
+		if (isGameViewVisible_ && !waveWorkspaceActive_ &&
+			ImGui::BeginDragDropTargetCustom(gameRect, ImGui::GetID("StageAssetDrop"))) {
+			gameViewAssetTargetHovered_ = true;
 			auto acceptAssetPayload = [this](const char* payloadType, DroppedAssetPayload::Type assetType) {
 				const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(payloadType);
 				if (!payload || !payload->Data || payload->DataSize <= 0) {
+					return;
+				}
+				const ImVec2 mouse = ImGui::GetMousePos();
+				if (mouse.x < gameViewContentPosition_.x || mouse.y < gameViewContentPosition_.y ||
+					mouse.x > gameViewContentPosition_.x + gameViewContentSize_.x ||
+					mouse.y > gameViewContentPosition_.y + gameViewContentSize_.y) {
 					return;
 				}
 				droppedAssetPayload_.type = assetType;
@@ -364,11 +410,12 @@ void ImGuiManager::DrawGameViewWindow() {
 				if (!droppedAssetPayload_.path.empty() && droppedAssetPayload_.path.back() == '\0') {
 					droppedAssetPayload_.path.pop_back();
 				}
+				droppedAssetPayload_.normalizedX = (mouse.x - gameViewContentPosition_.x) / gameViewContentSize_.x;
+				droppedAssetPayload_.normalizedY = (mouse.y - gameViewContentPosition_.y) / gameViewContentSize_.y;
 				hasDroppedAssetPayload_ = true;
 			};
-			acceptAssetPayload("CG2_ASSET_MODEL", DroppedAssetPayload::Type::Model);
-			acceptAssetPayload("CG2_ASSET_ANIM_MODEL", DroppedAssetPayload::Type::AnimatedModel);
-			acceptAssetPayload("CG2_ASSET_SPRITE", DroppedAssetPayload::Type::SpriteTexture);
+			// ゲームビューへ配置できるプロジェクトリソースはStageモデルだけに限定する。
+			acceptAssetPayload("CG2_STAGE_MODEL", DroppedAssetPayload::Type::StageModel);
 			ImGui::EndDragDropTarget();
 		}
 	}
@@ -380,17 +427,47 @@ void ImGuiManager::DrawGameViewWindow() {
 #endif
 }
 
+bool ImGuiManager::BeginWaveWorkspacePanel() {
+#ifdef USE_IMGUI
+	if (!waveWorkspaceActive_ || !gameViewWindow_ || waveWorkspacePanelSize_.x <= 0.0f) {
+		return false;
+	}
+	// GameViewへ描画を追加し、同じウィンドウの右側に設定パネルを置く。
+	if (!ImGui::Begin("ウェーブエディター###GameView")) {
+		ImGui::End();
+		return false;
+	}
+	ImGui::SetCursorScreenPos(waveWorkspacePanelPosition_);
+	ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyleColorVec4(ImGuiCol_WindowBg));
+	const bool visible = ImGui::BeginChild("##WaveWorkspacePanel", waveWorkspacePanelSize_, ImGuiChildFlags_Borders);
+	ImGui::PopStyleColor();
+	if (!visible) {
+		EndWaveWorkspacePanel();
+	}
+	return visible;
+#else
+	return false;
+#endif
+}
+
+void ImGuiManager::EndWaveWorkspacePanel() {
+#ifdef USE_IMGUI
+	ImGui::EndChild();
+	ImGui::End();
+#endif
+}
+
 bool ImGuiManager::CalculateGameViewRenderRect(float& left, float& top, float& width, float& height) const {
 #ifdef USE_IMGUI
-	if (!dxcommon || !isGameViewVisible_) {
+	if (!dxCommon_ || !isGameViewVisible_) {
 		return false;
 	}
 	ImGuiViewport* viewport = ImGui::GetMainViewport();
 	if (!viewport || viewport->Size.x <= 1.0f || viewport->Size.y <= 1.0f) {
 		return false;
 	}
-	const float renderWidth = static_cast<float>(dxcommon->GetRenderWidth());
-	const float renderHeight = static_cast<float>(dxcommon->GetRenderHeight());
+	const float renderWidth = static_cast<float>(dxCommon_->GetRenderWidth());
+	const float renderHeight = static_cast<float>(dxCommon_->GetRenderHeight());
 	const float scaleX = renderWidth / viewport->Size.x;
 	const float scaleY = renderHeight / viewport->Size.y;
 	left = (std::clamp)((gameViewContentPosition_.x - viewport->Pos.x) * scaleX, 0.0f, renderWidth);
@@ -426,7 +503,7 @@ bool ImGuiManager::ApplyGameViewRenderArea() {
 	if (!CalculateGameViewRenderRect(left, top, width, height)) {
 		return false;
 	}
-	auto commandList = dxcommon->GetCommandList();
+	auto commandList = dxCommon_->GetCommandList();
 	D3D12_VIEWPORT viewport{};
 	viewport.TopLeftX = left;
 	viewport.TopLeftY = top;
@@ -449,18 +526,18 @@ bool ImGuiManager::ApplyGameViewRenderArea() {
 
 void ImGuiManager::RestoreFullRenderArea() {
 #ifdef USE_IMGUI
-	if (!dxcommon) {
+	if (!dxCommon_) {
 		return;
 	}
-	auto commandList = dxcommon->GetCommandList();
+	auto commandList = dxCommon_->GetCommandList();
 	D3D12_VIEWPORT viewport{};
-	viewport.Width = static_cast<float>(dxcommon->GetRenderWidth());
-	viewport.Height = static_cast<float>(dxcommon->GetRenderHeight());
+	viewport.Width = static_cast<float>(dxCommon_->GetRenderWidth());
+	viewport.Height = static_cast<float>(dxCommon_->GetRenderHeight());
 	viewport.MinDepth = 0.0f;
 	viewport.MaxDepth = 1.0f;
 	D3D12_RECT scissor{};
-	scissor.right = dxcommon->GetRenderWidth();
-	scissor.bottom = dxcommon->GetRenderHeight();
+	scissor.right = dxCommon_->GetRenderWidth();
+	scissor.bottom = dxCommon_->GetRenderHeight();
 	commandList->RSSetViewports(1, &viewport);
 	commandList->RSSetScissorRects(1, &scissor);
 #endif
@@ -581,7 +658,7 @@ bool ImGuiManager::DetectFileChanges(
 
 bool ImGuiManager::ReloadShaders() {
 #ifdef USE_IMGUI
-	if (!dxcommon) {
+	if (!dxCommon_) {
 		return false;
 	}
 
@@ -596,7 +673,7 @@ bool ImGuiManager::ReloadShaders() {
 		const std::wstring fileName = entry.path().filename().wstring();
 		const wchar_t* profile = fileName.find(L".VS.") != std::wstring::npos ? L"vs_6_0" : L"ps_6_0";
 		std::string compileError;
-		if (!dxcommon->TryCompileShader(entry.path().wstring(), profile, compileError)) {
+		if (!dxCommon_->TryCompileShader(entry.path().wstring(), profile, compileError)) {
 			hotReloadError_ = compileError.empty() ? "シェーダーのコンパイルに失敗しました。" : compileError;
 			hotReloadStatus_ = "シェーダーの再読み込みに失敗しました";
 			return false;
@@ -604,7 +681,7 @@ bool ImGuiManager::ReloadShaders() {
 	}
 
 	// GPUが古いPSOを参照している間にComPtrを差し替えないよう、先に完了を待つ。
-	dxcommon->FlushGPU();
+	dxCommon_->FlushGPU();
 	// 共通HLSLを複数の描画系が共有しているため、関連するPSOをまとめて再生成する。
 	SpriteCommon::GetInstance()->ReloadPipelineState();
 	LineCommon::GetInstance()->ReloadPipelineState();
@@ -622,11 +699,11 @@ bool ImGuiManager::ReloadShaders() {
 
 bool ImGuiManager::ReloadTextures() {
 #ifdef USE_IMGUI
-	if (!dxcommon) {
+	if (!dxCommon_) {
 		return false;
 	}
 	// 既存SRVが参照する旧リソースを破棄する前に、GPU側の利用完了を保証する。
-	dxcommon->FlushGPU();
+	dxCommon_->FlushGPU();
 	const size_t count = TextureManager::GetInstance()->ReloadAllTextures();
 	hotReloadStatus_ = "再読み込みしたテクスチャ数：" + std::to_string(count);
 	hotReloadError_.clear();
@@ -829,7 +906,7 @@ void ImGuiManager::End() {
 /// </summary>
 void ImGuiManager::Draw() {
 #ifdef USE_IMGUI
-	auto commandList = dxcommon->GetCommandList();
+	auto commandList = dxCommon_->GetCommandList();
 
 	ID3D12DescriptorHeap* ppHeaps[] = { SrvManager::GetInstance()->GetDescriptorHeap().Get() };
 	commandList->SetDescriptorHeaps(_countof(ppHeaps), ppHeaps);
@@ -848,3 +925,5 @@ void ImGuiManager::DrawPlatformWindows() {
 	}
 #endif
 }
+
+} // namespace SVEngine

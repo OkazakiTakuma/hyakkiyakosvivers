@@ -5,8 +5,11 @@
 
 #include <string>
 
-class PlayerAttackComponent;
 class PlayerComponent;
+
+namespace SVEngine {
+
+class PlayerAttackComponent;
 
 /// <summary>
 /// ロード済みのプレイヤー定義を、Playerと初期攻撃Componentへ一貫して反映します。
@@ -19,3 +22,5 @@ void ApplyPlayerDefinition(
 	const PlayerStats& baseStats,
 	const PlayerStats& effectiveStats,
 	const PlayerAttackDefinitions& attackDefinitions);
+
+} // namespace SVEngine

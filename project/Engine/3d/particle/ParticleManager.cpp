@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cassert>
 
+namespace SVEngine {
+
 using namespace Logger;
 
 // 1グループあたりに保持・描画できるパーティクルの最大数です。
@@ -31,8 +33,8 @@ void ParticleManager::Finalize() {
 	sceneResource_.Reset();
 	sceneData_ = nullptr;
 
-	rootSignature.Reset();
-	for (auto& pso : graphicsPipelineStates) {
+	rootSignature_.Reset();
+	for (auto& pso : graphicsPipelineStates_) {
 		pso.Reset();
 	}
 }
@@ -48,6 +50,15 @@ void ParticleManager::ClearGroups() {
 		srvManager_->Release(entry.second.instanceSrvIndex);
 	}
 	particleGroups_.clear();
+}
+
+void ParticleManager::SuspendGroups() {
+	suspendedGroups_.swap(particleGroups_);
+}
+
+void ParticleManager::RestoreGroups() {
+	ClearGroups();
+	particleGroups_.swap(suspendedGroups_);
 }
 /// <summary>
 /// 必要なリソースを準備し、オブジェクトを初期化します。
@@ -185,7 +196,7 @@ void ParticleManager::CreateParticleGroup(const std::string& groupName, const st
 	srvDesc.Buffer.StructureByteStride = sizeof(ParticleForGPU);
 	srvDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
 
-	srvManager_->CreateSRVforStructuredBuffer(group.instanceSrvIndex, group.instanceResource.Get(), srvDesc.Buffer.NumElements, srvDesc.Buffer.StructureByteStride);
+	srvManager_->CreateSRVForStructuredBuffer(group.instanceSrvIndex, group.instanceResource.Get(), srvDesc.Buffer.NumElements, srvDesc.Buffer.StructureByteStride);
 
 	group.instanceCount = 0;
 }
@@ -244,7 +255,7 @@ void ParticleManager::CreateRootSignature() {
 	descriptionRootSignature.pStaticSamplers = staticSamplers;
 	descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
-	rootSignature = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
+	rootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
 }
 
 // ==========================================
@@ -275,7 +286,7 @@ void ParticleManager::CreatePipelineState() {
 	assert(pixelShaderBlob != nullptr);
 
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-	psoDesc.pRootSignature = rootSignature.Get();
+	psoDesc.pRootSignature = rootSignature_.Get();
 	psoDesc.InputLayout = inputLayoutDesc;
 	psoDesc.BlendState = blendDesc;
 	psoDesc.RasterizerState = rasterizerDesc;
@@ -294,55 +305,22 @@ void ParticleManager::CreatePipelineState() {
 	psoDesc.SampleDesc.Count = 1;
 	psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 
-	for (int i = 0; i < kBlendCountblend; ++i) {
+	for (int i = 0; i < kBlendModeCount; ++i) {
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC localDesc = psoDesc;
 
-		localDesc.BlendState.RenderTarget[0].BlendEnable = TRUE;
-		localDesc.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-
-		localDesc.BlendState.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
-		localDesc.BlendState.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ZERO;
-		localDesc.BlendState.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
-
-		switch (i) {
-		case kBlendModeNone:
-			localDesc.BlendState.RenderTarget[0].BlendEnable = FALSE;
-			break;
-
-		case kBlendModeNormal:
-			localDesc.BlendState.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-			localDesc.BlendState.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
-			localDesc.BlendState.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-			break;
-
-		case kBlendModeAdd:
-			localDesc.BlendState.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-			localDesc.BlendState.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-			localDesc.BlendState.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-			break;
-
-		case kBlendModeSubtract:
-			localDesc.BlendState.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-			localDesc.BlendState.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-			localDesc.BlendState.RenderTarget[0].BlendOp = D3D12_BLEND_OP_REV_SUBTRACT;
-			break;
-
-		case kBlendModeMultiply:
-			localDesc.BlendState.RenderTarget[0].SrcBlend = D3D12_BLEND_DEST_COLOR;
-			localDesc.BlendState.RenderTarget[0].DestBlend = D3D12_BLEND_ZERO;
-			localDesc.BlendState.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-			break;
-
-		case kBlendModeScreen:
-			localDesc.BlendState.RenderTarget[0].SrcBlend = D3D12_BLEND_INV_DEST_COLOR;
-			localDesc.BlendState.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-			localDesc.BlendState.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-			break;
-		default:
-			break;
+		const auto mode = static_cast<BlendMode>(i);
+		localDesc.BlendState = PipelineStateUtility::MakeBlendDesc(mode);
+		auto& target = localDesc.BlendState.RenderTarget[0];
+		if (mode == kBlendModeNone) {
+			target = psoDesc.BlendState.RenderTarget[0];
+			target.BlendEnable = FALSE;
+		} else if (mode == kBlendModeMultiply) {
+			// パーティクルの乗算は従来どおり、描画先の色をソース係数に使う。
+			target.SrcBlend = D3D12_BLEND_DEST_COLOR;
+			target.DestBlend = D3D12_BLEND_ZERO;
 		}
 
-		HRESULT hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&localDesc, IID_PPV_ARGS(&graphicsPipelineStates[i]));
+		HRESULT hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&localDesc, IID_PPV_ARGS(&graphicsPipelineStates_[i]));
 		assert(SUCCEEDED(hr));
 
 		if (FAILED(hr)) {
@@ -360,7 +338,7 @@ void ParticleManager::Draw(Camera* camera) {
 	auto commandList = dxCommon_->GetCommandList();
 	SrvManager::GetInstance()->PreDraw();
 
-	commandList->SetGraphicsRootSignature(rootSignature.Get());
+	commandList->SetGraphicsRootSignature(rootSignature_.Get());
 	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
 	Matrix4x4 viewProjection = camera->GetViewProjectionMatrix();
@@ -379,7 +357,7 @@ void ParticleManager::Draw(Camera* camera) {
 			continue;
 		}
 		commandList->IASetVertexBuffers(0, 1, &group.vbView);
-		commandList->SetPipelineState(graphicsPipelineStates[group.blendMode].Get());
+		commandList->SetPipelineState(graphicsPipelineStates_[group.blendMode].Get());
 		uint32_t numInstance = std::min<uint32_t>(static_cast<uint32_t>(group.particles.size()), kMaxParticle);
 		uint32_t index = 0;
 
@@ -600,7 +578,7 @@ std::vector<std::pair<std::string, uint32_t>> ParticleManager::GetActiveParticle
 	return activeGroups;
 }
 
-void ParticleManager::SetGroupParticles(const std::string& groupName, std::span<const Particle> particles) {
+void ParticleManager::SetGroupParticles(const std::string& groupName, const std::span<const Particle>& particles) {
 	auto it = particleGroups_.find(groupName);
 	if (it == particleGroups_.end()) {
 		return;
@@ -614,3 +592,5 @@ void ParticleManager::ClearGroupParticles(const std::string& groupName) {
 		it->second.particles.clear();
 	}
 }
+
+} // namespace SVEngine

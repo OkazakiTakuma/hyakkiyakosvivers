@@ -3,8 +3,10 @@
 #include "data/ComponentTypeMetadata.h"
 #include "repositories/EnemyStatusRepository.h"
 #include "MathConstants.h"
+#include "model/Model.h"
 #include "model/ModelManager.h"
 #include "repositories/PlayerStatusRepository.h"
+#include "helpers/BaseSceneEditorGeometry.h"
 #include "helpers/ParticleEmitParamJson.h"
 #include "helpers/SceneJsonUtility.h"
 #include "services/PlayerAssembler.h"
@@ -14,6 +16,8 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+
+namespace SVEngine {
 
 using SceneJsonUtility::JsonToVector3;
 using SceneJsonUtility::JsonToVector4;
@@ -248,7 +252,7 @@ void LoadParticleEmitterComponent(Entity* object, const nlohmann::json& componen
 	}
 	emitter->SetEnabled(componentJson.value("enabled", emitter->IsEnabled()));
 	const std::string groupName = componentJson.value("groupName", object->GetName());
-	const std::string textureFilePath = componentJson.value("textureFilePath", std::string("Resources/circle.png"));
+	const std::string textureFilePath = componentJson.value("textureFilePath", std::string("Resources/2d/Sprite/circle.png"));
 	const ParticleMeshType meshType =
 		static_cast<ParticleMeshType>(componentJson.value("meshType", static_cast<int>(emitter->GetMeshType())));
 
@@ -542,20 +546,20 @@ void LoadSphereColliderComponent(Entity* object, const nlohmann::json& component
 
 const std::array<ComponentSerializationRegistration, 10>& GetComponentSerializationRegistrations() {
 	// 独立Componentを追加するときは、保存キーと一対のコールバックをここへ登録する。
-	static const std::array<ComponentSerializationRegistration, 10> registrations = {{
+	static const std::array<ComponentSerializationRegistration, 10> kRegistrations = {{
 		// 生成時に付与される基本Componentは、古いJSONにキーがなくても既定値の復元処理を通す。
-		{&ComponentTypes::Sprite, &SaveSpriteComponent, &LoadSpriteComponent, true},
-		{&ComponentTypes::Text, &SaveTextComponent, &LoadTextComponent, true},
-		{&ComponentTypes::Camera, &SaveCameraComponent, &LoadCameraComponent, true},
-		{&ComponentTypes::Object3d, &SaveObject3dComponent, &LoadObject3dComponent, true},
-		{&ComponentTypes::ParticleEmitter, &SaveParticleEmitterComponent, &LoadParticleEmitterComponent, true},
-		{&ComponentTypes::EnemySpawnPoint, &SaveEnemySpawnPointComponent, &LoadEnemySpawnPointComponent, false},
-		{&ComponentTypes::PointLight, &SavePointLightComponent, &LoadPointLightComponent, false},
-		{&ComponentTypes::GlowBillboard, &SaveGlowBillboardComponent, &LoadGlowBillboardComponent, false},
-		{&ComponentTypes::OBBCollider, &SaveOBBColliderComponent, &LoadOBBColliderComponent, false},
-		{&ComponentTypes::SphereCollider, &SaveSphereColliderComponent, &LoadSphereColliderComponent, false}
+		{&ComponentTypes::kSprite, &SaveSpriteComponent, &LoadSpriteComponent, true},
+		{&ComponentTypes::kText, &SaveTextComponent, &LoadTextComponent, true},
+		{&ComponentTypes::kCamera, &SaveCameraComponent, &LoadCameraComponent, true},
+		{&ComponentTypes::kObject3d, &SaveObject3dComponent, &LoadObject3dComponent, true},
+		{&ComponentTypes::kParticleEmitter, &SaveParticleEmitterComponent, &LoadParticleEmitterComponent, true},
+		{&ComponentTypes::kEnemySpawnPoint, &SaveEnemySpawnPointComponent, &LoadEnemySpawnPointComponent, false},
+		{&ComponentTypes::kPointLight, &SavePointLightComponent, &LoadPointLightComponent, false},
+		{&ComponentTypes::kGlowBillboard, &SaveGlowBillboardComponent, &LoadGlowBillboardComponent, false},
+		{&ComponentTypes::kOBBCollider, &SaveOBBColliderComponent, &LoadOBBColliderComponent, false},
+		{&ComponentTypes::kSphereCollider, &SaveSphereColliderComponent, &LoadSphereColliderComponent, false}
 	}};
-	return registrations;
+	return kRegistrations;
 }
 }
 
@@ -660,6 +664,71 @@ void BaseScene::SaveEditorObjects() {
 /// <summary>
 /// JSONからエディタ配置オブジェクトを読み込みます。
 /// </summary>
+std::optional<BaseScene::WavePlaytestCamera> BaseScene::LoadWavePlaytestCamera(const std::string& stagePath) {
+	nlohmann::json root;
+	if (!SceneSerializer::Load(Utf8ToPath(stagePath), root).Succeeded()) {
+		return std::nullopt;
+	}
+	try {
+		const auto& objects = root.at("objects");
+		const auto findNamed = [&](const std::string& name) -> const nlohmann::json* {
+			if (!name.empty()) {
+				for (const auto& object : objects) {
+					if (object.value("name", std::string{}) == name) {
+						return &object;
+					}
+				}
+			}
+			return nullptr;
+		};
+		const nlohmann::json* player = nullptr;
+		for (const auto& object : objects) {
+			if (object.value("type", std::string{}) == "Player" &&
+			    object.value("player", nlohmann::json::object()).value("enabled", true)) {
+				player = &object;
+				break;
+			}
+		}
+		if (!player) {
+			return std::nullopt;
+		}
+		const auto* cameraObject = findNamed(root.value("activeCamera", std::string{}));
+		if (!cameraObject) {
+			cameraObject = player;
+		}
+		const auto transformVector = [](const nlohmann::json& object, const char* key) {
+			return JsonToVector3(object.value("transform", nlohmann::json::object()).value(key, nlohmann::json::array()), {});
+		};
+		const auto playerSettings = player->value("player", nlohmann::json::object());
+		const Vector3 playerSpawn = JsonToVector3(playerSettings.value("spawnPoint", nlohmann::json::array()),
+			transformVector(*player, "translate"));
+		const auto positionOf = [&](const nlohmann::json& object) {
+			return &object == player ? playerSpawn : transformVector(object, "translate");
+		};
+		const auto config = cameraObject->value("camera", nlohmann::json::object());
+		if (!config.value("enabled", true)) {
+			return std::nullopt;
+		}
+		const auto* followTarget = findNamed(config.value("followTarget", std::string{}));
+		WavePlaytestCamera camera;
+		const bool onPlayer = cameraObject == player;
+		const auto local = JsonToVector3(config.value("localOffset", nlohmann::json::array()), onPlayer ? camera.offset : Vector3{});
+		const auto position = followTarget
+			? positionOf(*followTarget) + JsonToVector3(config.value("followOffset", nlohmann::json::array()), {})
+			: positionOf(*cameraObject);
+		camera.offset = position + local - playerSpawn;
+		camera.rotation = config.value("overrideRotationEnabled", onPlayer)
+			? JsonToVector3(config.value("overrideRotation", nlohmann::json::array()), camera.rotation)
+			: transformVector(followTarget ? *followTarget : *cameraObject, "rotate");
+		camera.fovY = config.value("fovY", onPlayer ? camera.fovY : 0.45f);
+		camera.nearClip = config.value("nearClip", camera.nearClip);
+		camera.farClip = config.value("farClip", onPlayer ? camera.farClip : 100.0f);
+		return camera;
+	} catch (const nlohmann::json::exception&) {
+		return std::nullopt;
+	}
+}
+
 void BaseScene::LoadEditorObjects() {
 	const std::string filePath = GetSceneObjectFilePath();
 	nlohmann::json root;
@@ -669,6 +738,7 @@ void BaseScene::LoadEditorObjects() {
 
 	sceneObjects_.clear();
 	enemySpawnSystem_.Reset();
+	activeBossArena_.reset();
 	// ステージ再読み込みを新しい挑戦として扱い、前回の戦績をすべて破棄する。
 	gameplaySession_.Reset();
 	// シーン再読み込み時に前回挑戦の獲得額が引き継がれないよう初期化する。
@@ -709,15 +779,18 @@ void BaseScene::LoadEditorObjects() {
 	}
 
 	std::vector<nlohmann::json> flatObjects;
-	std::function<void(nlohmann::json, const std::string&)> collectObjects = [&](nlohmann::json objectJson, const std::string& parentName) {
-		if (!parentName.empty()) {
-			objectJson["parent"] = parentName;
-		}
+	std::function<void(const nlohmann::json&, const std::string&)> collectObjects =
+	    [&](const nlohmann::json& objectJson, const std::string& parentName) {
 		flatObjects.push_back(objectJson);
-		const std::string currentName = objectJson.value("name", "");
-		const nlohmann::json children = objectJson.value("children", nlohmann::json::array());
-		for (const auto& childJson : children) {
-			collectObjects(childJson, currentName);
+		if (!parentName.empty()) {
+			flatObjects.back()["parent"] = parentName;
+		}
+		const std::string currentName = flatObjects.back().value("name", "");
+		const auto children = objectJson.find("children");
+		if (children != objectJson.end()) {
+			for (const auto& childJson : *children) {
+				collectObjects(childJson, currentName);
+			}
 		}
 	};
 
@@ -897,7 +970,7 @@ void BaseScene::LoadEditorObjects() {
 				// 保存されたテクスチャを引き継がない。たとえば巫女のテクスチャを
 				// ドッペルゲンガーへ貼るとUVが一致せず、頭頂部が地肌のように見える。
 				if (typeName == "Player" && !playerTypeOverride_.empty() &&
-					registration.metadata == &ComponentTypes::Object3d) {
+					registration.metadata == &ComponentTypes::kObject3d) {
 					componentJson.erase("modelTextureFilePath");
 				}
 				registration.load(object, componentJson);
@@ -948,45 +1021,13 @@ std::string BaseScene::GetSceneObjectFilePath() const {
 /// 文字列からエディタ生成タイプへ変換します。
 /// </summary>
 BaseScene::EditorCreateType BaseScene::EditorCreateTypeFromName(const std::string& typeName) const {
-	if (typeName == "Object3dSphere") {
-		return EditorCreateType::Object3dSphere;
-	}
-	if (typeName == "Object3dCylinder") {
-		return EditorCreateType::Object3dCylinder;
-	}
-	if (typeName == "Object3dCylinderOpen") {
-		return EditorCreateType::Object3dCylinderOpen;
-	}
-	if (typeName == "Sprite") {
-		return EditorCreateType::Sprite;
-	}
-	if (typeName == "Text") {
-		return EditorCreateType::Text;
-	}
-	if (typeName == "LoadedModel" || typeName.starts_with("LoadedModel:")) {
-		return EditorCreateType::LoadedModel;
-	}
-	if (typeName == "AnimatedModel" || typeName.starts_with("AnimatedModel:")) {
-		return EditorCreateType::AnimatedModel;
-	}
-	if (typeName == "Camera") {
-		return EditorCreateType::Camera;
-	}
-	if (typeName == "PointLight") {
-		return EditorCreateType::PointLight;
-	}
-	if (typeName == "ParticleEmitter") {
-		return EditorCreateType::ParticleEmitter;
-	}
-	if (typeName == "Player") {
-		return EditorCreateType::Player;
-	}
-	if (typeName == "EnemySpawnPoint") {
-		return EditorCreateType::EnemySpawnPoint;
-	}
-	if (typeName == "Enemy") {
-		return EditorCreateType::Enemy;
+	for (const auto& entry : BaseSceneEditorGeometry::kEditorCreateTypes) {
+		if (typeName == entry.name || (!entry.modelPrefix.empty() && typeName.starts_with(entry.modelPrefix))) {
+			return entry.type;
+		}
 	}
 	return EditorCreateType::Empty;
 }
+
+} // namespace SVEngine
 

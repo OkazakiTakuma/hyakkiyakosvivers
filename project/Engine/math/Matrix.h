@@ -2,6 +2,8 @@
 #include"Vector.h"
 #include"Quaternion.h"
 
+namespace SVEngine {
+
 struct Matrix4x4 {
 	float m[4][4];
 	
@@ -101,7 +103,7 @@ Matrix4x4 MakeRotateXYZMatrix(const Vector3& radians);
 /// <param name="scale">拡大率を指定します。</param>
 /// <param name="rotate">回転量を指定します。</param>
 /// <param name="translate">位置を指定します。</param>
-Matrix4x4 MakeAffineMatrix(Vector3 scale, Vector3 rotate, Vector3 translate);
+Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Vector3& rotate, const Vector3& translate);
 /// <param name="matrix">計算に使用する行列を指定します。</param>
 Vector3 Transformation(const Vector3& vector, const Matrix4x4& matrix);
 /// <param name="near">近平面までの距離を指定します。</param>
@@ -128,3 +130,5 @@ Matrix4x4 MakePerspectiveFovMatrix(float fovY, float aspectRatio, float nearClip
 /// <param name="maxDepth">深度バッファの最大値を指定します。</param>
 /// <returns></returns>
 Matrix4x4 MakeViewportMatrix(float left, float top, float width, float height, float minDepth, float maxDepth);
+
+} // namespace SVEngine

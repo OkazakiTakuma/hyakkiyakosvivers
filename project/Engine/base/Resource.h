@@ -29,6 +29,8 @@
 
 
 
+namespace SVEngine {
+
 /// <summary>DirectXリソースの寿命をComPtrで共有管理する軽量ラッパーです。</summary>
 class ResourceObject  
 {  
@@ -46,4 +48,6 @@ private:
 	/// <summary>参照カウント付きで保持するGPUリソースです。</summary>
     Microsoft::WRL::ComPtr<ID3D12Resource> resource_;
 };
+
+} // namespace SVEngine
 

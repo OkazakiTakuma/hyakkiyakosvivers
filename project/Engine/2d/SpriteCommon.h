@@ -10,6 +10,8 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+namespace SVEngine {
+
 class SpriteCommon {
 public:
 	/// <summary>
@@ -57,7 +59,9 @@ private:
 
 private:
 	DirectXCommon* dxCommon_ = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_ = nullptr;
 	// ブレンドモードごとにパイプラインステートをキャッシュします。
-	std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>, kBlendCountblend> graphicsPipelineStates;
+	std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>, kBlendModeCount> graphicsPipelineStates_;
 };
+
+} // namespace SVEngine

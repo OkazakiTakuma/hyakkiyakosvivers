@@ -12,6 +12,8 @@
 #include <cmath>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>
 /// 共有インスタンスを取得します。
 /// </summary>
@@ -150,6 +152,15 @@ void PostEffect::CreateSrv() {
 	depthSrvDesc.Texture2D.MipLevels = 1;
 	dxCommon_->GetDevice()->CreateShaderResourceView(depthBuffer_.Get(), &depthSrvDesc, srvManager->GetCPUDescriptorHandle(depthSrvIndex_));
 	depthSrvHandleGPU_ = srvManager->GetGPUDescriptorHandle(depthSrvIndex_);
+
+	if (stencilSrvIndex_ == UINT32_MAX) {
+		stencilSrvIndex_ = srvManager->Allocate();
+	}
+	D3D12_SHADER_RESOURCE_VIEW_DESC stencilSrvDesc = depthSrvDesc;
+	stencilSrvDesc.Format = DXGI_FORMAT_X24_TYPELESS_G8_UINT;
+	stencilSrvDesc.Texture2D.PlaneSlice = 1;
+	dxCommon_->GetDevice()->CreateShaderResourceView(depthBuffer_.Get(), &stencilSrvDesc, srvManager->GetCPUDescriptorHandle(stencilSrvIndex_));
+	stencilSrvHandleGPU_ = srvManager->GetGPUDescriptorHandle(stencilSrvIndex_);
 }
 
 void PostEffect::CreateBloomResources() {
@@ -207,10 +218,10 @@ void PostEffect::CreateDissolveMask() {
 		return;
 	}
 
-	constexpr uint32_t maskSize = 256;
+	constexpr uint32_t kMaskSize = 256;
 	D3D12_RESOURCE_DESC textureDesc{};
-	textureDesc.Width = maskSize;
-	textureDesc.Height = maskSize;
+	textureDesc.Width = kMaskSize;
+	textureDesc.Height = kMaskSize;
 	textureDesc.MipLevels = 1;
 	textureDesc.DepthOrArraySize = 1;
 	textureDesc.Format = DXGI_FORMAT_R8_UNORM;
@@ -232,18 +243,18 @@ void PostEffect::CreateDissolveMask() {
 	);
 	assert(SUCCEEDED(hr));
 
-	std::vector<uint8_t> mask(maskSize * maskSize);
-	for (uint32_t y = 0; y < maskSize; ++y) {
-		for (uint32_t x = 0; x < maskSize; ++x) {
+	std::vector<uint8_t> mask(kMaskSize * kMaskSize);
+	for (uint32_t y = 0; y < kMaskSize; ++y) {
+		for (uint32_t x = 0; x < kMaskSize; ++x) {
 			const float wave = std::sin(static_cast<float>(x) * 0.13f) + std::sin(static_cast<float>(y) * 0.17f);
 			const uint32_t hash = (x * 1973u) ^ (y * 9277u) ^ ((x + y) * 26699u);
 			const float noise = static_cast<float>((hash ^ (hash >> 13)) & 0xffu) / 255.0f;
 			const float value = std::clamp((wave * 0.18f) + (noise * 0.82f), 0.0f, 1.0f);
-			mask[(y * maskSize) + x] = static_cast<uint8_t>(value * 255.0f);
+			mask[(y * kMaskSize) + x] = static_cast<uint8_t>(value * 255.0f);
 		}
 	}
 
-	hr = dissolveMaskResource_->WriteToSubresource(0, nullptr, mask.data(), maskSize, maskSize * maskSize);
+	hr = dissolveMaskResource_->WriteToSubresource(0, nullptr, mask.data(), kMaskSize, kMaskSize * kMaskSize);
 	assert(SUCCEEDED(hr));
 
 	SrvManager* srvManager = SrvManager::GetInstance();
@@ -261,7 +272,7 @@ void PostEffect::CreateDissolveMask() {
 }
 
 void PostEffect::CreateFogNoiseTexture() {
-	static constexpr const char* kFogNoiseTexturePath = "Resources/Texture/fog_noise.png";
+	static constexpr const char* kFogNoiseTexturePath = "Resources/2d/Sprite/Fog/fog_noise.png";
 	TextureManager* textureManager = TextureManager::GetInstance();
 	const bool loaded = textureManager->LoadTexture(kFogNoiseTexturePath);
 	assert(loaded);
@@ -319,7 +330,7 @@ void PostEffect::CreateFogResources() {
 /// RootSignature を作成し、利用できる状態にします。
 /// </summary>
 void PostEffect::CreateRootSignature() {
-	D3D12_DESCRIPTOR_RANGE descriptorRanges[5] = {};
+	D3D12_DESCRIPTOR_RANGE descriptorRanges[6] = {};
 	for (uint32_t index = 0; index < _countof(descriptorRanges); ++index) {
 		descriptorRanges[index].BaseShaderRegister = index;
 		descriptorRanges[index].NumDescriptors = 1;
@@ -327,7 +338,7 @@ void PostEffect::CreateRootSignature() {
 		descriptorRanges[index].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 	}
 
-	D3D12_ROOT_PARAMETER rootParameters[6] = {};
+	D3D12_ROOT_PARAMETER rootParameters[7] = {};
 
 	rootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 	rootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
@@ -359,6 +370,11 @@ void PostEffect::CreateRootSignature() {
 	rootParameters[5].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 	rootParameters[5].DescriptorTable.pDescriptorRanges = &descriptorRanges[4];
 	rootParameters[5].DescriptorTable.NumDescriptorRanges = 1;
+
+	rootParameters[6].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+	rootParameters[6].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+	rootParameters[6].DescriptorTable.pDescriptorRanges = &descriptorRanges[5];
+	rootParameters[6].DescriptorTable.NumDescriptorRanges = 1;
 
 	D3D12_STATIC_SAMPLER_DESC staticSamplers[1] = {};
 	staticSamplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
@@ -624,6 +640,9 @@ void PostEffect::ApplySettingsToBuffer() {
 	colorData_->outlineColor[1] = outlineColor_[1];
 	colorData_->outlineColor[2] = outlineColor_[2];
 	colorData_->outlineColor[3] = outlineColor_[3];
+	std::copy(playerOutlineColor_.begin(), playerOutlineColor_.end(), colorData_->playerOutlineColor);
+	std::copy(enemyOutlineColor_.begin(), enemyOutlineColor_.end(), colorData_->enemyOutlineColor);
+	std::copy(dropOutlineColor_.begin(), dropOutlineColor_.end(), colorData_->dropOutlineColor);
 	colorData_->dissolveEdgeColor[0] = dissolveEdgeColor_[0];
 	colorData_->dissolveEdgeColor[1] = dissolveEdgeColor_[1];
 	colorData_->dissolveEdgeColor[2] = dissolveEdgeColor_[2];
@@ -812,7 +831,7 @@ void PostEffect::PreDrawScene() {
 
 	const float clearColor[] = {0.1f, 0.25f, 0.5f, 1.0f};
 	commandList->ClearRenderTargetView(rtvHandle, clearColor, 0, nullptr);
-	commandList->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
+	commandList->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, nullptr);
 
 	D3D12_VIEWPORT viewport{};
 	viewport.Width = static_cast<float>(renderWidth_);
@@ -986,6 +1005,7 @@ void PostEffect::Draw() {
 	commandList->SetGraphicsRootDescriptorTable(3, dissolveMaskSrvHandleGPU_);
 	commandList->SetGraphicsRootDescriptorTable(4, bloomSrvHandlesGPU_[0]);
 	commandList->SetGraphicsRootDescriptorTable(5, fogSrvHandleGPU_);
+	commandList->SetGraphicsRootDescriptorTable(6, stencilSrvHandleGPU_);
 
 	commandList->DrawInstanced(3, 1, 0, 0);
 }
@@ -1089,7 +1109,10 @@ void PostEffect::DrawImGui() {
 			ImGui::BeginDisabled();
 		}
 		ImGui::TextDisabled("深度を使う輪郭線（しきい値が低いほど輪郭が増えます）");
-		ImGui::ColorEdit4("Outline Color", outlineColor_);
+		ImGui::ColorEdit4("共通の輪郭線色", outlineColor_);
+		ImGui::ColorEdit4("プレイヤーとその攻撃", playerOutlineColor_.data());
+		ImGui::ColorEdit4("敵とその攻撃", enemyOutlineColor_.data());
+		ImGui::ColorEdit4("ドロップアイテム", dropOutlineColor_.data());
 		ImGui::SliderFloat("輪郭線の強度", &outlineStrength_, 0.0f, 2.0f);
 		ImGui::SliderFloat("輪郭線のしきい値", &outlineThreshold_, 0.001f, 0.5f, "%.3f");
 		ImGui::SliderFloat("輪郭線の太さ", &outlineThickness_, 1.0f, 8.0f, "%.1f px");
@@ -1099,9 +1122,12 @@ void PostEffect::DrawImGui() {
 			outlineColor_[1] = 0.0f;
 			outlineColor_[2] = 0.0f;
 			outlineColor_[3] = 1.0f;
+			playerOutlineColor_ = kPlayerOutlineColor;
+			enemyOutlineColor_ = kEnemyOutlineColor;
+			dropOutlineColor_ = kDropOutlineColor;
 			outlineStrength_ = 1.0f;
 			outlineThreshold_ = 0.05f;
-			outlineThickness_ = 2.0f;
+			outlineThickness_ = 1.0f;
 		}
 		if (!enableOutline_) {
 			ImGui::EndDisabled();
@@ -1227,3 +1253,5 @@ void PostEffect::Finalize() {
 	fogPipelineState_.Reset();
 	colorBuffer_.Reset();
 }
+
+} // namespace SVEngine

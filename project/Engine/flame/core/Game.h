@@ -6,6 +6,8 @@
 #include "SceneManager.h"
 #include <memory>
 
+namespace SVEngine {
+
 class Game : public FlameWork {
 public:
 	/// <summary>
@@ -25,10 +27,12 @@ public:
 	/// </summary>
 	void Finalize() override;
 private:
-	std::unique_ptr<Camera> camera = nullptr;
-	std::unique_ptr<AbstractSceneFactory> sceneFactory = nullptr;
-	std::unique_ptr<SceneManager> sceneManager = nullptr;
+	std::unique_ptr<Camera> camera_ = nullptr;
+	std::unique_ptr<AbstractSceneFactory> sceneFactory_ = nullptr;
+	std::unique_ptr<SceneManager> sceneManager_ = nullptr;
 	std::unique_ptr<Entity> recordingIndicator_ = nullptr;
 
 };
+
+} // namespace SVEngine
 

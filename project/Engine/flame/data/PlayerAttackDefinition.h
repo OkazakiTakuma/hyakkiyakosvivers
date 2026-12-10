@@ -6,6 +6,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>攻撃1種類の特定レベルにおける発射・威力設定です。</summary>
 struct PlayerAttackLevelStats {
 	/// <summary>JSON内で識別する1～5またはsuperのレベル名です。</summary>
@@ -64,3 +66,5 @@ struct PlayerAttackStats {
 
 /// <summary>攻撃名からロード済み定義を検索するためのコレクションです。</summary>
 using PlayerAttackDefinitions = std::unordered_map<std::string, PlayerAttackStats>;
+
+} // namespace SVEngine

@@ -1,5 +1,4 @@
 #pragma once
-#include "Audio.h"
 #include "camera/Camera.h"
 #include "camera/CameraComponent.h"
 #include "components/Enemy/EnemyComponent.h"
@@ -53,9 +52,12 @@
 #include "helpers/CollisionSpatialGrid.h"
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 class SceneManager;
+
+namespace SVEngine {
 
 /// <summary>
 /// シーン内オブジェクトの所有、実行時更新、衝突処理、シリアライズ、エディタ操作を統括します。
@@ -117,6 +119,8 @@ public:
 	virtual void SetSceneManager(SceneManager* manager) { sceneManager_ = manager; }
 	/// SceneManagerが共通描画するパーティクルの表示可否を返します。
 	virtual bool IsParticleRenderingEnabled() const { return true; }
+	/// <summary>シーン固有の草を環境と戦闘オブジェクトの間に描画します。</summary>
+	virtual bool DrawsGrassBetweenSceneLayers() const { return false; }
 	void SetSceneName(const std::string& sceneName) { sceneName_ = sceneName; }
 	/// <summary>
 	/// シーン名から決まる既定の配置JSONではなく、指定した配置JSONを使用します。
@@ -151,6 +155,8 @@ protected:
 		const EnemyWaveMember* waveMember = nullptr);
 	Entity* CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest& request);
 	void BeginRuntimeBossEncounter(const Entity& boss);
+	void StartBossEncounter(const EnemySpawnPointComponent::BossEncounterSettings& settings, Entity* player);
+	bool HasRuntimeBossEncounter() const { return enemySpawnSystem_.HasBossEncounter(); }
 	Entity* FindObjectByName(const std::string& name) const;
 	/// <summary>シーン内で最初に見つかった有効なプレイヤーを返します。</summary>
 	PlayerComponent* FindActivePlayer() const;
@@ -174,7 +180,7 @@ protected:
 	}
 
 private:
-	friend class SceneManager;
+	friend class ::SceneManager;
 	/// <summary>シーン内オブジェクトの更新と当たり判定を行います。</summary>
 	void UpdateSceneObjects();
 	/// <summary>エディタ用のカメラ操作とオブジェクト選択を更新します。</summary>
@@ -184,12 +190,25 @@ private:
 	/// <summary>シーン内オブジェクトの2D描画を行います。</summary>
 	void DrawSceneObjects2D();
 	/// <summary>シーン内オブジェクトの3D描画を行います。</summary>
-	void DrawSceneObjects3D();
+	enum class SceneDrawLayer { All, Environment, Combat };
+	void DrawSceneObjects3D(SceneDrawLayer layer = SceneDrawLayer::All);
 	/// <summary>影を有効にした3Dオブジェクトを影生成パスへ描画します。</summary>
 	void DrawSceneObjectShadowMaps();
 	/// <summary>エディタ用ImGuiウィンドウを描画します。</summary>
 	void DrawEditorImGui();
 	void OpenEnemyWaveEditor();
+	struct WavePlaytestCamera {
+		Vector3 offset{0.0f, 15.0f, 0.0f};
+		Vector3 rotation{MathConstants::kPi * 0.5f, 0.0f, 0.0f};
+		float fovY = 0.75f;
+		float nearClip = 0.1f;
+		float farClip = 1000.0f;
+	};
+	std::optional<WavePlaytestCamera> GetWavePlaytestCamera() const;
+	static std::optional<WavePlaytestCamera> LoadWavePlaytestCamera(const std::string& stagePath);
+	void InitializeWavePlaytest(const EnemyWave& wave, const std::string& playerType,
+		const WavePlaytestCamera& cameraSettings, bool editPlacement);
+	void SyncWavePlacementEnemies(const EnemyWave& wave, Entity* player);
 	/// <summary>エディタで配置したオブジェクト情報をJSONへ保存します。</summary>
 	void SaveEditorObjects();
 	/// <summary>JSONからエディタ配置オブジェクトを読み込みます。</summary>
@@ -226,6 +245,7 @@ private:
 /// </summary>
 	void DrawEditorHierarchy();
 	void DrawEditorProjectAssets();
+	void UpdateStageAssetDragPreview();
 	void HandleGameViewAssetDrop();
 	void DrawEditorCameraSelector();
 /// <summary>
@@ -302,6 +322,14 @@ private:
 	void ResolveEnemySpawnPointLinks();
 	void ResolveEnemyLinks();
 	void UpdateEnemySpawning();
+	/// <summary>生成したステージボスを専用カメラ、落下動作、警告表示で登場させます。</summary>
+	void BeginBossEntrancePresentation(Entity& boss, Entity* player);
+	/// <summary>停止中の実時間でボス登場演出だけを進めます。</summary>
+	void UpdateBossEntrancePresentation();
+	/// <summary>ボス登場中の地面衝撃リングを3D空間へ描画します。</summary>
+	void DrawBossEntranceWorldEffect();
+	/// <summary>ボス登場中のレターボックスと警告表示を描画します。</summary>
+	void DrawBossEntrancePresentation2D();
 	/// <summary>ボス戦中だけ存在する、地形1枚分の閉鎖壁を生成します。</summary>
 	void CreateBossArenaWalls(const EnemySpawnPointComponent::BossEncounterSettings& settings);
 	/// <summary>ボス撃破を検知したら実行時アリーナ壁を取り除きます。</summary>
@@ -332,6 +360,8 @@ private:
 	/// <summary>購入済みの場合、通常レベルアップ候補を1回だけ再抽選します。</summary>
 	void RerollLevelUpChoices();
 	void ApplyLevelUpChoice(int choiceIndex);
+	static void UpgradeOwnedEquipment(PlayerStats& stats, const LevelUpChoice& choice, bool enableSlot);
+	static void ApplyEquipmentStats(PlayerComponent& player, const PlayerStats& stats);
 	void EnsureLevelUpSelectionSprites();
 	void DrawLevelUpSelection2D();
 	void EnsureBossRewardPresentationSprites();
@@ -356,6 +386,7 @@ bool TrySetObjectParent(Entity* child, const std::string& parentName);
 /// </summary>
 	std::string MakeUniqueObjectName(const std::string& baseName) const;
 	Entity* CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& request);
+	Entity* CreateRuntimeBossShadow(const EnemyShotRequest& request);
 	Entity* CreateRuntimeExperience(const EnemyStats& enemyStats, const Vector3& position, Entity* target);
 	Entity* CreateRuntimeItemDrop(ItemDropType type, const Vector3& position, Entity* target, float healAmount = 0.0f, int moneyAmount = 0);
 	/// <summary>指定回数の強化を内包したボス報酬を1個だけ生成します。</summary>
@@ -376,14 +407,37 @@ bool TrySetObjectParent(Entity* child, const std::string& parentName);
 	std::string playerTypeOverride_;
 	/// <summary>シーン内Entityの所有と共通更新・描画を担当します。</summary>
 	SceneWorld sceneObjects_;
+	struct WavePlacementEnemy {
+		Entity* object;
+		std::string type;
+		float defaultSize;
+	};
+	std::vector<WavePlacementEnemy> wavePlacementEnemies_;
+	std::optional<Camera> wavePlacementCamera_;
+	int wavePlacementDraggedIndex_ = -1;
+	Vector3 wavePlacementDragOffset_{};
+	bool wavePlacementDragRecorded_ = false;
 	/// <summary>空間分割を用いた衝突候補抽出と戦闘命中処理を担当します。</summary>
 	CombatSystem combatSystem_;
 	/// <summary>通常敵・ボスの生成要求と、ボス戦終了条件を管理します。</summary>
 	EnemySpawnSystem enemySpawnSystem_;
+	std::optional<EnemySpawnPointComponent::BossEncounterSettings> activeBossArena_;
 	/// <summary>敵撃破時の経験値・アイテム・ボス報酬の抽選を担当します。</summary>
 	LootDropService lootDropService_;
 	/// <summary>今回のプレイに属するモード・戦績・クリア状態の所有者です。</summary>
 	GameplaySession gameplaySession_;
+	struct BossEntrancePresentation {
+		bool active = false;
+		std::string bossObjectName;
+		std::string playerObjectName;
+		float elapsedSeconds = 0.0f;
+		float cameraFovY = 0.45f;
+		EulerTransform finalTransform{};
+	};
+	BossEntrancePresentation bossEntrancePresentation_;
+	std::unique_ptr<Sprite> bossEntranceBarSprite_;
+	std::unique_ptr<Sprite> bossEntranceAccentSprite_;
+	std::unique_ptr<Entity> bossEntranceTitleTextObject_;
 	struct DamageNumberPopup {
 		std::unique_ptr<Entity> textObject;
 		Vector3 worldPosition{};
@@ -416,6 +470,10 @@ bool TrySetObjectParent(Entity* child, const std::string& parentName);
 	bool isPlayerAttackCacheLoaded_ = false;
 	bool isGizmoEnabled_ = true;
 	int gizmoOperationIndex_ = 0;
+	/// <summary>Stageモデルをドラッグ中、確定前の見た目と配置位置を示す一時オブジェクトです。</summary>
+	std::unique_ptr<Entity> stageAssetPreview_;
+	std::string stageAssetPreviewPath_;
+	bool stageAssetPreviewVisible_ = false;
 	/// <summary>エディタの選択対象とアクティブカメラ指定を管理します。</summary>
 	SceneEditorState sceneEditorState_;
 	/// <summary>エディタ用SkyBoxのリソースと編集状態を管理します。</summary>
@@ -453,11 +511,13 @@ bool TrySetObjectParent(Entity* child, const std::string& parentName);
 	std::unique_ptr<Sprite> bossRewardChestFrontSprite_;
 	std::unique_ptr<Sprite> bossRewardChestLidSprite_;
 	std::array<std::unique_ptr<Sprite>, 16> bossRewardBurstSprites_;
-	std::array<std::unique_ptr<Sprite>, 5> bossRewardIconBackSprites_;
-	std::array<std::unique_ptr<Sprite>, 5> bossRewardIconSprites_;
+	std::array<std::unique_ptr<Sprite>, BossRewardSettings::kQuintupleRewardCount> bossRewardIconBackSprites_;
+	std::array<std::unique_ptr<Sprite>, BossRewardSettings::kQuintupleRewardCount> bossRewardIconSprites_;
 	std::unique_ptr<Entity> bossRewardTitleTextObject_;
 	std::unique_ptr<Entity> bossRewardMoneyTextObject_;
 	std::unique_ptr<Entity> bossRewardInstructionTextObject_;
 	Camera* fallbackCamera_ = nullptr;
 };
+
+} // namespace SVEngine
 

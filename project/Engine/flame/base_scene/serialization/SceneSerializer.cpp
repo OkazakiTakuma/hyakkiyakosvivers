@@ -5,6 +5,8 @@
 #include <fstream>
 #include <utility>
 
+namespace SVEngine {
+
 namespace {
 // objectOverridesは名前で対象を指定するため、childrenも含めて深さ優先で検索する。
 bool ApplyObjectOverride(nlohmann::json& objects, const nlohmann::json& objectOverride) {
@@ -116,3 +118,5 @@ SceneSerializationResult SceneSerializer::Save(
 	}
 	return {};
 }
+
+} // namespace SVEngine

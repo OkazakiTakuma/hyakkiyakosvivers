@@ -1,6 +1,7 @@
 #pragma once
 #include "core/AbstractSceneFactory.h"
 #include "base_scene/StageResultData.h"
+#include "data/EnemyWaveData.h"
 #include "DemoDirector.h"
 #include "GameProgress.h"
 #include "StageUnlockCatalog.h"
@@ -8,14 +9,17 @@
 
 #include <memory>
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
+namespace SVEngine {
 class BaseScene;
 class Camera;
 class Entity;
 class Sprite;
 struct PlayerStats;
+} // namespace SVEngine
 
 /// <summary>シーン切り替え時に使用する画面演出です。</summary>
 enum class SceneTransitionType {
@@ -33,7 +37,7 @@ struct SceneTransitionSettings {
 	SceneTransitionType type = SceneTransitionType::Fade; ///< ChangeSceneで使用する既定パターンです。
 	float outDuration = 0.35f;                            ///< 現在のシーンを覆い切るまでの秒数です。
 	float inDuration = 0.35f;                             ///< 新しいシーンを表示し切るまでの秒数です。
-	Vector4 color = {0.0f, 0.0f, 0.0f, 1.0f};            ///< 遷移オーバーレイのRGBA色です。
+	SVEngine::Vector4 color = {0.0f, 0.0f, 0.0f, 1.0f};            ///< 遷移オーバーレイのRGBA色です。
 };
 
 /// <summary>
@@ -73,6 +77,7 @@ public:
 	bool IsTransitioning() const { return transitionPhase_ != TransitionPhase::Idle; }
 	/// <summary>現在表示中のシーン名を返します。</summary>
 	const std::string& GetCurrentSceneName() const { return currentSceneName_; }
+	bool IsDebugBattleActive() const { return currentSceneName_ == "DEBUG_BATTLE"; }
 	/// <summary>選択画面で決定したプレイヤータイプを、ゲームプレイ生成時まで保持します。</summary>
 	void SetSelectedPlayerTypeName(const std::string& playerTypeName) { selectedPlayerTypeName_ = playerTypeName; }
 	/// <summary>現在選択されているプレイヤータイプ名を返します。</summary>
@@ -101,12 +106,16 @@ public:
 	void DrawShadowMap();
 	void DrawEditorImGui();
 
-	void SetSceneFactory(AbstractSceneFactory* factory) { sceneFactory_ = factory; }
-	void SetFallbackCamera(Camera* camera) { fallbackCamera_ = camera; }
+	void SetSceneFactory(SVEngine::AbstractSceneFactory* factory) { sceneFactory_ = factory; }
+	void SetFallbackCamera(SVEngine::Camera* camera) { fallbackCamera_ = camera; }
 	void SetScenePlaying(bool isPlaying) { isScenePlaying_ = isPlaying; }
 	bool IsScenePlaying() const { return isScenePlaying_; }
 	/// <summary>F1で開始した自動デモが実行中かどうかを返します。</summary>
 	bool IsDemoPlayActive() const { return demoDirector_.IsActive(); }
+	bool RequestWavePlaytest(SVEngine::EnemyWave& wave);
+	bool IsWavePlaytestActive() const { return suspendedPlaytestScene_ != nullptr; }
+	bool IsWavePlacementEditing() const { return IsWavePlaytestActive() && wavePlacementEditing_; }
+	void RequestWavePlaytestMode(bool editPlacement);
 	void RequestFrameStep() { isFrameStepRequested_ = true; }
 	/// <summary>シーン遷移中でなければ、現在の配置JSONからシーンを再構築します。</summary>
 	bool ReloadCurrentSceneJson();
@@ -115,6 +124,7 @@ public:
 	void RefreshGameplayStagePatterns();
 	void SetSelectedGameplayStageId(const std::string& stageId);
 	const std::string& GetSelectedGameplayStageId() const { return selectedGameplayStageId_; }
+	const std::string& GetActiveGameplayStageId() const { return activeGameplayStageId_; }
 	/// <summary>内部ステージIDをプレイヤー向けの表示名へ変換します。</summary>
 	std::string GetGameplayStageDisplayName(const std::string& stageId) const;
 	const std::vector<std::string>& GetGameplayStageIds() const { return gameplayStageIds_; }
@@ -127,9 +137,9 @@ public:
 	/// <summary>ステージクリアに応じて次のステージを開放し、進行データへ保存します。</summary>
 	void RecordGameplayStageClear(const std::string& stageId);
 	/// <summary>ゲームプレイ終了時の戦績をシーン遷移後まで保持します。</summary>
-	void SetStageResultData(const StageResultData& resultData) { stageResultData_ = resultData; }
+	void SetStageResultData(const SVEngine::StageResultData& resultData) { stageResultData_ = resultData; }
 	/// <summary>最後に確定した戦績を返します。</summary>
-	const StageResultData& GetStageResultData() const { return stageResultData_; }
+	const SVEngine::StageResultData& GetStageResultData() const { return stageResultData_; }
 	/// <summary>全シーンで共有する現在の所持金を返します。</summary>
 	int GetMoney() const { return gameProgress_.GetMoney(); }
 	/// <summary>保存済みのゲーム進行と実行中の進行状態を初期状態へ戻します。</summary>
@@ -153,7 +163,7 @@ public:
 	/// <summary>全体強化倍率を適用したステージ獲得Gを返します。</summary>
 	int ApplyGlobalGoldBonus(int baseAmount) const;
 	/// <summary>基礎定義を変更せず、購入レベルからプレイヤーの実効能力を計算します。</summary>
-	PlayerStats ApplyGlobalShopStatUpgrades(const PlayerStats& stats) const;
+	SVEngine::PlayerStats ApplyGlobalShopStatUpgrades(const SVEngine::PlayerStats& stats) const;
 
 private:
 	/// <summary>
@@ -168,6 +178,8 @@ private:
 	void UpdateTransition();
 	/// <summary>F1入力とステージ2の自動デモの再上映を処理します。</summary>
 	void UpdateDemoPlay();
+	bool UpdateWavePlaytest();
+	void EndWavePlaytest();
 	/// <summary>デモ再生中であることと停止操作を、全シーン共通の最前面へ表示します。</summary>
 	void DrawDemoPlayGuide();
 	/// <summary>選択中のパターンに従って最前面の遷移オーバーレイを描画します。</summary>
@@ -175,7 +187,7 @@ private:
 	/// <summary>共有する単色スプライトの1枚を、指定矩形へ配置して描画します。</summary>
 	void SetTransitionSpriteRect(size_t index, float x, float y, float width, float height, float alpha);
 	std::string GetGameplayStageJsonPath(const std::string& stageId) const;
-	void ApplyGameplayStagePath(BaseScene* scene, const std::string& stageId) const;
+	void ApplyGameplayStagePath(SVEngine::BaseScene* scene, const std::string& stageId) const;
 	/// <summary>所持金とショップ購入レベルを進行データJSONから読み込みます。</summary>
 	void LoadGameProgress();
 	/// <summary>所持金とショップ購入レベルを進行データJSONへ書き込みます。</summary>
@@ -187,19 +199,30 @@ private:
 	bool IsValidGameplayStageId(const std::string& stageId) const;
 	int FindGameplayStageIndex(const std::string& stageId) const;
 
-	std::unique_ptr<BaseScene> scene_ = nullptr;
-	std::unique_ptr<BaseScene> nextScene_ = nullptr;
+	std::unique_ptr<SVEngine::BaseScene> scene_ = nullptr;
+	std::unique_ptr<SVEngine::BaseScene> nextScene_ = nullptr;
+	std::unique_ptr<SVEngine::BaseScene> suspendedPlaytestScene_;
+	SVEngine::EnemyWave* wavePlaytestDraft_ = nullptr; // ウェーブエディターが保持する下書き
+	std::optional<bool> requestedWavePlacementMode_;
+	std::optional<SVEngine::Vector3> lastWavePlacementCameraPosition_;
+	bool wavePlacementEditing_ = false;
+	std::string sceneNameBeforePlaytest_;
+	bool wavePlaytestExitRequested_ = false;
+	bool wasScenePlayingBeforePlaytest_ = false;
+	bool wasGamePausedBeforePlaytest_ = false;
+	float timeScaleBeforePlaytest_ = 1.0f;
+	float radialBlurBeforePlaytest_ = 0.0f;
 	/// <summary>HorizontalBarsで使用する横帯の数であり、共有スプライトの最大数です。</summary>
 	static constexpr size_t kTransitionSpriteCount = 8;
 	/// <summary>実行時生成した1px白テクスチャを拡大して描く遷移用スプライトです。</summary>
-	std::array<std::unique_ptr<Sprite>, kTransitionSpriteCount> transitionSprites_{};
+	std::array<std::unique_ptr<SVEngine::Sprite>, kTransitionSpriteCount> transitionSprites_{};
 	/// <summary>デモ再生中の操作案内を読みやすくする半透明パネルです。</summary>
-	std::unique_ptr<Sprite> demoGuideBackgroundSprite_;
+	std::unique_ptr<SVEngine::Sprite> demoGuideBackgroundSprite_;
 	/// <summary>デモ再生中に全シーンで表示するF1停止案内です。</summary>
-	std::unique_ptr<Entity> demoGuideTextObject_;
+	std::unique_ptr<SVEngine::Entity> demoGuideTextObject_;
 	/// <summary>ゲーム画面で、現在発生中のパーティクルと使用箇所を説明します。</summary>
-	std::unique_ptr<Entity> demoParticleGuideTextObject_;
-	std::unique_ptr<Sprite> demoParticleGuideBackgroundSprite_;
+	std::unique_ptr<SVEngine::Entity> demoParticleGuideTextObject_;
+	std::unique_ptr<SVEngine::Sprite> demoParticleGuideBackgroundSprite_;
 	TransitionPhase transitionPhase_ = TransitionPhase::Idle;
 	SceneTransitionSettings transitionSettings_{};
 	/// <summary>遷移開始時に確定し、途中の設定変更によるパターン切り替わりを防ぎます。</summary>
@@ -216,9 +239,10 @@ private:
 	float transitionCoverage_ = 0.0f;
 	/// <summary>新シーンを白で隠したまま先に描画する準備フレーム数です。</summary>
 	uint32_t transitionInWarmupFrames_ = 0;
-	AbstractSceneFactory* sceneFactory_ = nullptr;
-	Camera* fallbackCamera_ = nullptr;
+	SVEngine::AbstractSceneFactory* sceneFactory_ = nullptr;
+	SVEngine::Camera* fallbackCamera_ = nullptr;
 	std::string currentSceneName_ = "None";
+	bool audioEditorOpen_ = false;
 	std::string nextSceneName_ = "None";
 	int selectedSceneIndex_ = 0;
 	bool isScenePlaying_ = true;
@@ -236,7 +260,7 @@ private:
 	std::array<char, 64> newGameplayStageIdBuffer_{};
 	std::string gameplayStageMessage_;
 	/// <summary>GamePlaySceneからResultSceneへ受け渡す戦績のスナップショットです。</summary>
-	StageResultData stageResultData_;
+	SVEngine::StageResultData stageResultData_;
 	/// <summary>遷移状態から分離した所持金・永続強化の正本です。</summary>
 	GameProgress gameProgress_;
 	/// <summary>進行状態とは分離した、ステージ・キャラクター開放条件の正本です。</summary>

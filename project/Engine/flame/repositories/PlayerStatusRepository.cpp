@@ -15,50 +15,43 @@
 #include <iomanip>
 #include <utility>
 
+namespace SVEngine {
+
 std::vector<std::string> GetPlayerStatusItemLevels() {
 	// ステータスアップアイテムは固定でLv1～Lv5を扱う。
-	return {"1", "2", "3", "4", "5"};
+	std::vector<std::string> levels;
+	for (int level = PlayerStatusItemStats::kFirstLevel; level <= PlayerStatusItemStats::kMaxLevel; ++level) {
+		levels.push_back(std::to_string(level));
+	}
+	return levels;
+}
+
+namespace {
+struct TypeName {
+	PlayerStatusItemType type;
+	const char* name;
+};
+constexpr TypeName kTypeNames[] = {
+	{PlayerStatusItemType::Attack, "Attack"},
+	{PlayerStatusItemType::Health, "HP"},
+	{PlayerStatusItemType::AttackSpeed, "AttackSpeed"},
+	{PlayerStatusItemType::Speed, "Speed"},
+	{PlayerStatusItemType::Defense, "Defense"},
+	{PlayerStatusItemType::AttackSize, "AttackSize"},
+	{PlayerStatusItemType::Experience, "Experience"},
+};
 }
 
 const char* PlayerStatusItemTypeToName(PlayerStatusItemType type) {
-	// JSONへ保存する文字列は、インスペクター表示名と同じ英語名に統一する。
-	switch (type) {
-	case PlayerStatusItemType::Attack:
-		return "Attack";
-	case PlayerStatusItemType::Health:
-		return "HP";
-	case PlayerStatusItemType::AttackSpeed:
-		return "AttackSpeed";
-	case PlayerStatusItemType::Speed:
-		return "Speed";
-	case PlayerStatusItemType::Defense:
-		return "Defense";
-	case PlayerStatusItemType::AttackSize:
-		return "AttackSize";
-	case PlayerStatusItemType::Experience:
-		return "Experience";
+	for (const auto& entry : kTypeNames) {
+		if (entry.type == type) return entry.name;
 	}
 	return "Attack";
 }
 
-PlayerStatusItemType PlayerStatusItemTypeFromName(const std::string& typeName) {
-	if (typeName == "HP") {
-		return PlayerStatusItemType::Health;
-	}
-	if (typeName == "AttackSpeed") {
-		return PlayerStatusItemType::AttackSpeed;
-	}
-	if (typeName == "Speed") {
-		return PlayerStatusItemType::Speed;
-	}
-	if (typeName == "Defense") {
-		return PlayerStatusItemType::Defense;
-	}
-	if (typeName == "AttackSize") {
-		return PlayerStatusItemType::AttackSize;
-	}
-	if (typeName == "Experience") {
-		return PlayerStatusItemType::Experience;
+PlayerStatusItemType PlayerStatusItemTypeFromName(const std::string& name) {
+	for (const auto& entry : kTypeNames) {
+		if (name == entry.name) return entry.type;
 	}
 	return PlayerStatusItemType::Attack;
 }
@@ -189,8 +182,9 @@ void SavePlayerStatusItemStats(const std::string& itemName, const PlayerStatusIt
 
 int PlayerStatusSlotLevelToIndex(const std::string& level) {
 	// 文字列レベルを0始まりの配列添字へ変換し、範囲外はLv1～Lv5へ丸める。
-	const int parsedLevel = (std::max)(1, std::atoi(level.c_str()));
-	return (std::min)(4, parsedLevel - 1);
+	const int parsedLevel = std::clamp(std::atoi(level.c_str()),
+		PlayerStatusItemStats::kFirstLevel, PlayerStatusItemStats::kMaxLevel);
+	return parsedLevel - PlayerStatusItemStats::kFirstLevel;
 }
 
 PlayerStats MakeDefaultPlayerStats() {
@@ -717,3 +711,5 @@ bool DeletePlayerStats(const std::string& playerTypeName) {
 	root.erase(playerTypeName);
 	return SavePlayerStatusRoot(root);
 }
+
+} // namespace SVEngine

@@ -1,4 +1,5 @@
 #include "ResultScene.h"
+#include "AudioManager.h"
 
 #include "SceneManager.h"
 #include "helpers/SceneUiUtility.h"
@@ -11,13 +12,15 @@
 #include <sstream>
 #include <Xinput.h>
 
+using namespace SVEngine;
+
 namespace {
 using SceneUiUtility::CreateColorSprite;
 using SceneUiUtility::CreateTextObject;
 using SceneUiUtility::DrawColorSprite;
 using SceneUiUtility::DrawRotatedColorSprite;
 
-constexpr const char* kResultFogTexturePath = "Resources/Texture/fog_transition.png";
+constexpr const char* kResultFogTexturePath = "Resources/2d/Sprite/Fog/fog_transition.png";
 
 float Saturate(float value) {
 	return (std::clamp)(value, 0.0f, 1.0f);
@@ -107,6 +110,7 @@ void ResultScene::Update() {
 	// A系入力はステージ再選択、Y/Rは同条件で再挑戦、B/Qはタイトルへ戻る。
 	if (input->TriggerKey(DIK_SPACE) || input->TriggerKey(DIK_RETURN) ||
 	    input->TriggerGamepadButton(XINPUT_GAMEPAD_A)) {
+		AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
 		sceneManager_->ChangeScene("STAGE_SELECT");
 		return;
 	}

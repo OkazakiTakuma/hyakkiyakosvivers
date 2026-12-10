@@ -4,6 +4,8 @@
 #include <cassert>
 #include <optional>
 
+namespace SVEngine {
+
 namespace {
 
 Matrix4x4 MakeQuaternionAffineMatrix(
@@ -15,8 +17,8 @@ Matrix4x4 MakeQuaternionAffineMatrix(
 	    MakeTranslateMatrix(translation));
 }
 
-Vector3 Interpolate(const std::vector<KeyframeVector3>& keyframes, float time) {
-	// 指定時刻を挟む2キーを探し、移動・拡縮値を線形補間する。
+template <typename Keyframe, typename Blend>
+auto InterpolateKeyframes(const std::vector<Keyframe>& keyframes, float time, Blend blend) {
 	assert(!keyframes.empty());
 	if (keyframes.size() == 1 || time <= keyframes.front().time) {
 		return keyframes.front().value;
@@ -29,30 +31,18 @@ Vector3 Interpolate(const std::vector<KeyframeVector3>& keyframes, float time) {
 				return keyframes[nextIndex].value;
 			}
 			const float ratio = (time - keyframes[index].time) / duration;
-			return Leap(keyframes[index].value, keyframes[nextIndex].value, ratio);
+			return blend(keyframes[index].value, keyframes[nextIndex].value, ratio);
 		}
 	}
 	return keyframes.back().value;
 }
 
+Vector3 Interpolate(const std::vector<KeyframeVector3>& keyframes, float time) {
+	return InterpolateKeyframes(keyframes, time, Leap);
+}
+
 Quaternion Interpolate(const std::vector<KeyframeQuaternion>& keyframes, float time) {
-	// 回転は一定角速度に近い補間となるよう球面線形補間を使用する。
-	assert(!keyframes.empty());
-	if (keyframes.size() == 1 || time <= keyframes.front().time) {
-		return keyframes.front().value;
-	}
-	for (size_t index = 0; index + 1 < keyframes.size(); ++index) {
-		const size_t nextIndex = index + 1;
-		if (keyframes[index].time <= time && time <= keyframes[nextIndex].time) {
-			const float duration = keyframes[nextIndex].time - keyframes[index].time;
-			if (duration <= 0.0f) {
-				return keyframes[nextIndex].value;
-			}
-			const float ratio = (time - keyframes[index].time) / duration;
-			return Slerp(keyframes[index].value, keyframes[nextIndex].value, ratio);
-		}
-	}
-	return keyframes.back().value;
+	return InterpolateKeyframes(keyframes, time, Slerp);
 }
 
 int32_t CreateJoint(
@@ -133,3 +123,5 @@ void UpdateMatrices(Skeleton& skeleton) {
 }
 
 } // 名前空間 SkeletonAnimationUtility
+
+} // namespace SVEngine

@@ -31,6 +31,8 @@
 #include <WinApp.h>
 #include"PostEffect.h"
 #include "GameTime.h"
+namespace SVEngine {
+
 using namespace Logger;
 using namespace StringUtility;
 
@@ -70,15 +72,15 @@ void FlameWork::Initialize() {
 	SetUnhandledExceptionFilter(ExportDump);
 
 	HRESULT hr = CoInitializeEx(0, COINIT_MULTITHREADED);
-	winApp = std::make_unique<WinApp>();
-	winApp->Initialize();
+	winApp_ = std::make_unique<WinApp>();
+	winApp_->Initialize();
 	// シーンやTextComponentを生成する前に、DirectWriteから参照できるよう
 	// 配布物に含めたフォントをプロセス専用で登録する。
-	std::filesystem::path fontDirectory = std::filesystem::path(GetExecutableDirectory()) / L"Resources" / L"Fonts";
+	std::filesystem::path fontDirectory = std::filesystem::path(GetExecutableDirectory()) / L"Resources" / L"2d" / L"Font" / L"ShipporiMinchoB1";
 	// 開発環境では作業ディレクトリがproject直下になるため、
 	// 出力先にFontsが無い場合はそちらも確認する。
 	if (!std::filesystem::exists(fontDirectory)) {
-		fontDirectory = std::filesystem::current_path() / L"Resources" / L"Fonts";
+		fontDirectory = std::filesystem::current_path() / L"Resources" / L"2d" / L"Font" / L"ShipporiMinchoB1";
 	}
 	FontManager::GetInstance()->LoadFromDirectory(fontDirectory.wstring());
 
@@ -99,22 +101,22 @@ void FlameWork::Initialize() {
 	OutputDebugStringA("Hello, World!\n");
 	resourceLeakChecker_ = std::make_unique<D3DResourceLeakChecker>();
 
-	Input::GetInstance()->Initialize(winApp.get());
-	dxCommon = std::make_unique<DirectXCommon>();
-	dxCommon->Initialize(winApp.get());
-	SrvManager::GetInstance()->Initialize(dxCommon.get());
-	ImGuiManager::GetInstance()->Initialize(winApp.get(), dxCommon.get());
-	TextureManager::GetInstance()->Initialize(dxCommon.get());
-	PostEffect::GetInstance()->Initialize(dxCommon.get());
-	SpriteCommon::GetInstance()->Initialize(dxCommon.get());
-	SkyBoxCommon::GetInstance()->Initialize(dxCommon.get());
-	LineCommon::GetInstance()->Initialize(dxCommon.get());
+	Input::GetInstance()->Initialize(winApp_.get());
+	dxCommon_ = std::make_unique<DirectXCommon>();
+	dxCommon_->Initialize(winApp_.get());
+	SrvManager::GetInstance()->Initialize(dxCommon_.get());
+	ImGuiManager::GetInstance()->Initialize(winApp_.get(), dxCommon_.get());
+	TextureManager::GetInstance()->Initialize(dxCommon_.get());
+	PostEffect::GetInstance()->Initialize(dxCommon_.get());
+	SpriteCommon::GetInstance()->Initialize(dxCommon_.get());
+	SkyBoxCommon::GetInstance()->Initialize(dxCommon_.get());
+	LineCommon::GetInstance()->Initialize(dxCommon_.get());
 	LineDrawer::GetInstance()->Initialize();
-	TrailRenderer::GetInstance()->Initialize(dxCommon.get());
-	Object3dCommon::GetInstance()->Initialize(dxCommon.get());
-	ModelManager::GetInstance()->Initialize(dxCommon.get());
-	ParticleManager::GetInstance()->Initialize(dxCommon.get());
-	InstancingModelCommon::GetInstance()->Initialize(dxCommon.get());
+	TrailRenderer::GetInstance()->Initialize(dxCommon_.get());
+	Object3dCommon::GetInstance()->Initialize(dxCommon_.get());
+	ModelManager::GetInstance()->Initialize(dxCommon_.get());
+	ParticleManager::GetInstance()->Initialize(dxCommon_.get());
+	InstancingModelCommon::GetInstance()->Initialize(dxCommon_.get());
 	GameTime::Initialize();
 
 }
@@ -124,15 +126,15 @@ void FlameWork::Initialize() {
 /// </summary>
 void FlameWork::Update() {
 	GameTime::Update();
-	if (winApp->ProcessMessage()) {
+	if (winApp_->ProcessMessage()) {
 		RequestEnd();
 		return;
 	}
-	if (dxCommon) {
-		Object3dCommon::GetInstance()->EnsureInitialized(dxCommon.get());
-		ModelManager::GetInstance()->EnsureInitialized(dxCommon.get());
-		dxCommon->ResizeIfNeeded();
-		dxCommon->BeginFrame();
+	if (dxCommon_) {
+		Object3dCommon::GetInstance()->EnsureInitialized(dxCommon_.get());
+		ModelManager::GetInstance()->EnsureInitialized(dxCommon_.get());
+		dxCommon_->ResizeIfNeeded();
+		dxCommon_->BeginFrame();
 	}
 }
 
@@ -142,11 +144,11 @@ void FlameWork::Draw() {}
 /// Fullscreen の状態を切り替えます。
 /// </summary>
 void FlameWork::ToggleFullscreen() {
-	if (winApp) {
-		winApp->ToggleFullscreen();
+	if (winApp_) {
+		winApp_->ToggleFullscreen();
 	}
-	if (dxCommon) {
-		dxCommon->ResizeIfNeeded();
+	if (dxCommon_) {
+		dxCommon_->ResizeIfNeeded();
 	}
 }
 
@@ -160,15 +162,15 @@ float FlameWork::GetRenderAspectRatio() const {
 }
 
 int32_t FlameWork::GetRenderWidth() const {
-	if (dxCommon) {
-		return dxCommon->GetRenderWidth();
+	if (dxCommon_) {
+		return dxCommon_->GetRenderWidth();
 	}
 	return WinApp::kClientWidth;
 }
 
 int32_t FlameWork::GetRenderHeight() const {
-	if (dxCommon) {
-		return dxCommon->GetRenderHeight();
+	if (dxCommon_) {
+		return dxCommon_->GetRenderHeight();
 	}
 	return WinApp::kClientHeight;
 }
@@ -194,13 +196,13 @@ void FlameWork::Finalize() {
 	ImGuiManager::GetInstance()->Finalize();
 	SrvManager::GetInstance()->Finalize();
 
-	if (dxCommon) {
-		dxCommon->Release();
-		dxCommon.reset();
+	if (dxCommon_) {
+		dxCommon_->Release();
+		dxCommon_.reset();
 	}
-	if (winApp) {
-		winApp->Finalize();
-		winApp.reset();
+	if (winApp_) {
+		winApp_->Finalize();
+		winApp_.reset();
 	}
 	resourceLeakChecker_.reset();
 }
@@ -216,4 +218,6 @@ void FlameWork::Run() {
 	}
 	Finalize();
 }
+
+} // namespace SVEngine
 

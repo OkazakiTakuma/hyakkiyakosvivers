@@ -5,6 +5,8 @@
 #include <memory>
 #include <string>
 
+namespace SVEngine {
+
 class CameraComponent : public EntityComponent {
 public:
 	/// <summary>
@@ -66,7 +68,7 @@ public:
 	float GetFovY() const { return camera_ ? camera_->GetFovY() : 0.45f; }
 	void SetFovY(float fovY) {
 		if (camera_) {
-			camera_->SetfovY(fovY);
+			camera_->SetFovY(fovY);
 		}
 	}
 	float GetNearClip() const { return camera_ ? camera_->GetNearClip() : 0.1f; }
@@ -101,3 +103,5 @@ private:
 	Vector3 overrideRotation_{0.0f, 0.0f, 0.0f};
 	bool useOverrideRotation_ = false;
 };
+
+} // namespace SVEngine

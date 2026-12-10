@@ -1,4 +1,5 @@
 #include "TitleScene.h"
+#include "AudioManager.h"
 #include "SceneManager.h"
 #include "helpers/SceneUiUtility.h"
 #include "MathConstants.h"
@@ -9,6 +10,8 @@
 #include <cmath>
 #include <iterator>
 #include <Xinput.h>
+
+using namespace SVEngine;
 
 namespace {
 constexpr float kSlashStartSeconds = 1.70f;
@@ -23,7 +26,7 @@ constexpr float kExitAttackTravelSeconds = 0.28f;
 constexpr float kExitEnemyVanishSeconds = 0.20f;
 constexpr float kExitFogBuildSeconds = 1.10f;
 constexpr const char* kUiFontName = "Yu Gothic UI";
-constexpr const char* kTitleLogoTexturePath = "Resources/UI/title_logo.png";
+constexpr const char* kTitleLogoTexturePath = "Resources/2d/UI/title_logo.png";
 constexpr float kTitleLogoAspectRatio = 1774.0f / 887.0f;
 constexpr int kMenuItemCount = 3;
 
@@ -82,39 +85,37 @@ void TitleScene::Initialize() {
 	atmosphereSky_->Initialize();
 	LoadTitleModels();
 
-	Model* grassModel = ModelManager::GetInstance()->FindModel("grass.obj");
-	if (grassModel) {
-		// 100x100の範囲は維持しつつ、遠景で重なっていた草を間引いて負荷を抑える。
-		constexpr int kGrassSide = 321;
-		constexpr int kGrassInstanceCount = kGrassSide * kGrassSide;
-		constexpr float kSpacing = 0.3125f;
-		grassInstancingModel_ = std::make_unique<GrassInstancingModel>();
-		grassInstancingModel_->Initialize(grassModel, kGrassInstanceCount);
-		// タイトルカメラから床の最遠端までは約85mあるため、端まで描画できる距離を確保する。
-		grassInstancingModel_->SetMaxDrawDistance(90.0f);
+	// 100x100の範囲を、手前の地面まで葉が重なる密度で覆う。
+	constexpr int kGrassSide = 641;
+	constexpr int kGrassInstanceCount = kGrassSide * kGrassSide;
+	constexpr float kSpacing = 100.0f / (kGrassSide - 1);
+	constexpr float kJitter = kSpacing * 0.4f;
+	grassInstancingModel_ = std::make_unique<GrassInstancingModel>();
+	grassInstancingModel_->Initialize(kGrassInstanceCount);
+	// タイトルカメラから床の最遠端までは約85mあるため、端まで描画できる距離を確保する。
+	grassInstancingModel_->SetMaxDrawDistance(90.0f);
 
-		// タイトルの地面はz=4.0、y=-1.2にあるため、少しだけ上へ配置して地面に埋まらないようにする。
-		const float offset = (kGrassSide - 1) * kSpacing * 0.5f;
-		for (int z = 0; z < kGrassSide; ++z) {
-			for (int x = 0; x < kGrassSide; ++x) {
-				const float jitterX = std::sin(x * 12.9898f + z * 78.233f) * 0.05f;
-				const float jitterZ = std::sin(x * 39.3467f + z * 11.135f) * 0.05f;
-				EulerTransform transform{};
-				transform.translate = {
-					x * kSpacing - offset + jitterX,
-					-1.19f,
-					z * kSpacing - offset + jitterZ + 4.0f
-				};
-				transform.rotate = {
-					0.0f,
-					std::sin(x * 4.1f + z * 7.3f) * MathConstants::kPi,
-					0.0f
-				};
-				const float scale = 0.65f +
-					(std::sin(x * 3.7f + z * 5.9f) * 0.10f + 0.10f);
-				transform.scale = {scale, scale, scale};
-				grassInstancingModel_->AddInstance(transform);
-			}
+	// タイトルの地面はz=4.0、y=-1.2にあるため、少しだけ上へ配置して地面に埋まらないようにする。
+	const float offset = (kGrassSide - 1) * kSpacing * 0.5f;
+	for (int z = 0; z < kGrassSide; ++z) {
+		for (int x = 0; x < kGrassSide; ++x) {
+			const float jitterX = std::sin(x * 12.9898f + z * 78.233f) * kJitter;
+			const float jitterZ = std::sin(x * 39.3467f + z * 11.135f) * kJitter;
+			EulerTransform transform{};
+			transform.translate = {
+				x * kSpacing - offset + jitterX,
+				-1.19f,
+				z * kSpacing - offset + jitterZ + 4.0f
+			};
+			transform.rotate = {
+				0.0f,
+				std::sin(x * 4.1f + z * 7.3f) * MathConstants::kPi,
+				0.0f
+			};
+			const float scale = 0.65f +
+				(std::sin(x * 3.7f + z * 5.9f) * 0.10f + 0.10f);
+			transform.scale = {scale, scale, scale};
+			grassInstancingModel_->AddInstance(transform);
 		}
 	}
 	CreateUi();
@@ -122,17 +123,16 @@ void TitleScene::Initialize() {
 
 void TitleScene::LoadTitleModels() {
 	// SceneManagerはInitializeの直後にTITLE_objects.jsonを読み込むため、先に参照モデルを登録する。
-	ModelManager::GetInstance()->LoadModel("miko.gltf", true, "/human");
-	ModelManager::GetInstance()->LoadModel("sand.obj", false, "/sand");
-	ModelManager::GetInstance()->LoadModel("grass.obj");
+	ModelManager::GetInstance()->LoadModel("miko.gltf", true, "/3d/Player/Human");
+	ModelManager::GetInstance()->LoadModel("sand.obj", false, "/3d/Stage/Sand");
 	ModelManager::GetInstance()->LoadModel("enemy_chaser.gltf");
 	ModelManager::GetInstance()->LoadModel("enemy_shooter.gltf");
 	ModelManager::GetInstance()->LoadModel("enemy_charger.gltf");
 	ModelManager::GetInstance()->LoadModel("enemy_bomber.gltf");
 	ModelManager::GetInstance()->LoadModel("magatama.gltf");
-	TextureManager::GetInstance()->LoadTexture("Resources/human/white.png");
-	TextureManager::GetInstance()->LoadTexture("Resources/sand/sand.png");
-	TextureManager::GetInstance()->LoadTexture("Resources/circle.png");
+	TextureManager::GetInstance()->LoadTexture("Resources/3d/Player/Human/white.png");
+	TextureManager::GetInstance()->LoadTexture("Resources/3d/Stage/Sand/sand.png");
+	TextureManager::GetInstance()->LoadTexture("Resources/2d/Sprite/circle.png");
 	TextureManager::GetInstance()->LoadTexture(kTitleLogoTexturePath);
 }
 
@@ -145,7 +145,7 @@ void TitleScene::CreateUi() {
 	menuPanelSprite_ = CreateColorSprite();
 	auto createMenuPlaque = []() {
 		auto sprite = std::make_unique<Sprite>();
-		sprite->Initialize("Resources/UI/World/shrine_menu_plaque.png");
+		sprite->Initialize("Resources/2d/UI/World/shrine_menu_plaque.png");
 		// 生成素材の上下の透明余白をUVで除き、漆札本体だけをボタン領域へ合わせる。
 		sprite->SetTextureLeftTop({0.0f, 170.0f});
 		sprite->SetTextureSize({2172.0f, 380.0f});
@@ -156,7 +156,7 @@ void TitleScene::CreateUi() {
 	shopButtonSprite_ = createMenuPlaque();
 	confirmationBackdropSprite_ = CreateColorSprite();
 	confirmationPanelSprite_ = std::make_unique<Sprite>();
-	confirmationPanelSprite_->Initialize("Resources/UI/World/stage_ema_card.png");
+	confirmationPanelSprite_->Initialize("Resources/2d/UI/World/stage_ema_card.png");
 	titleLogoSprite_ = std::make_unique<Sprite>();
 	titleLogoSprite_->Initialize(kTitleLogoTexturePath);
 	titleLogoSprite_->SetAnchorPoint({0.5f, 0.5f});
@@ -201,6 +201,7 @@ void TitleScene::Update() {
 			return;
 		}
 		if (input->TriggerKey(DIK_SPACE) || input->TriggerGamepadButton(XINPUT_GAMEPAD_A)) {
+			AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
 			GetSceneManager()->ResetGameProgress();
 			BeginExitTransition("STAGE_SELECT");
 		}
@@ -212,6 +213,7 @@ void TitleScene::Update() {
 	if (titlePhase_ != TitlePhase::Menu) {
 		if (isConfirmTriggered) {
 			if (titlePhase_ == TitlePhase::WaitingForInput) {
+				AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
 				titlePhase_ = TitlePhase::Menu;
 				selectedMenuIndex_ = 0;
 			} else {
@@ -232,6 +234,7 @@ void TitleScene::Update() {
 	}
 	if (isConfirmTriggered) {
 		// Space / Pad A は通常の決定操作として、現在選択中の項目を実行する。
+		AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
 		if (selectedMenuIndex_ == 1) {
 			// 「初めから」は即時消去せず、もう一度明示的な決定操作を求める。
 			isResetConfirmationOpen_ = true;
@@ -476,17 +479,17 @@ void TitleScene::UpdateTitlePresentation() {
 			transform.rotate.y = -angle + MathConstants::kPi * 0.5f;
 
 			// 勾玉を閾値以上の明るさへ寄せ、PostEffectのブルームで発光させる。
-			static const Vector4 glowColors[] = {
+			static const Vector4 kGlowColors[] = {
 				{0.62f, 0.94f, 1.0f, 1.0f},
 				{1.0f, 0.52f, 0.72f, 1.0f},
 				{0.62f, 1.0f, 0.68f, 1.0f},
 				{1.0f, 0.78f, 0.28f, 1.0f}
 			};
-			const size_t glowColorIndex = static_cast<size_t>(index) % std::size(glowColors);
+			const size_t glowColorIndex = static_cast<size_t>(index) % std::size(kGlowColors);
 			if (Object3dComponent* object3d = object->GetComponent<Object3dComponent>()) {
-				object3d->SetColor(glowColors[glowColorIndex]);
+				object3d->SetColor(kGlowColors[glowColorIndex]);
 				// HDRの1.0を少し越える発光値を作り、太陽より弱いBloomだけを抽出させます。
-				const Vector4& glowColor = glowColors[glowColorIndex];
+				const Vector4& glowColor = kGlowColors[glowColorIndex];
 				object3d->SetEmission({glowColor.x, glowColor.y, glowColor.z}, 0.55f);
 			}
 
@@ -496,17 +499,17 @@ void TitleScene::UpdateTitlePresentation() {
 				trail->SetWidth(0.12f);
 				trail->SetLifeTime(titlePhase_ == TitlePhase::Menu ? 0.18f : 0.34f);
 				trail->SetMinSegmentLength(0.035f);
-				trail->SetHeadColor(glowColors[glowColorIndex]);
-				trail->SetTailColor({glowColors[glowColorIndex].x * 0.35f, glowColors[glowColorIndex].y * 0.20f,
-					glowColors[glowColorIndex].z, 0.0f});
+				trail->SetHeadColor(kGlowColors[glowColorIndex]);
+				trail->SetTailColor({kGlowColors[glowColorIndex].x * 0.35f, kGlowColors[glowColorIndex].y * 0.20f,
+					kGlowColors[glowColorIndex].z, 0.0f});
 			} else {
 				trail = object->AddComponent<TrailRendererComponent>();
 				trail->SetWidth(0.12f);
 				trail->SetLifeTime(0.34f);
 				trail->SetMinSegmentLength(0.035f);
-				trail->SetHeadColor(glowColors[glowColorIndex]);
-				trail->SetTailColor({glowColors[glowColorIndex].x * 0.35f, glowColors[glowColorIndex].y * 0.20f,
-					glowColors[glowColorIndex].z, 0.0f});
+				trail->SetHeadColor(kGlowColors[glowColorIndex]);
+				trail->SetTailColor({kGlowColors[glowColorIndex].x * 0.35f, kGlowColors[glowColorIndex].y * 0.20f,
+					kGlowColors[glowColorIndex].z, 0.0f});
 			}
 		} else if (name.starts_with("TitleEnemy") && titlePhase_ != TitlePhase::Exit) {
 			EulerTransform& transform = object->GetTransform();

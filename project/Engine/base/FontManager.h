@@ -4,7 +4,9 @@
 #include <dwrite_3.h>
 #include <wrl/client.h>
 
-/// <summary>Resources/Fonts 内のフォントをDirectWriteの専用コレクションに読み込みます。</summary>
+namespace SVEngine {
+
+/// <summary>Resources/2d/Font/ShipporiMinchoB1 内のフォントをDirectWriteの専用コレクションに読み込みます。</summary>
 class FontManager {
 public:
 	static FontManager* GetInstance();
@@ -18,3 +20,5 @@ private:
 	FontManager& operator=(const FontManager&) = delete;
 	Microsoft::WRL::ComPtr<IDWriteFontCollection1> collection_;
 };
+
+} // namespace SVEngine

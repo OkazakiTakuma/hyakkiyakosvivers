@@ -6,12 +6,24 @@
 #include "repositories/EnemyWaveRepository.h"
 #include "repositories/EnemyStatusRepository.h"
 
+namespace SVEngine {
+
 void EnemySpawnSystem::Reset() {
 	activeBossObjectName_.clear();
 }
 
 void EnemySpawnSystem::BeginBossEncounter(const std::string& bossObjectName) {
 	activeBossObjectName_ = bossObjectName;
+}
+
+bool EnemySpawnSystem::IsBossAlive(const SceneWorld& world) const {
+	if (!HasBossEncounter()) {
+		return false;
+	}
+	const Entity* object = world.FindByName(activeBossObjectName_);
+	const auto* enemy = object ? object->GetComponent<EnemyComponent>() : nullptr;
+	return enemy && enemy->IsEnabled() &&
+		(enemy->GetCurrentHealth() > 0.0f || !enemy->IsDeathEffectFinished());
 }
 
 EnemySpawnUpdateResult EnemySpawnSystem::Update(
@@ -22,10 +34,7 @@ EnemySpawnUpdateResult EnemySpawnSystem::Update(
 
 	if (!activeBossObjectName_.empty()) {
 		// ボス名から毎フレーム検索し直し、SceneWorld内の所有位置変更に依存しないようにする。
-		Entity* bossObject = world.FindByName(activeBossObjectName_);
-		EnemyComponent* bossEnemy = bossObject ? bossObject->GetComponent<EnemyComponent>() : nullptr;
-		const bool bossIsAlive = bossEnemy && bossEnemy->IsEnabled() &&
-			(bossEnemy->GetCurrentHealth() > 0.0f || !bossEnemy->IsDeathEffectFinished());
+		const bool bossIsAlive = IsBossAlive(world);
 		// ボスの生存中は、通常のスポーン地点へボス戦中であることを通知する。
 		for (const auto& object : world) {
 			if (EnemySpawnPointComponent* spawnPoint = object->GetComponent<EnemySpawnPointComponent>()) {
@@ -112,3 +121,5 @@ EnemySpawnUpdateResult EnemySpawnSystem::Update(
 	}
 	return result;
 }
+
+} // namespace SVEngine

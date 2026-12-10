@@ -1,4 +1,5 @@
 #include "PlayerSelectScene.h"
+#include "AudioManager.h"
 
 #include "SceneManager.h"
 #include "data/PlayerAttackLevel.h"
@@ -13,6 +14,8 @@
 #include <iomanip>
 #include <sstream>
 #include <Xinput.h>
+
+using namespace SVEngine;
 
 namespace {
 constexpr const char* kUiFontName = "Yu Gothic UI";
@@ -72,7 +75,7 @@ void PlayerSelectScene::Initialize() {
 	previewCamera_ = std::make_unique<Camera>();
 	previewCamera_->SetTranslate({0.0f, 2.2f, -8.5f});
 	previewCamera_->SetRotate({0.12f, 0.0f, 0.0f});
-	previewCamera_->SetfovY(0.62f);
+	previewCamera_->SetFovY(0.62f);
 	previewCamera_->SetNearClip(0.1f);
 	previewCamera_->SetFarClip(100.0f);
 	CreateUi();
@@ -87,13 +90,13 @@ void PlayerSelectScene::CreateUi() {
 	modelPanelSprite_ = CreateColorSprite();
 	modelPanelAccentSprite_ = CreateColorSprite();
 	detailPanelSprite_ = std::make_unique<Sprite>();
-	detailPanelSprite_->Initialize("Resources/UI/World/level_up_ofuda_card.png");
+	detailPanelSprite_->Initialize("Resources/2d/UI/World/level_up_ofuda_card.png");
 	statusPanelSprite_ = CreateColorSprite();
 	weaponPanelSprite_ = CreateColorSprite();
 	weaponIconBackgroundSprite_ = CreateColorSprite();
 	// 武器画像が未設定でも枠を空にしないよう、初期状態は既存の円画像を使用する。
 	weaponIconSprite_ = std::make_unique<Sprite>();
-	weaponIconSprite_->Initialize("Resources/circle.png");
+	weaponIconSprite_->Initialize("Resources/2d/Sprite/circle.png");
 	weaponIconSprite_->SetAnchorPoint({0.5f, 0.5f});
 	confirmationFlashSprite_ = CreateColorSprite();
 
@@ -155,7 +158,7 @@ void PlayerSelectScene::RefreshSelectionPresentation() {
 	const PlayerAttackLevelStats* level = FindAttackLevel(attack, stats.attackSlots[0].attackLevel);
 	std::string iconPath = attack.choiceTextureFilePath;
 	if (iconPath.empty() && level) iconPath = level->choiceTextureFilePath;
-	if (iconPath.empty() || !std::filesystem::exists(iconPath)) iconPath = "Resources/circle.png";
+	if (iconPath.empty() || !std::filesystem::exists(iconPath)) iconPath = "Resources/2d/Sprite/circle.png";
 	weaponIconSprite_->SetTexture(iconPath);
 	// 武器ごとの演出色をアイコンでも維持し、未開放時だけグレーへ落とす。
 	weaponIconSprite_->SetColor(unlocked ? Vector4{1.0f, 1.0f, 1.0f, 1.0f} : Vector4{0.30f, 0.32f, 0.36f, 1.0f});
@@ -317,6 +320,7 @@ void PlayerSelectScene::Update() {
 	if (input->TriggerKey(DIK_SPACE) || input->TriggerKey(DIK_RETURN) || input->TriggerGamepadButton(XINPUT_GAMEPAD_A)) {
 		const std::string& selectedPlayerType = playerTypeNames_[selectedPlayerIndex_];
 		if (sceneManager_->IsPlayerTypeUnlocked(selectedPlayerType)) {
+			AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
 			BeginSelectionConfirmation();
 		}
 		return;
@@ -385,7 +389,10 @@ void PlayerSelectScene::Draw3D() {
 	previewCamera_->Update();
 	if (Object3dComponent* object3d = characterModelObject_->GetComponent<Object3dComponent>()) object3d->SetCamera(previewCamera_.get());
 	// モデル更新はUpdateだけで行う。描画時にも更新すると骨格だけが倍速になり、フェード中にも進んでしまう。
+	auto* common = Object3dCommon::GetInstance();
+	common->SetOutlineGroup(Object3dCommon::OutlineGroup::Player);
 	characterModelObject_->Draw3D();
+	common->SetOutlineGroup(Object3dCommon::OutlineGroup::Default);
 }
 
 void PlayerSelectScene::Draw2D() {

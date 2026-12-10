@@ -1,4 +1,6 @@
 #include "core/Game.h"
+#include "AudioManager.h"
+#include "GameTime.h"
 #include "ImGuiManager.h"
 #include "Input.h"
 #include "LineDrawer.h"
@@ -16,24 +18,27 @@
 #include <strsafe.h>
 #include <Xinput.h>
 
+namespace SVEngine {
+
 /// <summary>
 /// 必要なリソースを準備し、オブジェクトを初期化します。
 /// </summary>
 void Game::Initialize() {
 
 	FlameWork::Initialize();
-	camera = std::make_unique<Camera>();
-	camera->SetTranslate({ 0.0f, 0.0f, -20.0f });
-	Object3dCommon::GetInstance()->SetDefaultCamera(camera.get());
+	AudioManager::GetInstance().Initialize();
+	camera_ = std::make_unique<Camera>();
+	camera_->SetTranslate({ 0.0f, 0.0f, -20.0f });
+	Object3dCommon::GetInstance()->SetDefaultCamera(camera_.get());
 
-	ParticleManager::GetInstance()->SetCamera(camera.get());
+	ParticleManager::GetInstance()->SetCamera(camera_.get());
 	// SceneManagerはSceneFactoryへの非所有参照を保持するため、Factoryを先に生成する。
-	sceneFactory = std::make_unique<SceneFactory>();
-	sceneManager = std::make_unique<SceneManager>();
-	sceneManager->SetFallbackCamera(camera.get());
-	sceneManager->SetSceneFactory(sceneFactory.get());
-	sceneManager->ChangeScene("TITLE");
-	SkyBoxCommon::GetInstance()->SetDefaultCamera(camera.get());
+	sceneFactory_ = std::make_unique<SceneFactory>();
+	sceneManager_ = std::make_unique<SceneManager>();
+	sceneManager_->SetFallbackCamera(camera_.get());
+	sceneManager_->SetSceneFactory(sceneFactory_.get());
+	sceneManager_->ChangeScene("TITLE");
+	SkyBoxCommon::GetInstance()->SetDefaultCamera(camera_.get());
 
 	// 録画状態は画面上で確認できるようにするが、録画データには含めない画面専用 UI とする。
 	recordingIndicator_ = std::make_unique<Entity>();
@@ -57,12 +62,13 @@ void Game::Update() {
 	}
 	// ImGuiフレーム内で監視と操作UIを更新する。C++再ビルド成功時だけ旧EXEを通常終了させる。
 	if (ImGuiManager::GetInstance()->UpdateHotReload(
-		sceneManager ? sceneManager->GetCurrentSceneJsonPath() : std::string(),
-		[this]() { return sceneManager && sceneManager->ReloadCurrentSceneJson(); })) {
+		sceneManager_ ? sceneManager_->GetCurrentSceneJsonPath() : std::string(),
+		[this]() { return sceneManager_ && sceneManager_->ReloadCurrentSceneJson(); })) {
 		RequestEnd();
 		return;
 	}
 	Input::GetInstance()->Update();
+	AudioManager::GetInstance().Update(GameTime::GetUnscaledDeltaTime());
 
 	// F11 に加えて Pad の BACK（View）ボタンにも同じ操作を割り当てる。
 	// シーン更新より前に共通処理として判定するため、タイトルを含む全シーンで
@@ -79,24 +85,27 @@ void Game::Update() {
 		// F9 を押すたびに MP4 録画の開始／停止を切り替える。
 		SpriteCommon::GetInstance()->GetDxCommon()->ToggleScreenRecording();
 	}
-	if (camera) {
+	if (camera_) {
 		float aspectRatio = GetRenderAspectRatio();
 #ifdef USE_IMGUI
 		const float gameViewAspectRatio = ImGuiManager::GetInstance()->GetGameViewAspectRatio();
-		if (!sceneManager->IsDemoPlayActive() && gameViewAspectRatio > 0.0f) {
+		if (!sceneManager_->IsDemoPlayActive() && gameViewAspectRatio > 0.0f) {
 			aspectRatio = gameViewAspectRatio;
 		}
 #endif
-		camera->SetAspectRatio(aspectRatio);
-		camera->Update();
+		camera_->SetAspectRatio(aspectRatio);
+		camera_->Update();
 	}
 	PostEffect::GetInstance()->UpdateHotkeys();
 
-	sceneManager->Update();
+	const bool wasWavePlaytest = sceneManager_->IsWavePlaytestActive();
+	sceneManager_->Update();
 
-	// ゲームプレイ中のEscapeはポーズメニューが使用する。ほかの画面では従来どおり終了する。
+	// ゲームプレイとウェーブテストではEscapeを各シーンの操作に使う。
 	if (Input::GetInstance()->TriggerKey(DIK_ESCAPE) &&
-	    (!sceneManager || sceneManager->GetCurrentSceneName() != "GAMEPLAY")) {
+	    !wasWavePlaytest && !sceneManager_->IsWavePlaytestActive() &&
+	    !sceneManager_->IsDebugBattleActive() &&
+	    (!sceneManager_ || sceneManager_->GetCurrentSceneName() != "GAMEPLAY")) {
 		RequestEnd();
 	}
 }
@@ -106,14 +115,14 @@ void Game::Update() {
 /// </summary>
 void Game::Draw() {
 #pragma region Setup
-	const bool isDemo = sceneManager->IsDemoPlayActive();
+	const bool isDemo = sceneManager_->IsDemoPlayActive();
 
 	const auto drawHdrScene = [this]() {
 		SkyBoxCommon::GetInstance()->SetDraw();
-		sceneManager->DrawSkyBox();
+		sceneManager_->DrawSkyBox();
 
 		Object3dCommon::GetInstance()->SetDraw();
-		sceneManager->Draw3D();
+		sceneManager_->Draw3D();
 		Camera* defaultCamera = Object3dCommon::GetInstance()->GetDefaultCamera();
 		TrailRenderer::GetInstance()->Draw(defaultCamera);
 		LineDrawer::GetInstance()->Draw(defaultCamera);
@@ -123,7 +132,7 @@ void Game::Draw() {
 	// 第2段階: 通常描画より先に、ライト視点から各オブジェクトの深度を書き込みます。
 	Object3dCommon* object3dCommon = Object3dCommon::GetInstance();
 	object3dCommon->BeginShadowMapPass();
-	sceneManager->DrawShadowMap();
+	sceneManager_->DrawShadowMap();
 	object3dCommon->EndShadowMapPass();
 	// 3Dは常にHDRへ描画します。Master OFF時も表示にはHDRからsRGBへの変換が必要です。
 	postEffect->PreDrawScene();
@@ -136,7 +145,7 @@ void Game::Draw() {
 
 	// UIはトーンマッピング後に描き、文字やメニューがBloomでにじむことを防ぎます。
 	SpriteCommon::GetInstance()->SetDraw(BlendMode::kBlendModeNone);
-	sceneManager->Draw2D();
+	sceneManager_->Draw2D();
 	ImGuiManager::GetInstance()->RestoreFullRenderArea();
 	if (!isDemo) postEffect->DrawImGui();
 	ImGuiManager::GetInstance()->End();
@@ -167,9 +176,12 @@ void Game::Draw() {
 /// </summary>
 void Game::Finalize() {
 	recordingIndicator_.reset();
-	sceneManager.reset();
-	sceneFactory.reset();
-	camera.reset();
+	sceneManager_.reset();
+	sceneFactory_.reset();
+	AudioManager::GetInstance().Finalize();
+	camera_.reset();
 	FlameWork::Finalize();
 }
+
+} // namespace SVEngine
 

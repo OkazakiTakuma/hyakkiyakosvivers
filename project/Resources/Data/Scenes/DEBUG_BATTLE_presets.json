@@ -1,0 +1,21 @@
+[
+    {
+        "name": "追跡敵と射撃敵",
+        "spawns": [
+            { "enemyType": "Stage2Chaser", "count": 3, "distance": 5, "spacing": 2 },
+            { "enemyType": "Stage2Shooter", "count": 2, "distance": 10, "spacing": 3 }
+        ]
+    },
+    {
+        "name": "ステージ1ボス",
+        "spawns": [{ "enemyType": "Stage1Boss", "bossEntrance": true }]
+    },
+    {
+        "name": "ステージ2ボス",
+        "spawns": [{ "enemyType": "Stage2Boss", "bossEntrance": true }]
+    },
+    {
+        "name": "ステージ3ボス",
+        "spawns": [{ "enemyType": "Stage3Boss", "bossEntrance": true }]
+    }
+]

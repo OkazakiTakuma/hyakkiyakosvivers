@@ -11,6 +11,8 @@
 #include <vector>
 #include <wrl.h>
 
+namespace SVEngine {
+
 // このヘッダーからAssimpのヘッダーを除外するため、ノード型を前方宣言します。
 
 class ModelCommon;
@@ -36,23 +38,23 @@ public:
 	/// 破棄時に必要な解放処理を行います。
 	/// </summary>
 	~Model();
-	const Node& GetRootNode() const { return modelData.rootNode; }
-	const ModelData& GetModelData() const { return modelData; }
+	const Node& GetRootNode() const { return modelData_.rootNode; }
+	const ModelData& GetModelData() const { return modelData_; }
 	uint32_t GetVertexCount() const {
-		return static_cast<uint32_t>(modelData.vertices.size());
+		return static_cast<uint32_t>(modelData_.vertices.size());
 	}
 	/// <summary>
 	/// Animation を読み込み、内部データへ反映します。
 	/// </summary>
 	Animation LoadAnimation(const std::string& directoryPath, const std::string& filename);
 	std::map<std::string, Animation> LoadAnimations(const std::string& directoryPath, const std::string& filename);
-	Animation GetAnimation() const { return animation; };
+	Animation GetAnimation() const { return animation_; };
 	const Animation* FindAnimation(const std::string& animationName) const;
 	const std::vector<std::string>& GetAnimationNames() const { return animationNames_; }
 	const bool GetIsAnimation() { return isAnimation_; };
-	bool HasSkinCluster() const { return !modelData.skinClusterData.empty(); }
+	bool HasSkinCluster() const { return !modelData_.skinClusterData.empty(); }
 	void SetTextureFilePath(const std::string& textureFilePath);
-	const std::string& GetTextureFilePath() const { return modelData.material.textureFilePath; }
+	const std::string& GetTextureFilePath() const { return modelData_.material.textureFilePath; }
 	uint32_t GetSkinningPaletteSize() const;
 	/// <summary>
 	/// SkinningPalette を構築します。
@@ -65,11 +67,11 @@ public:
 
 private:
 	ModelCommon* modelCommon_ = nullptr;
-	ModelData modelData;
+	ModelData modelData_;
 	std::vector<VertexData> originalVertices_;
 	std::vector<VertexData> skinnedVertices_;
 	std::vector<float> skinWeights_;
-	Animation animation;
+	Animation animation_;
 	std::map<std::string, Animation> animations_;
 	std::vector<std::string> animationNames_;
 	bool isAnimation_;
@@ -82,24 +84,26 @@ private:
 	/// MaterialTemplateFile を読み込み、内部データへ反映します。
 	/// </summary>
 	static MaterialData LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename);
-	Microsoft::WRL::ComPtr<ID3D12Resource> materialResource;
-	Material* materialData = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;
+	Material* materialData_ = nullptr;
 	/// <summary>
 	/// MaterialData を作成し、利用できる状態にします。
 	/// </summary>
 	void CreateMaterialData();
-	Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource;
-	VertexData* vertexData = nullptr;
-	D3D12_VERTEX_BUFFER_VIEW vertexBufferView;
+	Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
+	VertexData* vertexData_ = nullptr;
+	D3D12_VERTEX_BUFFER_VIEW vertexBufferView_;
 	/// <summary>
 	/// Vertexdata を作成し、利用できる状態にします。
 	/// </summary>
 	void CreateVertexdata();
-	Microsoft::WRL::ComPtr<ID3D12Resource> indexResource;
-	D3D12_INDEX_BUFFER_VIEW indexBufferView;
+	Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_;
+	D3D12_INDEX_BUFFER_VIEW indexBufferView_;
 	/// <summary>
 	/// IndexData を作成し、利用できる状態にします。
 	/// </summary>
 	void CreateIndexData();
 
 };
+
+} // namespace SVEngine

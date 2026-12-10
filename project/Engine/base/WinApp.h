@@ -1,6 +1,8 @@
 #pragma once
 #include <Windows.h>
 #include <cstdint>
+namespace SVEngine {
+
 /// <summary>
 /// Win32ウィンドウの生成、メッセージ処理、表示モードとクライアントサイズを管理します。
 /// </summary>
@@ -18,8 +20,8 @@ public:
 	/// 確保したリソースを解放し、終了処理を行います。
 	/// </summary>
 	void Finalize();
-	HWND GetHwnd() const { return hwnd; }
-	HINSTANCE GetHInstance() const { return wc.hInstance; }
+	HWND GetHwnd() const { return windowHandle_; }
+	HINSTANCE GetHInstance() const { return windowClass_.hInstance; }
 	bool IsFullscreen() const { return isFullscreen_; }
 	int32_t GetClientWidth() const { return clientWidth_; }
 	int32_t GetClientHeight() const { return clientHeight_; }
@@ -39,12 +41,14 @@ public:
 	static const int32_t kClientHeight = 720;
 
 private:
-	static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
-	HWND hwnd = nullptr;
-	WNDCLASS wc = {};
+	static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+	HWND windowHandle_ = nullptr;
+	WNDCLASS windowClass_ = {};
 	WINDOWPLACEMENT windowPlacement_ = {sizeof(WINDOWPLACEMENT)};
 	LONG_PTR windowStyle_ = 0;
 	int32_t clientWidth_ = kClientWidth;
 	int32_t clientHeight_ = kClientHeight;
 	bool isFullscreen_ = false;
 };
+
+} // namespace SVEngine

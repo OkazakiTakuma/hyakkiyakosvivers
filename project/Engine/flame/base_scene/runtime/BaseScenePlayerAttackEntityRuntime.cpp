@@ -1,4 +1,5 @@
 #include "base_scene/BaseScene.h"
+#include "AudioManager.h"
 #include "helpers/BaseSceneCollisionHelpers.h"
 #include "helpers/BaseSceneEditorGeometry.h"
 #include "repositories/EnemyStatusRepository.h"
@@ -22,32 +23,31 @@
 #endif
 #include "base_scene/details/BaseSceneRuntimeDetails.h"
 
+namespace SVEngine {
+
 namespace {
 constexpr const char* kPlayerHitSparkGroup = "RuntimePlayerHitSpark";
-constexpr const char* kPlayerHitSparkTexture = "Resources/circle.png";
+constexpr const char* kPlayerHitSparkTexture = "Resources/2d/Sprite/circle.png";
 
 Vector4 GetPlayerHitSparkColor(PlayerAttackEntityMotionType motionType) {
-	switch (motionType) {
-	case PlayerAttackEntityMotionType::Magatama:
-		return {1.0f, 0.72f, 0.24f, 0.96f};
-	case PlayerAttackEntityMotionType::Orbit:
-		return {0.24f, 0.72f, 1.0f, 0.96f};
-	case PlayerAttackEntityMotionType::PoisonCloud:
-		return {0.45f, 1.0f, 0.18f, 0.90f};
-	case PlayerAttackEntityMotionType::FlameField:
-		return {1.0f, 0.24f, 0.03f, 0.96f};
-	case PlayerAttackEntityMotionType::SkyLaser:
-		return {0.58f, 0.88f, 1.0f, 1.0f};
-	case PlayerAttackEntityMotionType::Boomerang:
-		return {1.0f, 0.92f, 0.62f, 0.96f};
-	case PlayerAttackEntityMotionType::Ricochet:
-		return {0.74f, 1.0f, 0.18f, 0.96f};
-	case PlayerAttackEntityMotionType::ClawSlash:
-		return {1.0f, 0.30f, 0.72f, 0.96f};
-	case PlayerAttackEntityMotionType::Linear:
-	default:
-		return {1.0f, 0.86f, 0.30f, 0.96f};
+	struct Entry {
+		PlayerAttackEntityMotionType type;
+		Vector4 value;
+	};
+	static const Entry kValues[] = {
+		{PlayerAttackEntityMotionType::Magatama, {1.0f, 0.72f, 0.24f, 0.96f}},
+		{PlayerAttackEntityMotionType::Orbit, {0.24f, 0.72f, 1.0f, 0.96f}},
+		{PlayerAttackEntityMotionType::PoisonCloud, {0.45f, 1.0f, 0.18f, 0.90f}},
+		{PlayerAttackEntityMotionType::FlameField, {1.0f, 0.24f, 0.03f, 0.96f}},
+		{PlayerAttackEntityMotionType::SkyLaser, {0.58f, 0.88f, 1.0f, 1.0f}},
+		{PlayerAttackEntityMotionType::Boomerang, {1.0f, 0.92f, 0.62f, 0.96f}},
+		{PlayerAttackEntityMotionType::Ricochet, {0.74f, 1.0f, 0.18f, 0.96f}},
+		{PlayerAttackEntityMotionType::ClawSlash, {1.0f, 0.30f, 0.72f, 0.96f}},
+	};
+	for (const auto& entry : kValues) {
+		if (entry.type == motionType) return entry.value;
 	}
+	return Vector4{1.0f, 0.86f, 0.30f, 0.96f};
 }
 
 /// <summary>命中点から短い光条を散らし、ダメージ成立を即座に伝えます。</summary>
@@ -114,7 +114,8 @@ Entity* BaseScene::FindNearestEnemy(const Vector3& position) const {
 	float nearestDistance = 0.0f;
 	for (Entity* object : sceneObjects_.GetEntitiesWith<EnemyComponent>()) {
 		EnemyComponent* enemy = object->GetComponent<EnemyComponent>();
-		if (!enemy || !enemy->IsEnabled() || enemy->GetCurrentHealth() <= 0.0f) {
+		if (!enemy || !enemy->IsEnabled() || enemy->GetCurrentHealth() <= 0.0f ||
+			enemy->IsBossShadowSummon()) {
 			continue;
 		}
 
@@ -231,6 +232,7 @@ Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest
 
 	auto object = std::make_unique<Entity>();
 	object->SetName(MakeUniqueObjectName(request.attackName.empty() ? "PlayerAttack" : request.attackName));
+	AudioManager::GetInstance().PlayEvent(SoundEvent::PlayerAttack);
 	object->SetEditorType("PlayerAttackEntity");
 	object->GetTransform().translate = request.position;
 	object->GetTransform().scale = {request.size, request.size, request.size};
@@ -427,7 +429,7 @@ Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest
 	if (presentation.addGlowEmitter) {
 		// 環境反射ではなく、加算合成パーティクルを弾から漏れ出す光として連続発生させる。
 		constexpr const char* kGlowParticleGroup = "MagatamaGlow";
-		constexpr const char* kGlowTexture = "Resources/circle.png";
+		constexpr const char* kGlowTexture = "Resources/2d/Sprite/circle.png";
 		if (!ParticleManager::GetInstance()->HasGroup(kGlowParticleGroup)) {
 			ParticleManager::GetInstance()->CreateParticleGroup(kGlowParticleGroup, kGlowTexture, kMeshTypeQuad);
 		}
@@ -634,7 +636,8 @@ void BaseScene::UpdatePlayerAttackEntityHits() {
 	collisionDebugStats_.playerProjectileNarrowPhaseTests = 0;
 	for (const auto& enemyObject : sceneObjects_) {
 		EnemyComponent* enemy = enemyObject->GetComponent<EnemyComponent>();
-		if (!enemy || !enemy->IsEnabled() || enemy->GetCurrentHealth() <= 0.0f) {
+		if (!enemy || !enemy->IsEnabled() || enemy->GetCurrentHealth() <= 0.0f ||
+			enemy->IsBossShadowSummon()) {
 			continue;
 		}
 		const float enemyRadius = 0.5f * enemy->GetStats().sizeScale;
@@ -723,14 +726,23 @@ void BaseScene::CleanupExpiredPlayerAttackEntities() {
 		    }
 		    ExperienceComponent* experience = object->GetComponent<ExperienceComponent>();
 		    if (experience && (experience->IsCollected() || experience->IsConsumedByCompression())) {
+			    if (experience->IsCollected() && !experience->IsBossUpgradeReward()) {
+				    AudioManager::GetInstance().PlayEvent(SoundEvent::ItemCollected);
+			    }
 			    return true;
 		    }
 		    ItemDropComponent* item = object->GetComponent<ItemDropComponent>();
-		    return item && item->IsCollected() && item->IsEffectApplied();
+		    if (item && item->IsCollected() && item->IsEffectApplied()) {
+			    AudioManager::GetInstance().PlayEvent(SoundEvent::ItemCollected);
+			    return true;
+		    }
+		    return false;
 	    }),
 	    sceneObjects_.end()
 	);
 	sceneEditorState_.ClampSelection(sceneObjects_.size());
 }
+
+} // namespace SVEngine
 
 

@@ -7,6 +7,8 @@
 #include <json.hpp>
 #pragma warning(pop)
 
+namespace SVEngine {
+
 /// <summary>
 /// シーンデータで使用するベクトルとJSON配列の相互変換を提供します。
 /// </summary>
@@ -46,3 +48,5 @@ inline Vector4 JsonToVector4(const nlohmann::json& value, const Vector4& fallbac
 }
 
 } // 名前空間 SceneJsonUtility
+
+} // namespace SVEngine

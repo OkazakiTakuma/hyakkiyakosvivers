@@ -10,6 +10,8 @@
 #include <wrl.h>
 #include <map>
 
+namespace SVEngine {
+
 /// <summary>オブジェクト描画時にシェーダーへ渡す座標変換行列です。</summary>
 struct TransformationMatrix {
 	Matrix4x4 WVP;
@@ -27,7 +29,7 @@ enum BlendMode {
 	kBlendModeSubtract,
 	kBlendModeMultiply,
 	kBlendModeScreen,
-	kBlendCountblend,
+	kBlendModeCount,
 };
 /// <summary>静的・スキニングモデルで共用する頂点属性です。</summary>
 struct VertexData {
@@ -129,12 +131,6 @@ struct ParticleForGPU {
 	float padding1;
 	Vector4 color;
 };
-/// <summary>XAudio2へ渡す音声形式とPCMバッファです。</summary>
-struct SoundData {
-	WAVEFORMATEX wfx;
-	std::vector<BYTE> buffer;
-};
-
 struct PointLight {
 	Vector4 color;
 	Vector3 position;
@@ -235,3 +231,5 @@ struct Skeleton
 	std::map<std::string, int32_t> jointMap;
 	std::vector<Joint> joints;
 };
+
+} // namespace SVEngine

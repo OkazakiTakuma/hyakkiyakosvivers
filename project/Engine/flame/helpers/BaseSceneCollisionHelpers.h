@@ -6,6 +6,8 @@
 
 #include <cmath>
 
+namespace SVEngine {
+
 /// <summary>
 /// BaseSceneの衝突押し戻し計算を提供します。
 /// </summary>
@@ -220,3 +222,5 @@ inline void ApplyColliderPushBack(Entity* objectA, bool isPushBackA, Entity* obj
 }
 
 } // 名前空間 BaseSceneCollisionHelpers
+
+} // namespace SVEngine

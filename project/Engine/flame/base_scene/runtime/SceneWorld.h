@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>
 /// シーン内Entityの所有者です。生成物の寿命と共通更新・描画・検索の窓口を一か所にまとめます。
 /// </summary>
@@ -36,9 +38,9 @@ public:
 	/// <summary>指定Component型を持つEntityだけを、World全走査なしで返します。</summary>
 	template<class T>
 	const std::vector<Entity*>& GetEntitiesWith() const {
-		static const std::vector<Entity*> empty;
+		static const std::vector<Entity*> kEmptyEntities;
 		const auto found = componentIndex_.find(std::type_index(typeid(T)));
-		return found != componentIndex_.end() ? found->second : empty;
+		return found != componentIndex_.end() ? found->second : kEmptyEntities;
 	}
 
 	// 既存の各Systemを段階的に移す間だけ使用する限定的なコンテナ操作です。
@@ -54,8 +56,8 @@ public:
 	std::unique_ptr<Entity>& operator[](std::size_t index) { return entities_[index]; }
 	const std::unique_ptr<Entity>& operator[](std::size_t index) const { return entities_[index]; }
 	void push_back(std::unique_ptr<Entity> entity);
-	iterator erase(iterator position);
-	iterator erase(iterator first, iterator last);
+	iterator erase(const iterator& position);
+	iterator erase(const iterator& first, const iterator& last);
 	void clear() { Clear(); }
 
 private:
@@ -67,3 +69,5 @@ private:
 	std::unordered_map<std::type_index, std::vector<Entity*>> componentIndex_;
 	std::unordered_map<std::string, Entity*> nameIndex_;
 };
+
+} // namespace SVEngine

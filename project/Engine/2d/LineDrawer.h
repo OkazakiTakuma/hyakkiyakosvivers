@@ -7,6 +7,8 @@
 #include <cstdint>
 #include"struct.h"
 
+namespace SVEngine {
+
 class LineDrawer {
 public:
     /// <summary>
@@ -49,14 +51,16 @@ private:
     static constexpr uint32_t kTriangleVertexOffset = kMaxLineCount * 4;
     static constexpr uint32_t kMaxTriangleCount = 64;
 
-    Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource;
-    D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
-    VertexLine* vertexData = nullptr;
+    Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
+    D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
+    VertexLine* vertexData_ = nullptr;
 
-    Microsoft::WRL::ComPtr<ID3D12Resource> constBuffer;
-    Matrix4x4* constData = nullptr;
+    Microsoft::WRL::ComPtr<ID3D12Resource> constantBuffer_;
+    Matrix4x4* constantData_ = nullptr;
 
     uint32_t currentLineCount_ = 0;
     uint32_t currentIgnoreDepthLineCount_ = 0;
     uint32_t currentTriangleCount_ = 0;
 };
+
+} // namespace SVEngine

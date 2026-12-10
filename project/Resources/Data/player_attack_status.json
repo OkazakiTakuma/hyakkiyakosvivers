@@ -161,7 +161,7 @@
                     ]
                 ],
                 "speed": 0.44999998807907104,
-                "texture": "Resources/UI/WeaponIcons/boomerang_super.png",
+                "texture": "Resources/2d/UI/WeaponIcons/Boomerang/boomerang_super.png",
                 "travelDistance": 8.0
             }
         },
@@ -173,7 +173,7 @@
             "level": "1",
             "status": "AttackUp"
         },
-        "texture": "Resources/UI/WeaponIcons/boomerang.png"
+        "texture": "Resources/2d/UI/WeaponIcons/Boomerang/boomerang.png"
     },
     "ClawSlash": {
         "levels": {
@@ -427,7 +427,7 @@
                     ]
                 ],
                 "speed": 0.0,
-                "texture": "Resources/UI/WeaponIcons/claw_slash_super.png",
+                "texture": "Resources/2d/UI/WeaponIcons/ClawSlash/claw_slash_super.png",
                 "travelDistance": 2.0
             }
         },
@@ -439,7 +439,7 @@
             "level": "1",
             "status": "HasteUp"
         },
-        "texture": "Resources/UI/WeaponIcons/claw_slash.png",
+        "texture": "Resources/2d/UI/WeaponIcons/ClawSlash/claw_slash.png",
         "visualId": "model"
     },
     "FlameField": {
@@ -608,7 +608,7 @@
                     ]
                 ],
                 "speed": 3.7,
-                "texture": "Resources/UI/WeaponIcons/flame_field_super.png"
+                "texture": "Resources/2d/UI/WeaponIcons/FlameField/flame_field_super.png"
             }
         },
         "name": "FlameField",
@@ -619,7 +619,7 @@
             "level": "1",
             "status": "AttackUp"
         },
-        "texture": "Resources/UI/WeaponIcons/flame_field.png"
+        "texture": "Resources/2d/UI/WeaponIcons/FlameField/flame_field.png"
     },
     "Orbit": {
         "levels": {
@@ -903,7 +903,7 @@
                     ]
                 ],
                 "speed": 3.0,
-                "texture": "Resources/UI/WeaponIcons/orbit_super.png",
+                "texture": "Resources/2d/UI/WeaponIcons/Orbit/orbit_super.png",
                 "travelDistance": 6.0
             }
         },
@@ -915,7 +915,7 @@
             "level": "1",
             "status": "SpeedUp"
         },
-        "texture": "Resources/UI/WeaponIcons/orbit.png",
+        "texture": "Resources/2d/UI/WeaponIcons/Orbit/orbit.png",
         "visualId": "model"
     },
     "Ricochet": {
@@ -1098,7 +1098,7 @@
                     ]
                 ],
                 "speed": 0.41999998688697815,
-                "texture": "Resources/UI/WeaponIcons/ricochet_super.png",
+                "texture": "Resources/2d/UI/WeaponIcons/Ricochet/ricochet_super.png",
                 "travelDistance": 6.0
             }
         },
@@ -1110,7 +1110,7 @@
             "level": "1",
             "status": "ExperienceBoost"
         },
-        "texture": "Resources/UI/WeaponIcons/ricochet.png",
+        "texture": "Resources/2d/UI/WeaponIcons/Ricochet/ricochet.png",
         "visualId": "model"
     },
     "SkyLaser": {
@@ -1329,7 +1329,7 @@
                     ]
                 ],
                 "speed": 0.0,
-                "texture": "Resources/UI/WeaponIcons/sky_laser_super.png",
+                "texture": "Resources/2d/UI/WeaponIcons/SkyLaser/sky_laser_super.png",
                 "travelDistance": 6.0
             }
         },
@@ -1341,7 +1341,7 @@
             "level": "1",
             "status": "SizeUp"
         },
-        "texture": "Resources/UI/WeaponIcons/sky_laser.png",
+        "texture": "Resources/2d/UI/WeaponIcons/SkyLaser/sky_laser.png",
         "visualId": "model"
     },
     "Straight": {
@@ -1590,7 +1590,7 @@
                     ]
                 ],
                 "speed": 0.44999998807907104,
-                "texture": "Resources/UI/WeaponIcons/straight_super.png",
+                "texture": "Resources/2d/UI/WeaponIcons/Straight/straight_super.png",
                 "travelDistance": 6.0
             }
         },
@@ -1602,7 +1602,7 @@
             "level": "1",
             "status": "SpeedUp"
         },
-        "texture": "Resources/UI/WeaponIcons/straight.png",
+        "texture": "Resources/2d/UI/WeaponIcons/Straight/straight.png",
         "visualId": "straight_slash"
     },
     "PoisonCloud": {
@@ -1777,7 +1777,7 @@
                     ]
                 ],
                 "speed": 1.7999999523162842,
-                "texture": "Resources/UI/WeaponIcons/five_element_barrier_super.png",
+                "texture": "Resources/2d/UI/WeaponIcons/FiveElementBarrier/five_element_barrier_super.png",
                 "travelDistance": 6.0
             }
         },
@@ -1789,7 +1789,7 @@
             "level": "1",
             "status": "SizeUp"
         },
-        "texture": "Resources/UI/WeaponIcons/five_element_barrier.png",
+        "texture": "Resources/2d/UI/WeaponIcons/FiveElementBarrier/five_element_barrier.png",
         "visualId": "model"
     },
     "ArcHoming": {
@@ -2032,7 +2032,7 @@
                     ]
                 ],
                 "speed": 0.4000000059604645,
-                "texture": "Resources/UI/WeaponIcons/magatama_super.png",
+                "texture": "Resources/2d/UI/WeaponIcons/Magatama/magatama_super.png",
                 "travelDistance": 6.0
             }
         },
@@ -2044,7 +2044,7 @@
             "level": "1",
             "status": "DefenceUp"
         },
-        "texture": "Resources/UI/WeaponIcons/magatama.png",
+        "texture": "Resources/2d/UI/WeaponIcons/Magatama/magatama.png",
         "visualId": "model"
     }
 }

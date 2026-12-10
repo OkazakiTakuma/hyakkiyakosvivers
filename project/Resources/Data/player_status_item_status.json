@@ -17,11 +17,11 @@
         },
         "name": "AttackUp",
         "textures": {
-			"1": "Resources/Texture/StatusItems/dragon_blessing.png",
-			"2": "Resources/Texture/StatusItems/dragon_blessing.png",
-			"3": "Resources/Texture/StatusItems/dragon_blessing.png",
-			"4": "Resources/Texture/StatusItems/dragon_blessing.png",
-			"5": "Resources/Texture/StatusItems/dragon_blessing.png"
+			"1": "Resources/2d/UI/StatusItems/dragon_blessing.png",
+			"2": "Resources/2d/UI/StatusItems/dragon_blessing.png",
+			"3": "Resources/2d/UI/StatusItems/dragon_blessing.png",
+			"4": "Resources/2d/UI/StatusItems/dragon_blessing.png",
+			"5": "Resources/2d/UI/StatusItems/dragon_blessing.png"
         },
         "type": "Attack"
     },
@@ -43,11 +43,11 @@
         },
         "name": "DefenceUp",
 		"textures": {
-			"1": "Resources/Texture/StatusItems/fox_blessing.png",
-			"2": "Resources/Texture/StatusItems/fox_blessing.png",
-			"3": "Resources/Texture/StatusItems/fox_blessing.png",
-			"4": "Resources/Texture/StatusItems/fox_blessing.png",
-			"5": "Resources/Texture/StatusItems/fox_blessing.png"
+			"1": "Resources/2d/UI/StatusItems/fox_blessing.png",
+			"2": "Resources/2d/UI/StatusItems/fox_blessing.png",
+			"3": "Resources/2d/UI/StatusItems/fox_blessing.png",
+			"4": "Resources/2d/UI/StatusItems/fox_blessing.png",
+			"5": "Resources/2d/UI/StatusItems/fox_blessing.png"
 		},
 		"type": "Defense"
     },
@@ -69,11 +69,11 @@
         },
         "name": "ExperienceBoost",
         "textures": {
-			"1": "Resources/Texture/StatusItems/owl_blessing.png",
-			"2": "Resources/Texture/StatusItems/owl_blessing.png",
-			"3": "Resources/Texture/StatusItems/owl_blessing.png",
-			"4": "Resources/Texture/StatusItems/owl_blessing.png",
-			"5": "Resources/Texture/StatusItems/owl_blessing.png"
+			"1": "Resources/2d/UI/StatusItems/owl_blessing.png",
+			"2": "Resources/2d/UI/StatusItems/owl_blessing.png",
+			"3": "Resources/2d/UI/StatusItems/owl_blessing.png",
+			"4": "Resources/2d/UI/StatusItems/owl_blessing.png",
+			"5": "Resources/2d/UI/StatusItems/owl_blessing.png"
         },
         "type": "Experience"
     },
@@ -95,11 +95,11 @@
         },
         "name": "HasteUp",
 		"textures": {
-			"1": "Resources/Texture/StatusItems/cat_blessing.png",
-			"2": "Resources/Texture/StatusItems/cat_blessing.png",
-			"3": "Resources/Texture/StatusItems/cat_blessing.png",
-			"4": "Resources/Texture/StatusItems/cat_blessing.png",
-			"5": "Resources/Texture/StatusItems/cat_blessing.png"
+			"1": "Resources/2d/UI/StatusItems/cat_blessing.png",
+			"2": "Resources/2d/UI/StatusItems/cat_blessing.png",
+			"3": "Resources/2d/UI/StatusItems/cat_blessing.png",
+			"4": "Resources/2d/UI/StatusItems/cat_blessing.png",
+			"5": "Resources/2d/UI/StatusItems/cat_blessing.png"
 		},
 		"type": "AttackSpeed"
     },
@@ -121,11 +121,11 @@
         },
         "name": "SizeUp",
 		"textures": {
-			"1": "Resources/Texture/StatusItems/serpent_blessing.png",
-			"2": "Resources/Texture/StatusItems/serpent_blessing.png",
-			"3": "Resources/Texture/StatusItems/serpent_blessing.png",
-			"4": "Resources/Texture/StatusItems/serpent_blessing.png",
-			"5": "Resources/Texture/StatusItems/serpent_blessing.png"
+			"1": "Resources/2d/UI/StatusItems/serpent_blessing.png",
+			"2": "Resources/2d/UI/StatusItems/serpent_blessing.png",
+			"3": "Resources/2d/UI/StatusItems/serpent_blessing.png",
+			"4": "Resources/2d/UI/StatusItems/serpent_blessing.png",
+			"5": "Resources/2d/UI/StatusItems/serpent_blessing.png"
 		},
         "type": "AttackSize"
     },
@@ -147,11 +147,11 @@
         },
         "name": "SpeedUp",
 		"textures": {
-			"1": "Resources/Texture/StatusItems/crow_blessing.png",
-			"2": "Resources/Texture/StatusItems/crow_blessing.png",
-			"3": "Resources/Texture/StatusItems/crow_blessing.png",
-			"4": "Resources/Texture/StatusItems/crow_blessing.png",
-			"5": "Resources/Texture/StatusItems/crow_blessing.png"
+			"1": "Resources/2d/UI/StatusItems/crow_blessing.png",
+			"2": "Resources/2d/UI/StatusItems/crow_blessing.png",
+			"3": "Resources/2d/UI/StatusItems/crow_blessing.png",
+			"4": "Resources/2d/UI/StatusItems/crow_blessing.png",
+			"5": "Resources/2d/UI/StatusItems/crow_blessing.png"
 		},
 		"type": "Speed"
     }

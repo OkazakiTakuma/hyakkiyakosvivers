@@ -3,6 +3,8 @@
 #include <cmath>
 #include <limits>
 
+namespace SVEngine {
+
 namespace {
 constexpr float kEpsilon = 0.00001f;
 
@@ -246,3 +248,5 @@ bool IsCollisionOBBToOBB(const OBBColliderShape& a, const OBBColliderShape& b) {
 
 	return true;
 }
+
+} // namespace SVEngine

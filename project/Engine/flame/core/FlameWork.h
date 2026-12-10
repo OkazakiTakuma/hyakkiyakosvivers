@@ -2,6 +2,8 @@
 #include <cstdint>
 #include <memory>
 
+namespace SVEngine {
+
 // 実体を必要とする描画・Windows依存はcppへ閉じ込め、基盤ヘッダの利用側へ伝播させない。
 class D3DResourceLeakChecker;
 class DirectXCommon;
@@ -58,9 +60,11 @@ protected:
 private:
 	/// <summary>ウィンドウ終了とゲーム固有終了要求をまとめる唯一の状態です。</summary>
 	bool endRequest_ = false;
-	std::unique_ptr<WinApp> winApp = nullptr;
+	std::unique_ptr<WinApp> winApp_ = nullptr;
 	std::unique_ptr<D3DResourceLeakChecker> resourceLeakChecker_ = nullptr;
-	std::unique_ptr<DirectXCommon> dxCommon = nullptr;
-	std::unique_ptr<ImGuiManager> imguiManager = nullptr;
+	std::unique_ptr<DirectXCommon> dxCommon_ = nullptr;
+	std::unique_ptr<ImGuiManager> imguiManager_ = nullptr;
 };
+
+} // namespace SVEngine
 

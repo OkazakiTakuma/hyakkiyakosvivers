@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cstring>
 
+namespace SVEngine {
+
 using namespace StringUtility;
 
 uint32_t TextureManager::kSRVIndexTop = 1;
@@ -35,8 +37,8 @@ void TextureManager::RuntimeTextureHandle::Reset() {
 /// 必要なリソースを準備し、オブジェクトを初期化します。
 /// </summary>
 /// <param name="dxcommon">DirectX 共通処理へアクセスするための参照を指定します。</param>
-void TextureManager::Initialize(DirectXCommon* dxcommon) {
-	dxCommon_ = dxcommon;
+void TextureManager::Initialize(DirectXCommon* dxCommon) {
+	dxCommon_ = dxCommon;
 
 	assert(dxCommon_ != nullptr);
 }
@@ -53,13 +55,13 @@ TextureManager* TextureManager::GetInstance() {
 /// 確保したリソースを解放し、終了処理を行います。
 /// </summary>
 void TextureManager::Finalize() {
-	textureDatas.clear();
+	texturesByPath_.clear();
 }
 
 uint32_t TextureManager::GetTextureIndexByFilePath(const std::string& filepath) {
 	assert(!SrvManager::GetInstance()->IsOverAllocated());
-	assert(textureDatas.contains(filepath));
-	return textureDatas.at(filepath).srvIndex;
+	assert(texturesByPath_.contains(filepath));
+	return texturesByPath_.at(filepath).srvIndex;
 }
 
 bool TextureManager::LoadTextureImage(const std::string& filepath, DirectX::ScratchImage& mipImages) const {
@@ -131,7 +133,7 @@ void TextureManager::UploadAndTransition(TextureData& textureData, const DirectX
 /// </summary>
 bool TextureManager::LoadTexture(const std::string& filepath) {
 	// 同じファイルを複数回ロードしてSRVを浪費しないようにする。
-	if (textureDatas.contains(filepath)) {
+	if (texturesByPath_.contains(filepath)) {
 		return true;
 	}
 	DirectX::ScratchImage mipImages;
@@ -141,11 +143,11 @@ bool TextureManager::LoadTexture(const std::string& filepath) {
 	}
 
 	// CPU側の画像情報を基にGPUリソースと対応するSRVをまとめて構築する。
-	TextureData& textureData = textureDatas[filepath];
+	TextureData& textureData = texturesByPath_[filepath];
 	textureData.metadata = mipImages.GetMetadata();
 	textureData.resource = dxCommon_->CreateTextureResource(textureData.metadata);
 	if (!AllocateSrv(textureData)) {
-		textureDatas.erase(filepath);
+		texturesByPath_.erase(filepath);
 		return false;
 	}
 	CreateSrv(textureData);
@@ -167,13 +169,13 @@ void TextureManager::CreateTextureFromRGBA(const std::string& key, uint32_t widt
 		std::memcpy(destination->pixels + destination->rowPitch * row, pixels.data() + static_cast<size_t>(width) * row * 4, static_cast<size_t>(width) * 4);
 	}
 
-	auto textureIt = textureDatas.find(key);
-	if (textureIt == textureDatas.end()) {
-		TextureData& textureData = textureDatas[key];
+	auto textureIt = texturesByPath_.find(key);
+	if (textureIt == texturesByPath_.end()) {
+		TextureData& textureData = texturesByPath_[key];
 		textureData.metadata = image.GetMetadata();
 		textureData.resource = dxCommon_->CreateTextureResource(textureData.metadata);
 		if (!AllocateSrv(textureData)) {
-			textureDatas.erase(key);
+			texturesByPath_.erase(key);
 			return;
 		}
 		CreateSrv(textureData);
@@ -193,16 +195,16 @@ void TextureManager::CreateTextureFromRGBA(const std::string& key, uint32_t widt
 TextureManager::RuntimeTextureHandle TextureManager::CreateOwnedTextureFromRGBA(
 	const std::string& key, uint32_t width, uint32_t height, const std::vector<uint8_t>& pixels) {
 	// 所有キーの重複は二重解放につながるため、新規生成時だけハンドルを発行する。
-	if (textureDatas.contains(key)) {
+	if (texturesByPath_.contains(key)) {
 		return {};
 	}
 	CreateTextureFromRGBA(key, width, height, pixels);
-	return textureDatas.contains(key) ? RuntimeTextureHandle(this, key) : RuntimeTextureHandle{};
+	return texturesByPath_.contains(key) ? RuntimeTextureHandle(this, key) : RuntimeTextureHandle{};
 }
 
 void TextureManager::ReleaseOwnedTexture(const std::string& key) {
-	auto textureIt = textureDatas.find(key);
-	if (textureIt == textureDatas.end()) {
+	auto textureIt = texturesByPath_.find(key);
+	if (textureIt == texturesByPath_.end()) {
 		return;
 	}
 	// 描画中のSRVを即再利用しないようGPU完了を待ってから、リソースと番号をまとめて返却する。
@@ -210,12 +212,12 @@ void TextureManager::ReleaseOwnedTexture(const std::string& key) {
 		dxCommon_->FlushGPU();
 	}
 	SrvManager::GetInstance()->Release(textureIt->second.srvIndex);
-	textureDatas.erase(textureIt);
+	texturesByPath_.erase(textureIt);
 }
 
 bool TextureManager::ReloadTexture(const std::string& filepath) {
-	auto textureIt = textureDatas.find(filepath);
-	if (textureIt == textureDatas.end() || !dxCommon_) {
+	auto textureIt = texturesByPath_.find(filepath);
+	if (textureIt == texturesByPath_.end() || !dxCommon_) {
 		return false;
 	}
 
@@ -253,8 +255,8 @@ size_t TextureManager::ReloadAllTextures() {
 /// <returns>読み込み済みテクスチャのファイルパス一覧を返します。</returns>
 std::vector<std::string> TextureManager::GetLoadedTextureNames() const {
 	std::vector<std::string> names;
-	names.reserve(textureDatas.size());
-	for (const auto& [filePath, textureData] : textureDatas) {
+	names.reserve(texturesByPath_.size());
+	for (const auto& [filePath, textureData] : texturesByPath_) {
 		// ファイルを持たない実行時生成テクスチャは再読み込み対象に含めない。
 		if (filePath.starts_with("__runtime_")) {
 			continue;
@@ -264,3 +266,5 @@ std::vector<std::string> TextureManager::GetLoadedTextureNames() const {
 	std::sort(names.begin(), names.end());
 	return names;
 }
+
+} // namespace SVEngine

@@ -4,6 +4,8 @@
 #include <cmath>
 #include <numbers>
 
+namespace SVEngine {
+
 namespace PrimitiveMeshGenerator {
 
 MeshData GenerateCylinder(float radius, float height, uint32_t subdivision, bool createTopCap, bool createBottomCap) {
@@ -92,3 +94,5 @@ MeshData GeneratePlane(float width, float height) {
 }
 
 } // 名前空間 PrimitiveMeshGenerator
+
+} // namespace SVEngine

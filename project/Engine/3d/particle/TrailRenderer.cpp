@@ -6,6 +6,8 @@
 #include <cassert>
 #include <cmath>
 
+namespace SVEngine {
+
 namespace {
 constexpr float kEpsilon = 0.00001f;
 
@@ -56,6 +58,7 @@ void TrailRenderer::Finalize() {
 	vertexResource_.Reset();
 	cameraResource_.Reset();
 	pipelineState_.Reset();
+	outlineMaskPipelineState_.Reset();
 	rootSignature_.Reset();
 	dxCommon_ = nullptr;
 }
@@ -70,7 +73,7 @@ void TrailRenderer::Submit(
 	if (points.size() < 2 || width <= 0.0f) {
 		return;
 	}
-	requests_.push_back({points, width, headColor, tailColor});
+	requests_.push_back({points, width, headColor, tailColor, outlineGroup_});
 }
 
 void TrailRenderer::Draw(Camera* camera) {
@@ -80,9 +83,24 @@ void TrailRenderer::Draw(Camera* camera) {
 		return;
 	}
 
+	struct OutlineRange {
+		uint32_t start;
+		uint32_t count;
+		uint32_t group;
+	};
+	std::vector<OutlineRange> outlineRanges;
 	vertexCount_ = 0;
 	for (const Request& request : requests_) {
+		const uint32_t start = vertexCount_;
 		AppendRequestVertices(request, camera->GetTranslate());
+		if (request.outlineGroup != 0 && start != vertexCount_) {
+			if (!outlineRanges.empty() && outlineRanges.back().group == request.outlineGroup &&
+			    outlineRanges.back().start + outlineRanges.back().count == start) {
+				outlineRanges.back().count += vertexCount_ - start;
+			} else {
+				outlineRanges.push_back({start, vertexCount_ - start, request.outlineGroup});
+			}
+		}
 	}
 	requests_.clear();
 	if (vertexCount_ == 0) {
@@ -97,6 +115,15 @@ void TrailRenderer::Draw(Camera* camera) {
 	commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
 	commandList->SetGraphicsRootConstantBufferView(0, cameraResource_->GetGPUVirtualAddress());
 	commandList->DrawInstanced(vertexCount_, 1, 0, 0);
+
+	if (!outlineRanges.empty() && outlineMaskPipelineState_) {
+		commandList->SetPipelineState(outlineMaskPipelineState_.Get());
+		for (const OutlineRange& range : outlineRanges) {
+			// 上位4ビットに軌跡の分類を記録し、下位のモデル分類と草のマスクを残す。
+			commandList->OMSetStencilRef(range.group << 4);
+			commandList->DrawInstanced(range.count, 1, range.start, 0);
+		}
+	}
 }
 
 void TrailRenderer::AppendRequestVertices(const Request& request, const Vector3& cameraPosition) {
@@ -212,4 +239,30 @@ void TrailRenderer::CreatePipelineState() {
 
 	HRESULT hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pipelineState_));
 	assert(SUCCEEDED(hr));
+
+	std::string shaderError;
+	auto outlineMaskShader = dxCommon_->TryCompileShader(
+	    L"Resources/Shader/TrailOutlineMask.PS.hlsl", L"ps_6_0", shaderError);
+	if (!outlineMaskShader) {
+		Logger::Log(shaderError);
+		return;
+	}
+	desc.PS = {outlineMaskShader->GetBufferPointer(), outlineMaskShader->GetBufferSize()};
+	// HDRターゲットはバインドしたまま、ステンシルだけを書き込む。
+	desc.BlendState = PipelineStateUtility::MakeBlendDesc();
+	desc.BlendState.RenderTarget[0].RenderTargetWriteMask = 0;
+	desc.DepthStencilState.StencilEnable = TRUE;
+	desc.DepthStencilState.StencilReadMask = D3D12_DEFAULT_STENCIL_READ_MASK;
+	desc.DepthStencilState.StencilWriteMask = 0xf0;
+	desc.DepthStencilState.FrontFace = {D3D12_STENCIL_OP_KEEP, D3D12_STENCIL_OP_KEEP,
+		D3D12_STENCIL_OP_REPLACE, D3D12_COMPARISON_FUNC_ALWAYS};
+	desc.DepthStencilState.BackFace = desc.DepthStencilState.FrontFace;
+	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&outlineMaskPipelineState_));
+	if (FAILED(hr)) {
+		outlineMaskPipelineState_.Reset();
+		Logger::Log("Trail outline pipeline creation failed (HRESULT " +
+		    std::to_string(static_cast<unsigned long>(hr)) + ").\n");
+	}
 }
+
+} // namespace SVEngine

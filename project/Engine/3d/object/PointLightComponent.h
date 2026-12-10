@@ -3,6 +3,8 @@
 #include "core/EntityComponent.h"
 #include "Vector.h"
 
+namespace SVEngine {
+
 /// <summary>
 /// GameObjectをシーン光源として扱うための設定です。
 /// 表面の発光表現はObject3dのMaterialに残し、周囲を照らす責務だけを保持します。
@@ -38,3 +40,5 @@ private:
 	float decay_ = 1.0f;
 	bool useMaterialEmissionColor_ = false;
 };
+
+} // namespace SVEngine

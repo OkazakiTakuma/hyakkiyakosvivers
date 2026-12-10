@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>
 /// 敵ステータスのJSON変換・読み込み・保存を担当します。
 /// </summary>
@@ -31,27 +33,32 @@ inline EnemyStats MakeDefaultStats() {
 	return {};
 }
 
-inline const char* BehaviorToString(EnemyBehaviorType behavior) {
-	switch (behavior) {
-	case EnemyBehaviorType::Shooter: return "Shooter";
-	case EnemyBehaviorType::Charger: return "Charger";
-	case EnemyBehaviorType::NightSlashBoss: return "NightSlashBoss";
-	case EnemyBehaviorType::SelfDestruct: return "SelfDestruct";
-	case EnemyBehaviorType::TornadoBoss: return "TornadoBoss";
-	case EnemyBehaviorType::BurstShooter: return "BurstShooter";
-	case EnemyBehaviorType::BarrierBoss: return "BarrierBoss";
-	default: return "Chase";
+struct EnemyBehaviorName {
+	EnemyBehaviorType type;
+	const char* name;
+};
+constexpr EnemyBehaviorName kEnemyBehaviorNames[] = {
+	{EnemyBehaviorType::Shooter, "Shooter"},
+	{EnemyBehaviorType::Charger, "Charger"},
+	{EnemyBehaviorType::NightSlashBoss, "NightSlashBoss"},
+	{EnemyBehaviorType::SelfDestruct, "SelfDestruct"},
+	{EnemyBehaviorType::TornadoBoss, "TornadoBoss"},
+	{EnemyBehaviorType::DoppelgangerBoss, "DoppelgangerBoss"},
+	{EnemyBehaviorType::BurstShooter, "BurstShooter"},
+	{EnemyBehaviorType::BarrierBoss, "BarrierBoss"},
+};
+
+inline const char* BehaviorToString(EnemyBehaviorType type) {
+	for (const auto& entry : kEnemyBehaviorNames) {
+		if (entry.type == type) return entry.name;
 	}
+	return "Chase";
 }
 
-inline EnemyBehaviorType BehaviorFromString(const std::string& behavior) {
-	if (behavior == "Shooter") return EnemyBehaviorType::Shooter;
-	if (behavior == "Charger") return EnemyBehaviorType::Charger;
-	if (behavior == "NightSlashBoss") return EnemyBehaviorType::NightSlashBoss;
-	if (behavior == "SelfDestruct") return EnemyBehaviorType::SelfDestruct;
-	if (behavior == "TornadoBoss") return EnemyBehaviorType::TornadoBoss;
-	if (behavior == "BurstShooter") return EnemyBehaviorType::BurstShooter;
-	if (behavior == "BarrierBoss") return EnemyBehaviorType::BarrierBoss;
+inline EnemyBehaviorType BehaviorFromString(const std::string& name) {
+	for (const auto& entry : kEnemyBehaviorNames) {
+		if (name == entry.name) return entry.type;
+	}
 	return EnemyBehaviorType::Chase;
 }
 
@@ -324,3 +331,5 @@ inline void SaveEnemyStats(const std::string& enemyTypeName, const EnemyStats& s
 }
 
 }
+
+} // namespace SVEngine

@@ -2,6 +2,8 @@
 
 #include "components/PlayerAttack/PlayerAttackComponent.h"
 
+namespace SVEngine {
+
 void ApplyPlayerAttackSlots(
 	PlayerAttackComponent* attack,
 	const PlayerStats& playerStats,
@@ -26,3 +28,5 @@ void ApplyPlayerAttackSlots(
 		attack->AddAttackSlot(stats, slot.attackLevel, slot.enabled);
 	}
 }
+
+} // namespace SVEngine

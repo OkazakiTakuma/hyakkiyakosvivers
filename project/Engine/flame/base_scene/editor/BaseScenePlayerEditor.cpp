@@ -16,6 +16,8 @@
 #endif
 #include "base_scene/details/BaseSceneEditorDetails.h"
 
+namespace SVEngine {
+
 void BaseScene::DrawPlayerInspector() {
 #ifdef USE_IMGUI
 	if (!ImGui::Begin("プレイヤーの詳細###Player Inspector")) {
@@ -704,5 +706,7 @@ void BaseScene::DrawPlayerAttackInspector() {
 	ImGui::End();
 #endif
 }
+
+} // namespace SVEngine
 
 

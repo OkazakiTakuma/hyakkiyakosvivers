@@ -3,13 +3,15 @@
 #include <array>
 #include <vector>
 
+namespace SVEngine {
+
 class SrvManager {
 public:
 	/// <summary>
 	/// 必要なリソースを準備し、オブジェクトを初期化します。
 	/// </summary>
-	/// <param name="dxcommon">DirectX 共通処理へアクセスするための参照を指定します。</param>
-	void Initialize(DirectXCommon* dxcommon);
+	/// <param name="dxCommon">DirectX 共通処理へアクセスするための参照を指定します。</param>
+	void Initialize(DirectXCommon* dxCommon);
 	static constexpr uint32_t kMaxSRVCount = 512;
 	/// <summary>
 	/// 共有インスタンスを取得します。
@@ -28,20 +30,20 @@ public:
 
 	/// <param name="index">対象要素のインデックスを指定します。</param>
 	D3D12_CPU_DESCRIPTOR_HANDLE GetCPUDescriptorHandle(uint32_t index);
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> GetDescriptorHeap() { return descriptorHeap; }
+	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> GetDescriptorHeap() { return descriptorHeap_; }
 	
 	/// <param name="index">対象要素のインデックスを指定します。</param>
 	D3D12_GPU_DESCRIPTOR_HANDLE GetGPUDescriptorHandle(uint32_t index);
 	/// <summary>
 	/// SRVforTexture2D を作成し、利用できる状態にします。
 	/// </summary>
-	/// <param name="srvindex">対象要素のインデックスを指定します。</param>
-	void CreateSRVforTexture2D(uint32_t srvindex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT mipLevels);
+	/// <param name="srvIndex">対象要素のインデックスを指定します。</param>
+	void CreateSRVForTexture2D(uint32_t srvIndex, ID3D12Resource* resource, DXGI_FORMAT format, UINT mipLevels);
 	/// <summary>
 	/// SRVforStructuredBuffer を作成し、利用できる状態にします。
 	/// </summary>
-	/// <param name="srvindex">対象要素のインデックスを指定します。</param>
-	void CreateSRVforStructuredBuffer(uint32_t srvindex, ID3D12Resource* pResource, UINT numElements, UINT structureByteStride);
+	/// <param name="srvIndex">対象要素のインデックスを指定します。</param>
+	void CreateSRVForStructuredBuffer(uint32_t srvIndex, ID3D12Resource* resource, UINT numElements, UINT structureByteStride);
 	void PreDraw();
 	/// <param name="srvIndex">対象要素のインデックスを指定します。</param>
 	void SetGraphicsRootDescriptorTable(UINT rootParameterIndex, uint32_t srvIndex);
@@ -51,13 +53,15 @@ public:
 	void Finalize();
 
 private:
-	DirectXCommon* dxCommon = nullptr;
-	uint32_t descriptrSize = 0;
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> descriptorHeap;
-	uint32_t useIndex = 0;
+	DirectXCommon* dxCommon_ = nullptr;
+	uint32_t descriptorSize_ = 0;
+	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> descriptorHeap_;
+	uint32_t nextIndex_ = 0;
 	uint32_t allocatedCount_ = 0;
 	std::vector<uint32_t> freeIndices_;
 	std::array<bool, kMaxSRVCount> allocatedIndices_{};
 
 };
+
+} // namespace SVEngine
 

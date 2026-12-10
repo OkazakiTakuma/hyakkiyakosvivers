@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+using namespace SVEngine;
+
 namespace {
 // ファイル名にも使用するIDへ危険な記号が混ざらないよう、許可文字だけを受け付ける。
 bool IsValidStageId(const std::string& stageId) {

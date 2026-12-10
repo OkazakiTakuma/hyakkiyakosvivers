@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+namespace SVEngine {
+
 // プレイヤー能力、強化アイテム、攻撃設定をJSONへ変換して永続化するリポジトリ。
 constexpr const char* kPlayerStatusFilePath = "Resources/Data/player_status.json";
 constexpr const char* kPlayerAttackStatusFilePath = "Resources/Data/player_attack_status.json";
@@ -97,3 +99,5 @@ bool RenamePlayerStats(const std::string& oldTypeName, const std::string& newTyp
 /// 指定したプレイヤータイプをJSONから削除します。
 /// </summary>
 bool DeletePlayerStats(const std::string& playerTypeName);
+
+} // namespace SVEngine

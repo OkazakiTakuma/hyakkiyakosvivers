@@ -6,6 +6,8 @@
 #include <cassert>
 #include <cstring>
 
+namespace SVEngine {
+
 void AtmosphereSky::Initialize() {
 	dxCommon_ = SkyBoxCommon::GetInstance()->GetDxCommon();
 	assert(dxCommon_);
@@ -67,12 +69,12 @@ void AtmosphereSky::CreatePipelineState() {
 }
 
 void AtmosphereSky::CreateGeometry() {
-	constexpr float size = 1.0f;
+	constexpr float kSkyMeshHalfSize = 1.0f;
 	const Vertex vertices[] = {
-	    {{-size, -size, -size, 1.0f}}, {{-size, size, -size, 1.0f}},
-	    {{size, size, -size, 1.0f}},   {{size, -size, -size, 1.0f}},
-	    {{-size, -size, size, 1.0f}},  {{-size, size, size, 1.0f}},
-	    {{size, size, size, 1.0f}},    {{size, -size, size, 1.0f}},
+	    {{-kSkyMeshHalfSize, -kSkyMeshHalfSize, -kSkyMeshHalfSize, 1.0f}}, {{-kSkyMeshHalfSize, kSkyMeshHalfSize, -kSkyMeshHalfSize, 1.0f}},
+	    {{kSkyMeshHalfSize, kSkyMeshHalfSize, -kSkyMeshHalfSize, 1.0f}},   {{kSkyMeshHalfSize, -kSkyMeshHalfSize, -kSkyMeshHalfSize, 1.0f}},
+	    {{-kSkyMeshHalfSize, -kSkyMeshHalfSize, kSkyMeshHalfSize, 1.0f}},  {{-kSkyMeshHalfSize, kSkyMeshHalfSize, kSkyMeshHalfSize, 1.0f}},
+	    {{kSkyMeshHalfSize, kSkyMeshHalfSize, kSkyMeshHalfSize, 1.0f}},    {{kSkyMeshHalfSize, -kSkyMeshHalfSize, kSkyMeshHalfSize, 1.0f}},
 	};
 	const uint16_t indices[] = {
 	    3, 2, 6, 3, 6, 7, 4, 5, 1, 4, 1, 0,
@@ -162,3 +164,5 @@ void AtmosphereSky::Finalize() {
 	rootSignature_.Reset();
 	dxCommon_ = nullptr;
 }
+
+} // namespace SVEngine

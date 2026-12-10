@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>軌道Strategyが生成側へ公開する、弾の見た目と衝突上の特性です。</summary>
 struct PlayerAttackEntityPresentation {
 	Vector3 scaleMultiplier{1.0f, 1.0f, 1.0f};
@@ -160,4 +162,6 @@ private:
 	/// <summary>命中済み対象と残りクールダウンの一覧です。</summary>
 	std::vector<HitRecord> hitRecords_;
 };
+
+} // namespace SVEngine
 

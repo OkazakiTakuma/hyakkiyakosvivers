@@ -5,6 +5,8 @@
 #include <memory>
 #include <string>
 
+namespace SVEngine {
+
 class SpriteComponent : public EntityComponent {
 public:
 	/// <summary>
@@ -90,3 +92,5 @@ private:
 
 	std::unique_ptr<Sprite> sprite_;
 };
+
+} // namespace SVEngine

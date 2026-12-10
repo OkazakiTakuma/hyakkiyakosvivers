@@ -1,4 +1,5 @@
 #include "GamePlayScene.h"
+#include "AudioManager.h"
 #include "SceneManager.h"
 #include "helpers/SceneUiUtility.h"
 #include "repositories/PlayerStatusRepository.h"
@@ -12,9 +13,11 @@
 #include <algorithm>
 #include <cmath>
 
+using namespace SVEngine;
+
 namespace {
-constexpr const char* kStartFogTexturePath = "Resources/Texture/fog_transition.png";
-constexpr const char* kStartMessageTexturePath = "Resources/UI/game_start_hajime.png";
+constexpr const char* kStartFogTexturePath = "Resources/2d/Sprite/Fog/fog_transition.png";
+constexpr const char* kStartMessageTexturePath = "Resources/2d/UI/game_start_hajime.png";
 constexpr float kStartPresentationDuration = 1.75f;
 constexpr float kDefeatPresentationDuration = 2.75f;
 
@@ -147,6 +150,7 @@ void GamePlayScene::Initialize() {
 	atmosphereSky_ = std::make_unique<AtmosphereSky>();
 	atmosphereSky_->Initialize();
 	InitializePauseMenu();
+	InitializeControlGuide();
 	TextureManager::GetInstance()->LoadTexture(kStartFogTexturePath);
 	for (auto& fogSprite : startFogSprites_) {
 		fogSprite = std::make_unique<Sprite>();
@@ -174,12 +178,12 @@ void GamePlayScene::Initialize() {
 	defeatMessageTextObject_ = CreateTextObject("力尽きた……", 48.0f);
 
 	std::vector<std::string> allTextures = {
-			"Resources/circle.png",
-			"Resources/uvChecker.png",
-			"Resources/rostock_laage_airport_4k.dds",
-			"Resources/gradationLine.png",
-			"Resources/terrain/grass_replacement.png",
-			"Resources/sand/sand.png"
+			"Resources/2d/Sprite/circle.png",
+			"Resources/2d/Sprite/uvChecker.png",
+			"Resources/3d/Stage/rostock_laage_airport_4k.dds",
+			"Resources/2d/Sprite/gradationLine.png",
+			"Resources/3d/Stage/Terrain/grass_replacement.png",
+			"Resources/3d/Stage/Sand/sand.png"
 	};
 
 	availableTextures_.clear();
@@ -192,10 +196,10 @@ void GamePlayScene::Initialize() {
 		}
 	}
 
-	sprite = nullptr;
-	object3d = nullptr;
-	sphereObject = nullptr;
-	cylinderObject = nullptr;
+	spriteComponent_ = nullptr;
+	modelComponent_ = nullptr;
+	sphereComponent_ = nullptr;
+	cylinderComponent_ = nullptr;
 	currentParticleIndex_ = 0;
 	ParticleManager::GetInstance()->ClearGroups();
 }
@@ -204,7 +208,7 @@ void GamePlayScene::Initialize() {
 /// SceneModels を読み込み、内部データへ反映します。
 /// </summary>
 void GamePlayScene::LoadSceneModels() {
-	ModelManager::GetInstance()->LoadModel("walk.gltf", true, "/human");
+	ModelManager::GetInstance()->LoadModel("walk.gltf", true, "/3d/Player/Human");
 	// 全プレイヤー定義を走査し、追加キャラクターの本体と右手装備もコード変更なしで事前読込する。
 	for (const std::string& playerTypeName : LoadPlayerTypeNames()) {
 		const PlayerStats stats = LoadPlayerStats(playerTypeName);
@@ -219,45 +223,46 @@ void GamePlayScene::LoadSceneModels() {
 	}
 	ModelManager::GetInstance()->LoadModel("enemy_drop.obj");
 	ModelManager::GetInstance()->LoadModel("sphere.obj");
-	ModelManager::GetInstance()->LoadModel("terrain.obj", false, "/terrain");
-	ModelManager::GetInstance()->LoadModel("sand.obj", false, "/sand");
+	ModelManager::GetInstance()->LoadModel("terrain.obj", false, "/3d/Stage/Terrain");
+	ModelManager::GetInstance()->LoadModel("sand.obj", false, "/3d/Stage/Sand");
 	// ステージ2の和風街並みを構成する軽量な建築用プリミティブ。
-	ModelManager::GetInstance()->LoadModel("japanese_block.obj", false, "/stage2_japanese");
-	ModelManager::GetInstance()->LoadModel("japanese_roof.obj", false, "/stage2_japanese");
-	ModelManager::GetInstance()->LoadModel("grass.obj");
+	ModelManager::GetInstance()->LoadModel("japanese_block.obj", false, "/3d/Stage/Stage2Japanese");
+	ModelManager::GetInstance()->LoadModel("japanese_roof.obj", false, "/3d/Stage/Stage2Japanese");
+	// ステージ3の屋敷内装。床・壁・ふすまを専用モデルと質感で構成する。
+	ModelManager::GetInstance()->LoadModel("mansion_tatami_floor.obj", false, "/3d/Stage/Stage3Mansion");
+	ModelManager::GetInstance()->LoadModel("mansion_corridor_floor.obj", false, "/3d/Stage/Stage3Mansion");
+	ModelManager::GetInstance()->LoadModel("mansion_wall.obj", false, "/3d/Stage/Stage3Mansion");
+	ModelManager::GetInstance()->LoadModel("mansion_fusuma_panel.obj", false, "/3d/Stage/Stage3Mansion");
+	ModelManager::GetInstance()->LoadModel("mansion_fusuma_frame.obj", false, "/3d/Stage/Stage3Mansion");
+	// 周期を保ちながら、見下ろしたときにも葉が重なる密度にする。
+	constexpr int kGrassSide = 833;
+	constexpr int kGrassInstanceCount = kGrassSide * kGrassSide;
+	constexpr float kGrassLoopPeriod = 76.63f;
+	constexpr float kSpacing = kGrassLoopPeriod / kGrassSide;
+	constexpr float kJitter = kSpacing * 0.4f;
+	instancingModel_ = std::make_unique<GrassInstancingModel>();
+	instancingModel_->Initialize(kGrassInstanceCount);
+	instancingModel_->SetDepthWriteEnabled(false);
+	// 元の草原一辺を1周期とし、カメラの周囲だけをワールド座標と無関係に繰り返す。
+	// 半周期（約38.3）を描画距離（35）より大きく保ち、折り返しを視界外で行う。
+	instancingModel_->SetLoopPeriod(kGrassLoopPeriod, kGrassLoopPeriod);
 
-	// 草の板ポリゴンをインスタンシング描画用に一度だけ配置する。
-	// grass.obj の原点は地面側にあるため、translate.y = 0 で地面に接する。
-	Model* grassModel = ModelManager::GetInstance()->FindModel("grass.obj");
-	if (grassModel) {
-		// 草原の広さを維持したまま、従来の約5倍の密度にする。
-		constexpr int kGrassSide = 537;
-		constexpr int kGrassInstanceCount = kGrassSide * kGrassSide;
-		constexpr float kSpacing = 0.1427f;
-		instancingModel_ = std::make_unique<GrassInstancingModel>();
-		instancingModel_->Initialize(grassModel, kGrassInstanceCount);
-		// 元の草原一辺を1周期とし、カメラの周囲だけをワールド座標と無関係に繰り返す。
-		// 半周期（約38.3）を描画距離（35）より大きく保ち、折り返しを視界外で行う。
-		const float grassLoopPeriod = kGrassSide * kSpacing;
-		instancingModel_->SetLoopPeriod(grassLoopPeriod, grassLoopPeriod);
-
-		const float offset = (kGrassSide - 1) * kSpacing * 0.5f;
-		for (int z = 0; z < kGrassSide; ++z) {
-			for (int x = 0; x < kGrassSide; ++x) {
-				EulerTransform transform{};
-				// 格子を少し崩し、人工的な並びに見えないようにする。
-				const float jitterX = std::sin(x * 12.9898f + z * 78.233f) * 0.05f;
-				const float jitterZ = std::sin(x * 39.3467f + z * 11.135f) * 0.05f;
-				transform.translate = {
-					 x * kSpacing - offset + jitterX,
-					 0.0f,
-					 z * kSpacing - offset + jitterZ
-				};
-				transform.rotate = {0.0f, std::sin(x * 4.1f + z * 7.3f) * 3.14159265f, 0.0f};
-				const float scale = 0.65f + (std::sin(x * 3.7f + z * 5.9f) * 0.10f + 0.10f);
-				transform.scale = {scale, scale, scale};
-				instancingModel_->AddInstance(transform);
-			}
+	const float offset = (kGrassSide - 1) * kSpacing * 0.5f;
+	for (int z = 0; z < kGrassSide; ++z) {
+		for (int x = 0; x < kGrassSide; ++x) {
+			EulerTransform transform{};
+			// 格子を少し崩し、人工的な並びに見えないようにする。
+			const float jitterX = std::sin(x * 12.9898f + z * 78.233f) * kJitter;
+			const float jitterZ = std::sin(x * 39.3467f + z * 11.135f) * kJitter;
+			transform.translate = {
+				 x * kSpacing - offset + jitterX,
+				 0.0f,
+				 z * kSpacing - offset + jitterZ
+			};
+			transform.rotate = {0.0f, std::sin(x * 4.1f + z * 7.3f) * 3.14159265f, 0.0f};
+			const float scale = 0.65f + (std::sin(x * 3.7f + z * 5.9f) * 0.10f + 0.10f);
+			transform.scale = {scale, scale, scale};
+			instancingModel_->AddInstance(transform);
 		}
 	}
 }
@@ -267,6 +272,7 @@ void GamePlayScene::LoadSceneModels() {
 /// </summary>
 void GamePlayScene::Update() {
 	const bool isDemo = GetSceneManager()->IsDemoPlayActive();
+	UpdateControlGuideDevice();
 	// 配置JSONはInitialize後に読み込まれるため、最初の更新でプレイヤーを捕捉して開始演出へ入る。
 	if (!startPresentationInitialized_) {
 		if (isDemo) {
@@ -286,6 +292,11 @@ void GamePlayScene::Update() {
 	}
 	if (defeatPresentationActive_) {
 		UpdateDefeatPresentation();
+		ImGuiUpdate();
+		return;
+	}
+	// ステージボスの登場中は共通演出だけを進め、ポーズ入力やシーン固有更新を受け付けない。
+	if (GetGameplayMode() == GameplayMode::Intro) {
 		ImGuiUpdate();
 		return;
 	}
@@ -328,8 +339,8 @@ void GamePlayScene::Update() {
 		ImGuiUpdate();
 		return;
 	}
-	if (skyBox) {
-		skyBox->Update();
+	if (skyBox_) {
+		skyBox_->Update();
 	}
 
 	const float deltaTime = GameTime::GetDeltaTime();
@@ -351,7 +362,7 @@ void GamePlayScene::Update() {
 	for (auto& spriteObject : spriteObjects_) {
 		spriteObject->Update();
 	}
-	for (auto& s : sprites) {
+	for (auto& s : spriteComponents_) {
 		s->SetSize({ 100.0f, 100.0f });
 	}
 	if (sphereGameObject_) {
@@ -497,7 +508,7 @@ void GamePlayScene::UpdateParticleDemo() {
 				const Vector3 projectileVelocity = (1.0f / (std::max)(dt, 0.001f)) *
 					(current - projectile->GetPreviousPosition());
 				for (const float seconds : {0.10f, 0.25f, 0.45f}) {
-					const Vector3 separation = position + (60.0f * seconds) * velocity -
+					const Vector3 separation = position + (GameTime::kReferenceFrameRate * seconds) * velocity -
 						(current + seconds * projectileVelocity);
 					const float gap = std::hypot(separation.x, separation.z) - projectile->GetSize() - 0.8f;
 					clearance = (std::min)(clearance, gap);
@@ -626,6 +637,11 @@ void GamePlayScene::ApplyStageLighting() {
 		lightDirection = Normalize(Vector3{0.35f, -0.80f, 0.25f});
 		lightColor = {0.38f, 0.52f, 0.82f, 1.0f};
 		lightIntensity = 0.48f;
+	} else if (stageId == "stage3") {
+		// 屋敷内の燭台を引き立てる、冷たく弱い月明かり。暗部でも敵の輪郭は失わない。
+		lightDirection = Normalize(Vector3{-0.28f, -0.88f, 0.18f});
+		lightColor = {0.34f, 0.40f, 0.58f, 1.0f};
+		lightIntensity = 0.38f;
 	} else {
 		return;
 	}
@@ -767,9 +783,9 @@ void GamePlayScene::InitializePauseMenu() {
 	selectedPauseMenuItem_ = static_cast<int>(PauseMenuItem::Resume);
 	pauseOverlaySprite_ = CreateColorSprite();
 	pausePanelSprite_ = std::make_unique<Sprite>();
-	pausePanelSprite_->Initialize("Resources/UI/World/level_up_ofuda_card.png");
+	pausePanelSprite_->Initialize("Resources/2d/UI/World/level_up_ofuda_card.png");
 	pauseSelectionSprite_ = std::make_unique<Sprite>();
-	pauseSelectionSprite_->Initialize("Resources/UI/World/shrine_menu_plaque.png");
+	pauseSelectionSprite_->Initialize("Resources/2d/UI/World/shrine_menu_plaque.png");
 	pauseSelectionSprite_->SetTextureLeftTop({0.0f, 170.0f});
 	pauseSelectionSprite_->SetTextureSize({2172.0f, 380.0f});
 	pauseTitleTextObject_ = CreateTextObject("一時休息", 46.0f);
@@ -808,6 +824,7 @@ void GamePlayScene::UpdatePauseMenu() {
 		return;
 	}
 
+	AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
 	switch (static_cast<PauseMenuItem>(selectedPauseMenuItem_)) {
 	case PauseMenuItem::Resume:
 		SetPauseMenuOpen(false);
@@ -833,8 +850,8 @@ void GamePlayScene::DrawSkyBox() {
 		atmosphereSky_->Draw();
 	}
 	BaseScene::DrawSkyBox();
-	if (isShowSkyBox_ && skyBox) {
-		 skyBox->Draw();
+	if (isShowSkyBox_ && skyBox_) {
+		 skyBox_->Draw();
 	}
 }
 
@@ -850,6 +867,109 @@ void GamePlayScene::Draw2D() {
 		for (auto& spriteObject : spriteObjects_) {
 			spriteObject->Draw();
 		}
+	}
+
+	DrawControlGuide();
+}
+
+void GamePlayScene::InitializeControlGuide() {
+	constexpr std::array<std::array<const char*, 3>, 2> kIconPaths{{
+		{"Resources/2d/UI/Controls/wasd.png", "Resources/2d/UI/Controls/mouse_left.png", "Resources/2d/UI/Controls/escape.png"},
+		{"Resources/2d/UI/Controls/left_stick.png", "Resources/2d/UI/Controls/right_stick.png", "Resources/2d/UI/Controls/menu.png"}
+	}};
+	for (size_t device = 0; device < kIconPaths.size(); ++device) {
+		for (size_t row = 0; row < kIconPaths[device].size(); ++row) {
+			auto& icon = controlGuideIcons_[device][row];
+			icon = std::make_unique<Sprite>();
+			icon->Initialize(kIconPaths[device][row]);
+		}
+	}
+
+	constexpr std::array<const char*, 3> kActionLabels = {"移動", "向き", "ポーズ"};
+	for (size_t index = 0; index < kActionLabels.size(); ++index) {
+		controlGuideActionTextObjects_[index] = CreateTextObject(
+			kActionLabels[index], 18.0f, TextComponent::Anchor::CenterLeft);
+		controlGuideActionTextObjects_[index]->GetComponent<TextComponent>()->SetColor(
+			{0.96f, 0.94f, 0.88f, 1.0f});
+	}
+}
+
+void GamePlayScene::UpdateControlGuideDevice() {
+	Input* input = Input::GetInstance();
+	if (!input) return;
+
+	bool keyboardOrMouseUsed = input->GetMouseMoveX() != 0 || input->GetMouseMoveY() != 0 ||
+		input->GetMouseWheelDelta() != 0;
+	for (int button = 0; button < 8 && !keyboardOrMouseUsed; ++button) {
+		keyboardOrMouseUsed = input->PushMouseButton(button);
+	}
+	for (int key = 0; key < 256 && !keyboardOrMouseUsed; ++key) {
+		keyboardOrMouseUsed = input->PushKey(static_cast<BYTE>(key));
+	}
+
+	const Vector3 leftStick = input->GetGamepadLeftStick();
+	const Vector3 rightStick = input->GetGamepadRightStick();
+	bool gamepadUsed = std::fabs(leftStick.x) > 0.01f || std::fabs(leftStick.z) > 0.01f ||
+		std::fabs(rightStick.x) > 0.01f || std::fabs(rightStick.z) > 0.01f;
+	constexpr std::array<WORD, 14> kGamepadButtons = {
+		XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_DOWN,
+		XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT,
+		XINPUT_GAMEPAD_START, XINPUT_GAMEPAD_BACK,
+		XINPUT_GAMEPAD_LEFT_THUMB, XINPUT_GAMEPAD_RIGHT_THUMB,
+		XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER,
+		XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y
+	};
+	for (WORD button : kGamepadButtons) {
+		gamepadUsed = gamepadUsed || input->TriggerGamepadButton(button);
+	}
+
+	if (gamepadUsed) {
+		controlGuideUsesGamepad_ = true;
+	} else if (keyboardOrMouseUsed) {
+		controlGuideUsesGamepad_ = false;
+	}
+}
+
+void GamePlayScene::DrawControlGuide() {
+	// 演出・選択・ポーズ中はそれぞれの専用UIへ視線を集めるため、通常プレイ中だけ表示する。
+	if (!controlGuideActionTextObjects_.front() || GetGameplayMode() != GameplayMode::Playing ||
+	    startPresentationActive_ || defeatPresentationActive_ || IsLevelUpSelectionActive() ||
+	    (GetSceneManager() && GetSceneManager()->IsDemoPlayActive())) {
+		return;
+	}
+
+	DirectXCommon* dxCommon = SpriteCommon::GetInstance()->GetDxCommon();
+	if (!dxCommon) return;
+	const float screenWidth = static_cast<float>(dxCommon->GetRenderWidth());
+	const float screenHeight = static_cast<float>(dxCommon->GetRenderHeight());
+	constexpr float kGuideWidth = 168.0f;
+	constexpr float kGuideHeight = 154.0f;
+	constexpr float kRightMargin = 8.0f;
+	// 画面下端から36pxの位置にある経験値バーの上へ、6px空けて配置する。
+	constexpr float kBottomMargin = 42.0f;
+	const float guideX = (std::max)(12.0f, screenWidth - kRightMargin - kGuideWidth);
+	const float guideY = (std::max)(12.0f, screenHeight - kBottomMargin - kGuideHeight);
+	const float guideWidth = (std::min)(kGuideWidth, screenWidth - guideX - kRightMargin);
+
+	SpriteCommon::GetInstance()->SetDraw(kBlendModeNormal);
+
+	constexpr float kIconCenterXOffset = 47.0f;
+	constexpr float kActionTextOffset = 90.0f;
+	constexpr float kIconWidth = 64.0f;
+	constexpr float kIconHeight = 40.0f;
+	constexpr float kFirstRowCenterY = 30.0f;
+	constexpr float kRowGap = 46.0f;
+	const auto& icons = controlGuideIcons_[controlGuideUsesGamepad_ ? 1 : 0];
+	for (size_t index = 0; index < controlGuideActionTextObjects_.size(); ++index) {
+		const float rowCenterY = guideY + kFirstRowCenterY + static_cast<float>(index) * kRowGap;
+		DrawColorSprite(icons[index].get(), guideX + kIconCenterXOffset - kIconWidth * 0.5f,
+			rowCenterY - kIconHeight * 0.5f, kIconWidth, kIconHeight, {1.0f, 1.0f, 1.0f, 1.0f});
+
+		Entity* actionText = controlGuideActionTextObjects_[index].get();
+		actionText->GetTransform().translate = {guideX + kActionTextOffset, rowCenterY, 0.0f};
+		actionText->GetComponent<TextComponent>()->SetLayoutBounds(
+			(std::max)(1.0f, guideWidth - kActionTextOffset - 12.0f), kIconHeight);
+		actionText->Draw2D();
 	}
 }
 
@@ -1014,7 +1134,15 @@ void GamePlayScene::Draw3D() {
 	}
 
 	if (isShowInstancing_ && instancingModel_) {
-		instancingModel_->Draw(Object3dCommon::GetInstance()->GetDefaultCamera());
+		if (Camera* camera = Object3dCommon::GetInstance()->GetDefaultCamera()) {
+			UpdateGrassInteractors(camera->GetTranslate());
+			std::optional<InstancingModel::ExcludedAreaXZ> excludedArea;
+			if (GetSceneManager() && GetSceneManager()->GetActiveGameplayStageId() == "stage3") {
+				// 屋敷の床は40×40。風や踏み込みで曲がった葉が入り込まないよう、外周に余白を加える。
+				excludedArea = InstancingModel::ExcludedAreaXZ{-21.0f, 21.0f, -21.0f, 21.0f};
+			}
+			instancingModel_->Draw(camera, excludedArea);
+		}
 	}
 
 	if (!startPresentationActive_ && !defeatPresentationActive_) {
@@ -1022,6 +1150,41 @@ void GamePlayScene::Draw3D() {
 		if (player && player->GetOwner() && player->GetCurrentHealth() > 0.0f) {
 			DrawPlayerFacingMarker(player->GetOwner()->GetTransform());
 		}
+	}
+}
+
+void GamePlayScene::UpdateGrassInteractors(const Vector3& cameraPosition) {
+	instancingModel_->ClearInteractors();
+
+	const PlayerComponent* player = FindActivePlayer();
+	const Entity* playerObject = player ? player->GetOwner() : nullptr;
+	const Vector3 focusPosition = playerObject ? playerObject->GetTransform().translate : cameraPosition;
+	size_t enemyLimit = GrassInstancingModel::kMaxInteractors;
+	if (playerObject && player->GetCurrentHealth() > 0.0f) {
+		instancingModel_->AddInteractor(focusPosition, 1.15f);
+		--enemyLimit;
+	}
+
+	struct NearbyEnemy {
+		const Entity* object;
+		float distanceSquared;
+	};
+	std::vector<NearbyEnemy> nearbyEnemies;
+	for (const Entity* object : GetSceneObjects()) {
+		const EnemyComponent* enemy = object ? object->GetComponent<EnemyComponent>() : nullptr;
+		if (!enemy || !enemy->IsEnabled() || enemy->GetCurrentHealth() <= 0.0f) continue;
+		const Vector3 offset = object->GetTransform().translate - focusPosition;
+		const float distanceSquared = offset.x * offset.x + offset.z * offset.z;
+		if (distanceSquared <= 28.0f * 28.0f) nearbyEnemies.push_back({object, distanceSquared});
+	}
+	const size_t enemyCount = (std::min)(nearbyEnemies.size(), enemyLimit);
+	std::partial_sort(nearbyEnemies.begin(), nearbyEnemies.begin() + enemyCount, nearbyEnemies.end(), [](const NearbyEnemy& a, const NearbyEnemy& b) {
+		return a.distanceSquared < b.distanceSquared;
+	});
+	for (size_t i = 0; i < enemyCount; ++i) {
+		const EulerTransform& transform = nearbyEnemies[i].object->GetTransform();
+		const float scale = (std::max)(std::abs(transform.scale.x), std::abs(transform.scale.z));
+		instancingModel_->AddInteractor(transform.translate, std::clamp(scale * 0.85f, 0.75f, 4.0f));
 	}
 }
 
@@ -1052,17 +1215,15 @@ void GamePlayScene::Finalize() {
 	pauseTitleTextObject_.reset();
 	pauseMenuTextObjects_.clear();
 	pauseInstructionTextObject_.reset();
+	controlGuideIcons_ = {};
+	for (auto& actionText : controlGuideActionTextObjects_) actionText.reset();
 	BaseScene::Finalize();
-	if (audio_) {
-		audio_->Finalize();
-		audio_.reset();
-	}
-	sprite = nullptr;
-	sprites.clear();
+	spriteComponent_ = nullptr;
+	spriteComponents_.clear();
 	emitters_.clear();
-	object3d = nullptr;
-	sphereObject = nullptr;
-	cylinderObject = nullptr;
+	modelComponent_ = nullptr;
+	sphereComponent_ = nullptr;
+	cylinderComponent_ = nullptr;
 	spriteObject_.reset();
 	spriteObjects_.clear();
 	emitterObjects_.clear();
@@ -1071,7 +1232,7 @@ void GamePlayScene::Finalize() {
 	sphereGameObject_.reset();
 	cylinderGameObject_.reset();
 	instancingModel_.reset();
-	skyBox.reset();
+	skyBox_.reset();
 }
 
 /// <summary>
@@ -1079,11 +1240,11 @@ void GamePlayScene::Finalize() {
 /// </summary>
 void GamePlayScene::ImGuiUpdate() {
 #ifdef USE_IMGUI
-	cameraPosition = Object3dCommon::GetInstance()->GetDefaultCamera()->GetTranslate();
-	cameraRotate = Object3dCommon::GetInstance()->GetDefaultCamera()->GetRotate();
+	cameraPosition_ = Object3dCommon::GetInstance()->GetDefaultCamera()->GetTranslate();
+	cameraRotation_ = Object3dCommon::GetInstance()->GetDefaultCamera()->GetRotate();
 	if (!ImGui::GetIO().WantCaptureMouse) {
 		const float wheelZoomSpeed = 0.01f;
-		cameraPosition.z += static_cast<float>(Input::GetInstance()->GetMouseWheelDelta()) * wheelZoomSpeed;
+		cameraPosition_.z += static_cast<float>(Input::GetInstance()->GetMouseWheelDelta()) * wheelZoomSpeed;
 	}
 
 	const EditorLayout editorLayout = MakeEditorLayout();
@@ -1117,10 +1278,10 @@ void GamePlayScene::ImGuiUpdate() {
 
 	if (BeginEditorPanel("インスペクター###Inspector", editorLayout.inspectorPos, editorLayout.inspectorSize)) {
 		if (ImGui::CollapsingHeader("カメラ設定###Camera Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::DragFloat3("camera pos", &cameraPosition.x, 0.1f);
-			ImGui::SliderAngle("カメラのX回転", &cameraRotate.x);
-			ImGui::SliderAngle("カメラのY回転", &cameraRotate.y);
-			ImGui::SliderAngle("カメラのZ回転", &cameraRotate.z);
+			ImGui::DragFloat3("camera pos", &cameraPosition_.x, 0.1f);
+			ImGui::SliderAngle("カメラのX回転", &cameraRotation_.x);
+			ImGui::SliderAngle("カメラのY回転", &cameraRotation_.y);
+			ImGui::SliderAngle("カメラのZ回転", &cameraRotation_.z);
 		}
 	}
 	ImGui::End();
@@ -1157,38 +1318,38 @@ void GamePlayScene::ImGuiUpdate() {
 	}
 	ImGui::End();
 
-	Object3dCommon::GetInstance()->GetDefaultCamera()->SetTranslate(cameraPosition);
-	Object3dCommon::GetInstance()->GetDefaultCamera()->SetRotate(cameraRotate);
+	Object3dCommon::GetInstance()->GetDefaultCamera()->SetTranslate(cameraPosition_);
+	Object3dCommon::GetInstance()->GetDefaultCamera()->SetRotate(cameraRotation_);
 	return;
 
-	trsprite = sprite->GetTransform();
-	trspriteUV = sprite->GetUVTransform();
-	spriteColor = sprite->GetColor();
-	spriteSize = sprite->GetSize();
-	anchor = sprite->GetAnchorPoint();
-	isFlipX = sprite->GetIsFlipX();
-	isFlipY = sprite->GetIsFlipY();
-	textureLeftTop = sprite->GetTextureLeftTop();
-	textureSize = sprite->GetTextureSize();
+	spriteTransform_ = spriteComponent_->GetTransform();
+	spriteUVTransform_ = spriteComponent_->GetUVTransform();
+	spriteColor_ = spriteComponent_->GetColor();
+	spriteSize_ = spriteComponent_->GetSize();
+	spriteAnchor_ = spriteComponent_->GetAnchorPoint();
+	isFlipX_ = spriteComponent_->GetIsFlipX();
+	isFlipY_ = spriteComponent_->GetIsFlipY();
+	textureLeftTop_ = spriteComponent_->GetTextureLeftTop();
+	textureSize_ = spriteComponent_->GetTextureSize();
 
-	modelPosition = object3d->GetTranslate();
-	modelRotate = object3d->GetRotate();
-	modelScale = object3d->GetScale();
-	lightColor = object3d->GetLightColor();
-	lightDirection = object3d->GetLightDirection();
-	lightIntensity = object3d->GetLightIntensity();
-	float	environmentMultiplier = object3d->GetEnvironmentMultiplier();
+	modelPosition_ = modelComponent_->GetTranslate();
+	modelRotation_ = modelComponent_->GetRotate();
+	modelScale_ = modelComponent_->GetScale();
+	lightColor_ = modelComponent_->GetLightColor();
+	lightDirection_ = modelComponent_->GetLightDirection();
+	lightIntensity_ = modelComponent_->GetLightIntensity();
+	float	environmentMultiplier = modelComponent_->GetEnvironmentMultiplier();
 
-	Vector3 spherepos = sphereObject->GetTranslate();
-	Vector3 sphererot = sphereObject->GetRotate();
-	Vector3 spherescl = sphereObject->GetScale();
+	Vector3 spherePosition = sphereComponent_->GetTranslate();
+	Vector3 sphereRotation = sphereComponent_->GetRotate();
+	Vector3 sphereScale = sphereComponent_->GetScale();
 
-	Vector4 pointLightColor = object3d->GetPointLightColor();
-	Vector3 pointLightPosition = object3d->GetPointLightPosition();
-	float pointLightIntensity = object3d->GetPointLightIntensity();
-	float pointLightRadius = object3d->GetPointLightRadius();
-	float pointLightDecay = object3d->GetPointLightDecay();
-	bool isPointLightSet = object3d->GetIsPointLightSet();
+	Vector4 pointLightColor = modelComponent_->GetPointLightColor();
+	Vector3 pointLightPosition = modelComponent_->GetPointLightPosition();
+	float pointLightIntensity = modelComponent_->GetPointLightIntensity();
+	float pointLightRadius = modelComponent_->GetPointLightRadius();
+	float pointLightDecay = modelComponent_->GetPointLightDecay();
+	bool isPointLightSet = modelComponent_->GetIsPointLightSet();
 	const EditorLayout layout = MakeEditorLayout();
 
 	if (BeginEditorPanel("ヒエラルキー###Hierarchy", layout.hierarchyPos, layout.hierarchySize)) {
@@ -1220,43 +1381,43 @@ void GamePlayScene::ImGuiUpdate() {
 
 	if (BeginEditorPanel("インスペクター###Inspector", layout.inspectorPos, layout.inspectorSize)) {
 		if (ImGui::CollapsingHeader("カメラ設定###Camera Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::DragFloat3("camera pos", &cameraPosition.x, 0.1f);
-			ImGui::SliderAngle("カメラのX回転", &cameraRotate.x);
-			ImGui::SliderAngle("カメラのY回転", &cameraRotate.y);
-			ImGui::SliderAngle("カメラのZ回転", &cameraRotate.z);
+			ImGui::DragFloat3("camera pos", &cameraPosition_.x, 0.1f);
+			ImGui::SliderAngle("カメラのX回転", &cameraRotation_.x);
+			ImGui::SliderAngle("カメラのY回転", &cameraRotation_.y);
+			ImGui::SliderAngle("カメラのZ回転", &cameraRotation_.z);
 		}
 
 		if (ImGui::CollapsingHeader("モデル設定###Model Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::DragFloat3("model pos", &modelPosition.x, 0.1f);
-			ImGui::SliderAngle("モデルのX回転", &modelRotate.x);
-			ImGui::SliderAngle("モデルのY回転", &modelRotate.y);
-			ImGui::SliderAngle("モデルのZ回転", &modelRotate.z);
-			ImGui::DragFloat3("model scale", &modelScale.x, 0.1f);
+			ImGui::DragFloat3("model pos", &modelPosition_.x, 0.1f);
+			ImGui::SliderAngle("モデルのX回転", &modelRotation_.x);
+			ImGui::SliderAngle("モデルのY回転", &modelRotation_.y);
+			ImGui::SliderAngle("モデルのZ回転", &modelRotation_.z);
+			ImGui::DragFloat3("model scale", &modelScale_.x, 0.1f);
 			ImGui::DragFloat("環境光の倍率", &environmentMultiplier, 0.01f, 0.0f, 1.0f);
-			ImGui::DragFloat3("sphere pos", &spherepos.x, 0.1f);
-			ImGui::DragFloat3("sphere rotate", &sphererot.x, 0.1f);
-			ImGui::DragFloat3("sphere scale", &spherescl.x, 0.1f);
+			ImGui::DragFloat3("sphere pos", &spherePosition.x, 0.1f);
+			ImGui::DragFloat3("sphere rotate", &sphereRotation.x, 0.1f);
+			ImGui::DragFloat3("sphere scale", &sphereScale.x, 0.1f);
 		}
 
 		if (ImGui::CollapsingHeader("スプライト設定###Sprite Settings")) {
-			ImGui::DragFloat2("sprite pos", &trsprite.translate.x, 0.3f);
-			ImGui::SliderAngle("スプライトの回転", &trsprite.rotate.z);
-			ImGui::DragFloat2("sprite scale", &spriteSize.x, 0.3f);
-			ImGui::ColorEdit4("sprite color", &spriteColor.x);
-			ImGui::DragFloat2("anchor point", &anchor.x, 0.01f, 0.0f, 1.0f);
-			ImGui::DragFloat2("texture left top", &textureLeftTop.x, 1.0f, 0.0f, 512.0f);
-			ImGui::DragFloat2("texture size", &textureSize.x, 1.0f, 0.0f, 512.0f);
-			ImGui::Checkbox("左右反転", &isFlipX);
-			ImGui::Checkbox("上下反転", &isFlipY);
-			ImGui::DragFloat2("UV translate", &trspriteUV.translate.x, 0.01f, -10.0f, 10.0f);
-			ImGui::DragFloat2("UV scale", &trspriteUV.scale.x, 0.01f, 0.0f, 10.0f);
-			ImGui::SliderAngle("UV回転", &trspriteUV.rotate.z);
+			ImGui::DragFloat2("sprite pos", &spriteTransform_.translate.x, 0.3f);
+			ImGui::SliderAngle("スプライトの回転", &spriteTransform_.rotate.z);
+			ImGui::DragFloat2("sprite scale", &spriteSize_.x, 0.3f);
+			ImGui::ColorEdit4("sprite color", &spriteColor_.x);
+			ImGui::DragFloat2("anchor point", &spriteAnchor_.x, 0.01f, 0.0f, 1.0f);
+			ImGui::DragFloat2("texture left top", &textureLeftTop_.x, 1.0f, 0.0f, 512.0f);
+			ImGui::DragFloat2("texture size", &textureSize_.x, 1.0f, 0.0f, 512.0f);
+			ImGui::Checkbox("左右反転", &isFlipX_);
+			ImGui::Checkbox("上下反転", &isFlipY_);
+			ImGui::DragFloat2("UV translate", &spriteUVTransform_.translate.x, 0.01f, -10.0f, 10.0f);
+			ImGui::DragFloat2("UV scale", &spriteUVTransform_.scale.x, 0.01f, 0.0f, 10.0f);
+			ImGui::SliderAngle("UV回転", &spriteUVTransform_.rotate.z);
 		}
 
 		if (ImGui::CollapsingHeader("光の設定###Light Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::ColorEdit4("light color", &lightColor.x);
-			ImGui::DragFloat3("light direction", &lightDirection.x, 0.1f, -1.0f, 1.0f);
-			ImGui::DragFloat("光の強度", &lightIntensity, 0.1f, 0.0f, 10.0f);
+			ImGui::ColorEdit4("light color", &lightColor_.x);
+			ImGui::DragFloat3("light direction", &lightDirection_.x, 0.1f, -1.0f, 1.0f);
+			ImGui::DragFloat("光の強度", &lightIntensity_, 0.1f, 0.0f, 10.0f);
 			ImGui::Checkbox("点光源を有効化", &isPointLightSet);
 			ImGui::ColorEdit4("point light color", &pointLightColor.x);
 			ImGui::DragFloat3("point light position", &pointLightPosition.x, 0.1f);
@@ -1400,32 +1561,32 @@ void GamePlayScene::ImGuiUpdate() {
 
 	ImGui::End();
 
-	sphereObject->SetTranslate(spherepos);
-	sphereObject->SetRotate(sphererot);
-	sphereObject->SetScale(spherescl);
-	object3d->IsPointLightSet(isPointLightSet);
-	sphereObject->IsPointLightSet(isPointLightSet);
+	sphereComponent_->SetTranslate(spherePosition);
+	sphereComponent_->SetRotate(sphereRotation);
+	sphereComponent_->SetScale(sphereScale);
+	modelComponent_->IsPointLightSet(isPointLightSet);
+	sphereComponent_->IsPointLightSet(isPointLightSet);
 
-	object3d->SetPointLight(pointLightColor, pointLightPosition, pointLightIntensity, pointLightRadius, pointLightDecay);
-	sphereObject->SetPointLight(pointLightColor, pointLightPosition, pointLightIntensity, pointLightRadius, pointLightDecay);
-	object3d->SetEnvironmentMultiplier(environmentMultiplier);
+	modelComponent_->SetPointLight(pointLightColor, pointLightPosition, pointLightIntensity, pointLightRadius, pointLightDecay);
+	sphereComponent_->SetPointLight(pointLightColor, pointLightPosition, pointLightIntensity, pointLightRadius, pointLightDecay);
+	modelComponent_->SetEnvironmentMultiplier(environmentMultiplier);
 
-	Object3dCommon::GetInstance()->GetDefaultCamera()->SetTranslate(cameraPosition);
-	Object3dCommon::GetInstance()->GetDefaultCamera()->SetRotate(cameraRotate);
-	object3d->SetTranslate(modelPosition);
-	object3d->SetRotate(modelRotate);
-	object3d->SetScale(modelScale);
-	sprite->SetIsFlipX(isFlipX);
-	sprite->SetIsFlipY(isFlipY);
-	sprite->SetAnchorPoint(anchor);
-	sprite->SetTransform(trsprite);
-	sprite->SetUVTransform(trspriteUV);
-	sprite->SetColor(spriteColor);
-	sprite->SetSize(spriteSize);
-	sprite->SetTextureLeftTop(textureLeftTop);
-	sprite->SetTextureSize(textureSize);
-	object3d->SetDirectionalLight(lightColor, lightDirection, lightIntensity);
-	sphereObject->SetDirectionalLight(lightColor, lightDirection, lightIntensity);
+	Object3dCommon::GetInstance()->GetDefaultCamera()->SetTranslate(cameraPosition_);
+	Object3dCommon::GetInstance()->GetDefaultCamera()->SetRotate(cameraRotation_);
+	modelComponent_->SetTranslate(modelPosition_);
+	modelComponent_->SetRotate(modelRotation_);
+	modelComponent_->SetScale(modelScale_);
+	spriteComponent_->SetIsFlipX(isFlipX_);
+	spriteComponent_->SetIsFlipY(isFlipY_);
+	spriteComponent_->SetAnchorPoint(spriteAnchor_);
+	spriteComponent_->SetTransform(spriteTransform_);
+	spriteComponent_->SetUVTransform(spriteUVTransform_);
+	spriteComponent_->SetColor(spriteColor_);
+	spriteComponent_->SetSize(spriteSize_);
+	spriteComponent_->SetTextureLeftTop(textureLeftTop_);
+	spriteComponent_->SetTextureSize(textureSize_);
+	modelComponent_->SetDirectionalLight(lightColor_, lightDirection_, lightIntensity_);
+	sphereComponent_->SetDirectionalLight(lightColor_, lightDirection_, lightIntensity_);
 #endif
 }
 

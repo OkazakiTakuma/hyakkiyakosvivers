@@ -1,6 +1,8 @@
 #include "Quaternion.h"
 #include "Matrix.h"
 #include <cmath>
+namespace SVEngine {
+
 /// <summary>
 /// 2 つの値を乗算した結果を返します。
 /// </summary>
@@ -65,7 +67,7 @@ Quaternion Inverse(const Quaternion& q) {
 /// <summary>
 /// RotateAxisAngleQuaternion を生成して返します。
 /// </summary>
-Quaternion MakeRotateAxisAngleQuaternion(const Vector3 axis, const float angle) {
+Quaternion MakeRotateAxisAngleQuaternion(const Vector3& axis, const float angle) {
 	Quaternion result;
 	float halfAngle = angle / 2.0f;
 	float sinHalfAngle = sinf(halfAngle);
@@ -147,3 +149,5 @@ Quaternion Slerp(const Quaternion& q1, const Quaternion& q2, float t) {
 	result.z = s0 * q1.z + s1 * q2Copy.z;
 	return Normalize(result);
 }
+
+} // namespace SVEngine

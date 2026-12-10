@@ -3,6 +3,8 @@
 #include "core/Entity.h"
 #include "../../../../Player/PlayerComponent.h"
 
+namespace SVEngine {
+
 /// <summary>敵が落とす特殊アイテムの種類です。</summary>
 enum class ItemDropType {
 	/// <summary>プレイヤーのHPを指定量回復します。</summary>
@@ -87,4 +89,6 @@ private:
 	/// <summary>回収後の効果が適用済みで、安全に削除できるかを示します。</summary>
 	bool effectApplied_ = false;
 };
+
+} // namespace SVEngine
 

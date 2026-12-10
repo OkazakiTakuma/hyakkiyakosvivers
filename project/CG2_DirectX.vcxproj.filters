@@ -192,6 +192,9 @@
     <ClCompile Include="Engine\audio\Audio.cpp">
       <Filter>Engine\audio</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\audio\AudioManager.cpp">
+      <Filter>Engine\audio</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\base\D3DResourceLeakChecker.cpp">
       <Filter>Engine\base</Filter>
     </ClCompile>
@@ -342,6 +345,9 @@
     <ClCompile Include="Player\PlayerComponent.cpp">
       <Filter>Player</Filter>
     </ClCompile>
+    <ClCompile Include="scene\DebugBattleScene.cpp">
+      <Filter>scene</Filter>
+    </ClCompile>
     <ClCompile Include="scene\GamePlayScene.cpp">
       <Filter>scene</Filter>
     </ClCompile>
@@ -483,6 +489,9 @@
       <Filter>Engine\3d\collision</Filter>
     </ClInclude>
     <ClInclude Include="Engine\audio\Audio.h">
+      <Filter>Engine\audio</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\audio\AudioManager.h">
       <Filter>Engine\audio</Filter>
     </ClInclude>
     <ClInclude Include="Engine\base\D3DResourceLeakChecker.h">
@@ -700,6 +709,9 @@
     </ClInclude>
     <ClInclude Include="Player\PlayerComponent.h">
       <Filter>Player</Filter>
+    </ClInclude>
+    <ClInclude Include="scene\DebugBattleScene.h">
+      <Filter>scene</Filter>
     </ClInclude>
     <ClInclude Include="scene\GamePlayScene.h">
       <Filter>scene</Filter>

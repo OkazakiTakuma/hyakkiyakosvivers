@@ -3,6 +3,8 @@
 #include "helpers/SceneJsonUtility.h"
 #include "struct.h"
 
+namespace SVEngine {
+
 /// <summary>ParticleEmitParamの全フィールドを一元的にJSON変換します。</summary>
 namespace ParticleEmitParamJson {
 
@@ -59,3 +61,5 @@ inline ParticleEmitParam FromJson(const nlohmann::json& json, const ParticleEmit
 }
 
 } // namespace ParticleEmitParamJson
+
+} // namespace SVEngine

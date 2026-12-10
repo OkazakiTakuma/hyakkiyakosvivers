@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace SVEngine {
+
 void PlayerAttackEntityComponent::Initialize() {}
 
 void PlayerAttackEntityComponent::Update() {
@@ -114,97 +116,100 @@ void PlayerAttackEntityComponent::SetMotionType(PlayerAttackEntityMotionType mot
 PlayerAttackEntityMotionType PlayerAttackEntityComponent::GetMotionType() const { return motionType_; }
 
 PlayerAttackEntityPresentation PlayerAttackEntityComponent::GetMotionPresentation() const {
-	PlayerAttackEntityPresentation result;
-	switch (motionType_) {
-	case PlayerAttackEntityMotionType::Magatama:
-		result.useMagatamaPalette = true;
-		result.addGlowEmitter = true;
-		break;
-	case PlayerAttackEntityMotionType::Orbit:
+	struct MotionAppearance {
+		PlayerAttackEntityMotionType type;
+		PlayerAttackEntityPresentation presentation;
+	};
+	static const MotionAppearance kPresentations[] = {
+		{PlayerAttackEntityMotionType::Magatama, {
+			.useMagatamaPalette = true,
+			.addGlowEmitter = true,
+		}},
 		// 本体は生成側で陰陽の白黒二層へ塗り分け、青は周回軌跡へ残す。
-		result.scaleMultiplier = {0.96f, 0.96f, 0.96f};
-		result.trailWidthMultiplier = 0.22f;
-		result.minimumTrailWidth = 0.08f;
-		result.overrideTrailColors = true;
-		result.trailHeadColor = {0.45f, 0.90f, 1.0f, 0.9f};
-		result.trailTailColor = {0.10f, 0.30f, 1.0f, 0.0f};
-		result.trailLifeTime = 0.45f;
-		result.trailUsesMotionAnchor = true;
-		result.repeatHitInterval = 0.75f;
-		result.expiresOutsideView = false;
-		break;
-	case PlayerAttackEntityMotionType::PoisonCloud:
-		result.modelVisible = false;
-		result.addTrail = false;
-		result.overrideModelColor = true;
-		result.modelColor = {0.35f, 1.0f, 0.18f, 1.0f};
-		result.overrideTrailColors = true;
-		result.trailHeadColor = {0.55f, 1.0f, 0.20f, 0.95f};
-		result.trailTailColor = {0.05f, 0.35f, 0.02f, 0.0f};
-		result.trailLifeTime = 0.60f;
-		result.trailUsesMotionAnchor = true;
-		result.expiresOutsideView = false;
-		break;
-	case PlayerAttackEntityMotionType::FlameField:
-		result.modelVisible = false;
-		result.addTrail = false;
-		result.overrideModelColor = true;
-		result.modelColor = {1.0f, 0.20f, 0.03f, 1.0f};
-		result.overrideTrailColors = true;
-		result.trailHeadColor = {1.0f, 0.85f, 0.18f, 0.98f};
-		result.trailTailColor = {0.85f, 0.03f, 0.0f, 0.0f};
-		result.trailLifeTime = 0.35f;
-		result.trailUsesMotionAnchor = true;
-		result.expiresOutsideView = false;
-		break;
-	case PlayerAttackEntityMotionType::SkyLaser:
-		result.scaleMultiplier = {0.30f, 5.0f, 0.30f};
-		result.modelVisible = false;
-		result.addSkyLaserVisual = true;
-		result.addTrail = false;
-		result.usesVerticalHitArea = true;
-		result.expiresOutsideView = false;
-		break;
-	case PlayerAttackEntityMotionType::Boomerang:
+		{PlayerAttackEntityMotionType::Orbit, {
+			.scaleMultiplier = {0.96f, 0.96f, 0.96f},
+			.trailWidthMultiplier = 0.22f,
+			.minimumTrailWidth = 0.08f,
+			.trailLifeTime = 0.45f,
+			.trailUsesMotionAnchor = true,
+			.overrideTrailColors = true,
+			.trailHeadColor = {0.45f, 0.90f, 1.0f, 0.9f},
+			.trailTailColor = {0.10f, 0.30f, 1.0f, 0.0f},
+			.repeatHitInterval = 0.75f,
+			.expiresOutsideView = false,
+		}},
+		{PlayerAttackEntityMotionType::PoisonCloud, {
+			.modelVisible = false,
+			.addTrail = false,
+			.trailLifeTime = 0.60f,
+			.trailUsesMotionAnchor = true,
+			.overrideModelColor = true,
+			.modelColor = {0.35f, 1.0f, 0.18f, 1.0f},
+			.overrideTrailColors = true,
+			.trailHeadColor = {0.55f, 1.0f, 0.20f, 0.95f},
+			.trailTailColor = {0.05f, 0.35f, 0.02f, 0.0f},
+			.expiresOutsideView = false,
+		}},
+		{PlayerAttackEntityMotionType::FlameField, {
+			.modelVisible = false,
+			.addTrail = false,
+			.trailLifeTime = 0.35f,
+			.trailUsesMotionAnchor = true,
+			.overrideModelColor = true,
+			.modelColor = {1.0f, 0.20f, 0.03f, 1.0f},
+			.overrideTrailColors = true,
+			.trailHeadColor = {1.0f, 0.85f, 0.18f, 0.98f},
+			.trailTailColor = {0.85f, 0.03f, 0.0f, 0.0f},
+			.expiresOutsideView = false,
+		}},
+		{PlayerAttackEntityMotionType::SkyLaser, {
+			.scaleMultiplier = {0.30f, 5.0f, 0.30f},
+			.modelVisible = false,
+			.addSkyLaserVisual = true,
+			.addTrail = false,
+			.usesVerticalHitArea = true,
+			.expiresOutsideView = false,
+		}},
 		// 本体は生成側で木の柄・白い紙垂・赤い結び目に塗り分ける。
-		result.overrideTrailColors = true;
-		result.trailHeadColor = {1.0f, 0.96f, 0.78f, 0.90f};
-		result.trailTailColor = {0.85f, 0.12f, 0.05f, 0.0f};
-		result.aimAtNearestEnemyOnSpawn = true;
-		result.expiresOutsideView = false;
-		break;
-	case PlayerAttackEntityMotionType::Ricochet:
+		{PlayerAttackEntityMotionType::Boomerang, {
+			.overrideTrailColors = true,
+			.trailHeadColor = {1.0f, 0.96f, 0.78f, 0.90f},
+			.trailTailColor = {0.85f, 0.12f, 0.05f, 0.0f},
+			.aimAtNearestEnemyOnSpawn = true,
+			.expiresOutsideView = false,
+		}},
 		// 本体は生成側で生成り紙と朱色の印面へ塗り分ける。
-		result.scaleMultiplier = {0.92f, 0.92f, 0.92f};
-		result.trailWidthMultiplier = 0.24f;
-		result.minimumTrailWidth = 0.08f;
-		result.trailLifeTime = 0.28f;
-		result.overrideTrailColors = true;
-		result.trailHeadColor = {0.65f, 1.0f, 0.30f, 0.95f};
-		result.trailTailColor = {0.05f, 0.80f, 0.15f, 0.0f};
-		result.ricochets = true;
-		result.expiresOutsideView = false;
-		break;
-	case PlayerAttackEntityMotionType::ClawSlash:
-		result.scaleMultiplier = {0.18f, 0.18f, 0.18f};
-		result.modelVisible = false;
-		result.overrideModelColor = true;
-		result.modelColor = {1.0f, 0.22f, 0.10f, 1.0f};
-		result.trailWidthMultiplier = 0.30f;
-		result.minimumTrailWidth = 0.14f;
-		result.trailLifeTime = 0.24f;
-		result.trailUsesMotionAnchor = true;
-		result.overrideTrailColors = true;
-		result.trailHeadColor = {1.0f, 0.30f, 0.04f, 0.92f};
-		result.trailTailColor = {0.70f, 0.01f, 0.00f, 0.0f};
-		result.addCoreTrail = true;
-		result.expiresOutsideView = false;
-		break;
-	case PlayerAttackEntityMotionType::Linear:
-	default:
-		break;
+		{PlayerAttackEntityMotionType::Ricochet, {
+			.scaleMultiplier = {0.92f, 0.92f, 0.92f},
+			.trailWidthMultiplier = 0.24f,
+			.minimumTrailWidth = 0.08f,
+			.trailLifeTime = 0.28f,
+			.overrideTrailColors = true,
+			.trailHeadColor = {0.65f, 1.0f, 0.30f, 0.95f},
+			.trailTailColor = {0.05f, 0.80f, 0.15f, 0.0f},
+			.ricochets = true,
+			.expiresOutsideView = false,
+		}},
+		{PlayerAttackEntityMotionType::ClawSlash, {
+			.scaleMultiplier = {0.18f, 0.18f, 0.18f},
+			.modelVisible = false,
+			.trailWidthMultiplier = 0.30f,
+			.minimumTrailWidth = 0.14f,
+			.trailLifeTime = 0.24f,
+			.trailUsesMotionAnchor = true,
+			.overrideModelColor = true,
+			.modelColor = {1.0f, 0.22f, 0.10f, 1.0f},
+			.overrideTrailColors = true,
+			.trailHeadColor = {1.0f, 0.30f, 0.04f, 0.92f},
+			.trailTailColor = {0.70f, 0.01f, 0.00f, 0.0f},
+			.addCoreTrail = true,
+			.expiresOutsideView = false,
+		}},
+	};
+	for (const auto& entry : kPresentations) {
+		if (entry.type == motionType_) return entry.presentation;
 	}
-	return result;
+	return {};
 }
 
 void PlayerAttackEntityComponent::SetMotionAnchor(Entity* motionAnchor) { motionAnchor_ = motionAnchor; }
@@ -389,4 +394,6 @@ void PlayerAttackEntityComponent::UpdateClawSlash(Entity* owner, float deltaTime
 		owner->GetTransform().rotate.y = clawSlashYaw_;
 		owner->GetTransform().rotate.z = -0.65f;
 	}
+
+} // namespace SVEngine
 

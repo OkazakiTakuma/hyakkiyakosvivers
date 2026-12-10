@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <string>
 
+namespace SVEngine {
+
 /// <summary>攻撃装備とステータス装備で共通して使用する最大スロット数です。</summary>
 inline constexpr std::size_t kPlayerEquipmentSlotCount = 3;
 
@@ -68,3 +70,5 @@ struct PlayerStats {
 	std::array<PlayerAttackSlot, kPlayerEquipmentSlotCount> attackSlots{};
 	std::array<PlayerStatusSlot, kPlayerEquipmentSlotCount> statusSlots{};
 };
+
+} // namespace SVEngine

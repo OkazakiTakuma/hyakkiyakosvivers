@@ -9,6 +9,8 @@
 
 class PlayerComponent;
 
+namespace SVEngine {
+
 /// <summary>プレイヤー弾の移動パターンです。</summary>
 enum class PlayerAttackEntityMotionType {
 	Linear,
@@ -139,4 +141,6 @@ private:
 	/// <summary>次にシーンが回収する未処理の発射要求です。</summary>
 	std::vector<PlayerAttackShotRequest> shotRequests_;
 };
+
+} // namespace SVEngine
 

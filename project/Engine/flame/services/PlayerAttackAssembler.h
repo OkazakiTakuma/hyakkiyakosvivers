@@ -3,6 +3,8 @@
 #include "data/PlayerAttackDefinition.h"
 #include "data/PlayerStatsData.h"
 
+namespace SVEngine {
+
 class PlayerAttackComponent;
 
 /// <summary>
@@ -13,3 +15,5 @@ void ApplyPlayerAttackSlots(
 	PlayerAttackComponent* attack,
 	const PlayerStats& playerStats,
 	const PlayerAttackDefinitions& definitions);
+
+} // namespace SVEngine

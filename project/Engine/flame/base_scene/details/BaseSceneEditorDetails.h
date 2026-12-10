@@ -19,6 +19,8 @@
 #include <cctype>
 #include <limits>
 
+namespace SVEngine {
+
 namespace {
 constexpr float kProjectThumbnailSize = 64.0f;
 
@@ -35,22 +37,22 @@ EntityComponent* FindEditorComponent(Entity* object) {
 
 const std::array<EditorComponentRegistration, 13>& GetEditorComponentRegistrations() {
 	// 新しいEntityComponentをInspectorへ追加するときは、この表へ1行登録する。
-	static const std::array<EditorComponentRegistration, 13> registrations = {{
-		{&ComponentTypes::Object3d, &FindEditorComponent<Object3dComponent>},
-		{&ComponentTypes::PointLight, &FindEditorComponent<PointLightComponent>},
-		{&ComponentTypes::GlowBillboard, &FindEditorComponent<GlowBillboardComponent>},
-		{&ComponentTypes::Sprite, &FindEditorComponent<SpriteComponent>},
-		{&ComponentTypes::Text, &FindEditorComponent<TextComponent>},
-		{&ComponentTypes::Camera, &FindEditorComponent<CameraComponent>},
-		{&ComponentTypes::ParticleEmitter, &FindEditorComponent<ParticleEmitterComponent>},
-		{&ComponentTypes::Player, &FindEditorComponent<PlayerComponent>},
-		{&ComponentTypes::PlayerAttack, &FindEditorComponent<PlayerAttackComponent>},
-		{&ComponentTypes::EnemySpawnPoint, &FindEditorComponent<EnemySpawnPointComponent>},
-		{&ComponentTypes::Enemy, &FindEditorComponent<EnemyComponent>},
-		{&ComponentTypes::OBBCollider, &FindEditorComponent<OBBColliderComponent>},
-		{&ComponentTypes::SphereCollider, &FindEditorComponent<SphereColliderComponent>}
+	static const std::array<EditorComponentRegistration, 13> kRegistrations = {{
+		{&ComponentTypes::kObject3d, &FindEditorComponent<Object3dComponent>},
+		{&ComponentTypes::kPointLight, &FindEditorComponent<PointLightComponent>},
+		{&ComponentTypes::kGlowBillboard, &FindEditorComponent<GlowBillboardComponent>},
+		{&ComponentTypes::kSprite, &FindEditorComponent<SpriteComponent>},
+		{&ComponentTypes::kText, &FindEditorComponent<TextComponent>},
+		{&ComponentTypes::kCamera, &FindEditorComponent<CameraComponent>},
+		{&ComponentTypes::kParticleEmitter, &FindEditorComponent<ParticleEmitterComponent>},
+		{&ComponentTypes::kPlayer, &FindEditorComponent<PlayerComponent>},
+		{&ComponentTypes::kPlayerAttack, &FindEditorComponent<PlayerAttackComponent>},
+		{&ComponentTypes::kEnemySpawnPoint, &FindEditorComponent<EnemySpawnPointComponent>},
+		{&ComponentTypes::kEnemy, &FindEditorComponent<EnemyComponent>},
+		{&ComponentTypes::kOBBCollider, &FindEditorComponent<OBBColliderComponent>},
+		{&ComponentTypes::kSphereCollider, &FindEditorComponent<SphereColliderComponent>}
 	}};
-	return registrations;
+	return kRegistrations;
 }
 
 bool InputTextMultilineString(const char* label, std::string& value, const ImVec2& size = ImVec2(0.0f, 72.0f)) {
@@ -147,6 +149,8 @@ bool IsSpriteTexturePath(const std::string& path) {
 	return extension == ".png" || extension == ".jpg" || extension == ".jpeg";
 }
 }
+
+} // namespace SVEngine
 #endif
 
 

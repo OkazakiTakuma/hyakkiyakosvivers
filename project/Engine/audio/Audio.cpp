@@ -3,6 +3,8 @@
 
 #include <cstring>
 
+namespace SVEngine {
+
 Audio::Audio() = default;
 
 Audio::~Audio() { Finalize(); }
@@ -20,15 +22,15 @@ bool Audio::Initialize() {
 		return false;
 	}
 
-	hr = XAudio2Create(&pXAudio2, 0, XAUDIO2_DEFAULT_PROCESSOR);
+	hr = XAudio2Create(&xAudio2_, 0, XAUDIO2_DEFAULT_PROCESSOR);
 	if (FAILED(hr)) {
 		MFShutdown();
 		return false;
 	}
 
-	hr = pXAudio2->CreateMasteringVoice(&pMasterVoice);
+	hr = xAudio2_->CreateMasteringVoice(&masterVoice_);
 	if (FAILED(hr)) {
-		pXAudio2.Reset();
+		xAudio2_.Reset();
 		MFShutdown();
 		return false;
 	}
@@ -41,12 +43,12 @@ bool Audio::Initialize() {
 /// 確保したリソースを解放し、終了処理を行います。
 /// </summary>
 void Audio::Finalize() {
-	if (pMasterVoice != nullptr) {
-		pMasterVoice->DestroyVoice();
-		pMasterVoice = nullptr;
+	if (masterVoice_ != nullptr) {
+		masterVoice_->DestroyVoice();
+		masterVoice_ = nullptr;
 	}
 
-	pXAudio2.Reset();
+	xAudio2_.Reset();
 
 	if (isInitialized_) {
 		MFShutdown();
@@ -62,6 +64,9 @@ bool Audio::LoadWave(const std::string& filename, SoundData& outData) {
 }
 
 bool Audio::LoadWave(const std::wstring& filename, SoundData& outData) {
+	if (!isInitialized_) {
+		return false;
+	}
 	Microsoft::WRL::ComPtr<IMFSourceReader> pReader = nullptr;
 	HRESULT hr = MFCreateSourceReaderFromURL(filename.c_str(), nullptr, &pReader);
 	if (FAILED(hr)) {
@@ -74,66 +79,100 @@ bool Audio::LoadWave(const std::wstring& filename, SoundData& outData) {
 		return false;
 	}
 
-	pPartialType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
-	pPartialType->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
-	pReader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, nullptr, pPartialType.Get());
+	if (FAILED(pPartialType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio)) ||
+	    FAILED(pPartialType->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM)) ||
+	    FAILED(pReader->SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS, FALSE)) ||
+	    FAILED(pReader->SetStreamSelection(MF_SOURCE_READER_FIRST_AUDIO_STREAM, TRUE)) ||
+	    FAILED(pReader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, nullptr, pPartialType.Get()))) {
+		return false;
+	}
 
 	Microsoft::WRL::ComPtr<IMFMediaType> pUncompressedAudioType = nullptr;
-	pReader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, &pUncompressedAudioType);
+	if (FAILED(pReader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, &pUncompressedAudioType))) {
+		return false;
+	}
 	UINT32 cbFormat = 0;
 	WAVEFORMATEX* pWav = nullptr;
-	MFCreateWaveFormatExFromMFMediaType(pUncompressedAudioType.Get(), &pWav, &cbFormat);
-	outData.wfx = *pWav;
+	if (FAILED(MFCreateWaveFormatExFromMFMediaType(pUncompressedAudioType.Get(), &pWav, &cbFormat))) {
+		return false;
+	}
+	SoundData decoded;
+	const bool validFormat = pWav && cbFormat >= sizeof(WAVEFORMATEX) &&
+		cbFormat <= sizeof(decoded.format) && sizeof(WAVEFORMATEX) + pWav->cbSize <= cbFormat;
+	if (validFormat) {
+		std::memcpy(&decoded.format, pWav, cbFormat);
+	}
 	CoTaskMemFree(pWav);
+	if (!validFormat || decoded.format.Format.nBlockAlign == 0) {
+		return false;
+	}
 
-	outData.buffer.clear();
+	constexpr size_t kMaxDecodedBytes = 128 * 1024 * 1024;
 	while (true) {
 		Microsoft::WRL::ComPtr<IMFSample> pSample = nullptr;
 		DWORD flags = 0;
-		pReader->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, nullptr, &flags, nullptr, &pSample);
+		if (FAILED(pReader->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, nullptr, &flags, nullptr, &pSample)) ||
+		    (flags & (MF_SOURCE_READERF_ERROR | MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED))) {
+			return false;
+		}
+
+		if (pSample) {
+			Microsoft::WRL::ComPtr<IMFMediaBuffer> buffer;
+			DWORD length = 0;
+			if (FAILED(pSample->ConvertToContiguousBuffer(&buffer)) ||
+			    FAILED(buffer->GetCurrentLength(&length)) ||
+			    length > kMaxDecodedBytes - decoded.buffer.size()) {
+				return false;
+			}
+			if (length > 0) {
+				const size_t offset = decoded.buffer.size();
+				decoded.buffer.resize(offset + length);
+				BYTE* data = nullptr;
+				if (FAILED(buffer->Lock(&data, nullptr, nullptr))) {
+					return false;
+				}
+				std::memcpy(decoded.buffer.data() + offset, data, length);
+				buffer->Unlock();
+			}
+		}
 		if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
 			break;
 		}
-		if (!pSample) {
-			continue;
-		}
-
-		Microsoft::WRL::ComPtr<IMFMediaBuffer> pBuffer = nullptr;
-		pSample->ConvertToContiguousBuffer(&pBuffer);
-		BYTE* pAudioData = nullptr;
-		DWORD cbCurrentLength = 0;
-		pBuffer->Lock(&pAudioData, nullptr, &cbCurrentLength);
-
-		size_t oldSize = outData.buffer.size();
-		outData.buffer.resize(oldSize + cbCurrentLength);
-		std::memcpy(&outData.buffer[oldSize], pAudioData, cbCurrentLength);
-
-		pBuffer->Unlock();
 	}
 
+	if (decoded.buffer.empty() || decoded.buffer.size() % decoded.format.Format.nBlockAlign != 0) {
+		return false;
+	}
+	outData = std::move(decoded);
 	return true;
 }
 
 /// <summary>
 /// 読み込まれた音声データを再生します。
 /// </summary>
-void Audio::Play(const SoundData& soundData, int mode) {
-	if (!pXAudio2) {
-		return;
+IXAudio2SourceVoice* Audio::Play(const SoundData& soundData, bool loop, float volume, float pitch) {
+	if (!xAudio2_ || soundData.buffer.empty()) {
+		return nullptr;
 	}
 
 	IXAudio2SourceVoice* pSourceVoice = nullptr;
-	HRESULT hr = pXAudio2->CreateSourceVoice(&pSourceVoice, &soundData.wfx);
+	HRESULT hr = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.format.Format);
 	if (FAILED(hr)) {
-		return;
+		return nullptr;
 	}
 
 	XAUDIO2_BUFFER buffer = {0};
 	buffer.AudioBytes = static_cast<UINT32>(soundData.buffer.size());
 	buffer.pAudioData = soundData.buffer.data();
 	buffer.Flags = XAUDIO2_END_OF_STREAM;
-	buffer.LoopCount = (mode == 1) ? XAUDIO2_LOOP_INFINITE : 0;
+	buffer.LoopCount = loop ? XAUDIO2_LOOP_INFINITE : 0;
 
-	pSourceVoice->SubmitSourceBuffer(&buffer);
-	pSourceVoice->Start();
+	if (FAILED(pSourceVoice->SetVolume(volume)) || FAILED(pSourceVoice->SetFrequencyRatio(pitch)) ||
+	    FAILED(pSourceVoice->SubmitSourceBuffer(&buffer)) || FAILED(pSourceVoice->Start())) {
+		pSourceVoice->DestroyVoice();
+		return nullptr;
+	}
+	return pSourceVoice;
 }
+
+} // namespace SVEngine

@@ -6,6 +6,8 @@
 #include <vector>
 
 
+namespace SVEngine {
+
 class Model;
 class ModelCommon;
 class DirectXCommon;
@@ -36,7 +38,8 @@ public:
 	/// <summary>
 	/// Model を読み込み、内部データへ反映します。
 	/// </summary>
-	void LoadModel(const std::string& filePath, bool isAnimation = false, const std::string& directoryPath = "/");
+	void LoadModel(const std::string& filePath, bool isAnimation = false, const std::string& directoryPath = "/",
+		const std::string& cacheKey = {});
 	/// <summary>
 	/// Model を検索して取得します。
 	/// </summary>
@@ -44,10 +47,12 @@ public:
 	std::vector<std::string> GetLoadedModelNames() const;
 
 private:
-	std::map<std::string, std::unique_ptr<Model>> models;
+	std::map<std::string, std::unique_ptr<Model>> models_;
 	ModelManager() = default;
 	~ModelManager() = default;
 	ModelManager(const ModelManager&) = delete;
 	ModelManager& operator=(const ModelManager&) = delete;
-	std::unique_ptr<ModelCommon> modelCommon = nullptr;
+	std::unique_ptr<ModelCommon> modelCommon_ = nullptr;
 };
+
+} // namespace SVEngine

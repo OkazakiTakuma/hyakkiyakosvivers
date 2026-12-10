@@ -5,10 +5,12 @@
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 #endif // USE_IMGUI
 
-LRESULT CALLBACK WinApp::WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+namespace SVEngine {
+
+LRESULT CALLBACK WinApp::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 #ifdef USE_IMGUI
 
-	if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam)) {
+	if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam)) {
 		return true;
 	}
 #endif
@@ -19,7 +21,7 @@ LRESULT CALLBACK WinApp::WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
 	default:
 		break;
 	}
-	return DefWindowProc(hwnd, msg, wparam, lparam);
+	return DefWindowProc(hwnd, msg, wParam, lParam);
 }
 
 /// <summary>
@@ -28,11 +30,11 @@ LRESULT CALLBACK WinApp::WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
 void WinApp::Initialize() {
 	HRESULT hr = CoInitializeEx(0, COINIT_MULTITHREADED);
 
-	wc.lpfnWndProc = &WinApp::WindowProc;
-	wc.lpszClassName = L"CG2WindowClass";
-	wc.hInstance = GetModuleHandle(nullptr);
-	wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-	RegisterClass(&wc);
+	windowClass_.lpfnWndProc = &WinApp::WindowProc;
+	windowClass_.lpszClassName = L"CG2WindowClass";
+	windowClass_.hInstance = GetModuleHandle(nullptr);
+	windowClass_.hCursor = LoadCursor(nullptr, IDC_ARROW);
+	RegisterClass(&windowClass_);
 
 
 	RECT wrc = {0, 0, kClientWidth, kClientHeight};
@@ -52,8 +54,8 @@ void WinApp::Initialize() {
 	const int32_t x = CW_USEDEFAULT;
 	const int32_t y = CW_USEDEFAULT;
 #endif
-	hwnd = CreateWindow(
-	    wc.lpszClassName,
+	windowHandle_ = CreateWindow(
+	    windowClass_.lpszClassName,
 	    L"CG2 Window",
 	    WS_OVERLAPPEDWINDOW,
 	    x,
@@ -62,13 +64,13 @@ void WinApp::Initialize() {
 	    windowHeight,
 	    nullptr,
 	    nullptr,
-	    wc.hInstance,
+	    windowClass_.hInstance,
 	    nullptr
 	);
 
-	ShowWindow(hwnd, SW_SHOW);
-	windowStyle_ = GetWindowLongPtr(hwnd, GWL_STYLE);
-	GetWindowPlacement(hwnd, &windowPlacement_);
+	ShowWindow(windowHandle_, SW_SHOW);
+	windowStyle_ = GetWindowLongPtr(windowHandle_, GWL_STYLE);
+	GetWindowPlacement(windowHandle_, &windowPlacement_);
 	UpdateClientSize();
 };
 
@@ -77,14 +79,14 @@ void WinApp::Update() {
 }
 
 void WinApp::UpdateClientSize() {
-	if (!hwnd) {
+	if (!windowHandle_) {
 		clientWidth_ = kClientWidth;
 		clientHeight_ = kClientHeight;
 		return;
 	}
 
 	RECT clientRect{};
-	if (GetClientRect(hwnd, &clientRect)) {
+	if (GetClientRect(windowHandle_, &clientRect)) {
 		clientWidth_ = clientRect.right - clientRect.left;
 		clientHeight_ = clientRect.bottom - clientRect.top;
 		if (clientWidth_ <= 0) {
@@ -100,21 +102,21 @@ void WinApp::UpdateClientSize() {
 /// Fullscreen の状態を切り替えます。
 /// </summary>
 void WinApp::ToggleFullscreen() {
-	if (!hwnd) {
+	if (!windowHandle_) {
 		return;
 	}
 
 	if (!isFullscreen_) {
-		windowStyle_ = GetWindowLongPtr(hwnd, GWL_STYLE);
-		GetWindowPlacement(hwnd, &windowPlacement_);
+		windowStyle_ = GetWindowLongPtr(windowHandle_, GWL_STYLE);
+		GetWindowPlacement(windowHandle_, &windowPlacement_);
 
-		HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+		HMONITOR monitor = MonitorFromWindow(windowHandle_, MONITOR_DEFAULTTONEAREST);
 		MONITORINFO monitorInfo = {sizeof(MONITORINFO)};
 		GetMonitorInfo(monitor, &monitorInfo);
 
-		SetWindowLongPtr(hwnd, GWL_STYLE, windowStyle_ & ~WS_OVERLAPPEDWINDOW);
+		SetWindowLongPtr(windowHandle_, GWL_STYLE, windowStyle_ & ~WS_OVERLAPPEDWINDOW);
 		SetWindowPos(
-		    hwnd,
+		    windowHandle_,
 		    HWND_TOP,
 		    monitorInfo.rcMonitor.left,
 		    monitorInfo.rcMonitor.top,
@@ -127,10 +129,10 @@ void WinApp::ToggleFullscreen() {
 		return;
 	}
 
-	SetWindowLongPtr(hwnd, GWL_STYLE, windowStyle_);
-	SetWindowPlacement(hwnd, &windowPlacement_);
+	SetWindowLongPtr(windowHandle_, GWL_STYLE, windowStyle_);
+	SetWindowPlacement(windowHandle_, &windowPlacement_);
 	SetWindowPos(
-	    hwnd,
+	    windowHandle_,
 	    nullptr,
 	    0,
 	    0,
@@ -146,7 +148,7 @@ void WinApp::ToggleFullscreen() {
 /// 確保したリソースを解放し、終了処理を行います。
 /// </summary>
 void WinApp::Finalize() {
-	CloseWindow(hwnd);
+	CloseWindow(windowHandle_);
 	CoUninitialize();
 }
 /// <summary>
@@ -167,3 +169,5 @@ bool WinApp::ProcessMessage() {
 	UpdateClientSize();
 	return false;
 }
+
+} // namespace SVEngine

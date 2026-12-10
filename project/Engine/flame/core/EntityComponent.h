@@ -1,4 +1,6 @@
 #pragma once
+namespace SVEngine {
+
 class Entity;
 
 /// <summary>
@@ -31,4 +33,6 @@ private:
 	// falseの場合、EntityのUpdate/Draw系呼び出しからこのコンポーネントを除外します。
 	bool isEnabled_ = true;
 };
+
+} // namespace SVEngine
 

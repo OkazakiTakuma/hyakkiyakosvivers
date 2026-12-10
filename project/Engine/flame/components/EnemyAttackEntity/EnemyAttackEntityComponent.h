@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace SVEngine {
+
 /// <summary>敵弾が使用する移動軌道です。</summary>
 enum class EnemyAttackEntityMotionType {
 	/// <summary>生成時に決めた方向へ直進します。</summary>
@@ -17,6 +19,16 @@ enum class EnemyAttackEntityMotionType {
 	ContractingOrbit,
 	/// <summary>対象の現在位置へ向きを更新しながら追跡します。</summary>
 	Homing
+};
+
+enum class EnemyAttackAppearance {
+	Default,
+	SkyLaser,
+	SplitSeed,
+	SplitFragment,
+	CatShadow,
+	TenguShadow,
+	PurpleMagatama
 };
 
 /// <summary>敵弾の移動、攻撃力、寿命、命中状態を管理します。</summary>
@@ -45,6 +57,11 @@ public:
 	void SetSize(float size);
 	float GetSize() const;
 	void SetLifeTime(float lifeTime);
+	void SetAppearance(EnemyAttackAppearance appearance, float windup, float homingTurnRate);
+	float GetElapsedTime() const { return elapsedTime_; }
+	float GetWindup() const { return windup_; }
+	bool CanHit() const;
+	bool ShouldSplit() const;
 	bool IsExpired() const;
 	void MarkHit();
 
@@ -74,7 +91,12 @@ private:
 	float lifeTime_ = 6.0f;
 	/// <summary>生成後の経過秒数です。</summary>
 	float elapsedTime_ = 0.0f;
+	EnemyAttackAppearance appearance_ = EnemyAttackAppearance::Default;
+	float windup_ = 0.0f;
+	float homingTurnRate_ = 0.0f;
 	/// <summary>衝突処理済みかを表します。</summary>
 	bool hit_ = false;
 };
+
+} // namespace SVEngine
 

@@ -5,44 +5,42 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
+
+namespace SVEngine {
 
 /// <summary>
 /// BaseSceneのエディター操作に必要な幾何計算を提供します。
 /// </summary>
 namespace BaseSceneEditorGeometry {
 
+struct EditorCreateTypeEntry {
+	BaseScene::EditorCreateType type;
+	const char* name;
+	std::string_view modelPrefix = {};
+};
+
+inline constexpr EditorCreateTypeEntry kEditorCreateTypes[] = {
+	{BaseScene::EditorCreateType::Object3dSphere, "Object3dSphere"},
+	{BaseScene::EditorCreateType::Object3dCylinder, "Object3dCylinder"},
+	{BaseScene::EditorCreateType::Object3dCylinderOpen, "Object3dCylinderOpen"},
+	{BaseScene::EditorCreateType::Sprite, "Sprite"},
+	{BaseScene::EditorCreateType::Text, "Text"},
+	{BaseScene::EditorCreateType::LoadedModel, "LoadedModel", "LoadedModel:"},
+	{BaseScene::EditorCreateType::AnimatedModel, "AnimatedModel", "AnimatedModel:"},
+	{BaseScene::EditorCreateType::Camera, "Camera"},
+	{BaseScene::EditorCreateType::PointLight, "PointLight"},
+	{BaseScene::EditorCreateType::ParticleEmitter, "ParticleEmitter"},
+	{BaseScene::EditorCreateType::Player, "Player"},
+	{BaseScene::EditorCreateType::EnemySpawnPoint, "EnemySpawnPoint"},
+	{BaseScene::EditorCreateType::Enemy, "Enemy"},
+};
+
 inline const char* EditorCreateTypeName(BaseScene::EditorCreateType type) {
-	switch (type) {
-	case BaseScene::EditorCreateType::Object3dSphere:
-		return "Object3dSphere";
-	case BaseScene::EditorCreateType::Object3dCylinder:
-		return "Object3dCylinder";
-	case BaseScene::EditorCreateType::Object3dCylinderOpen:
-		return "Object3dCylinderOpen";
-	case BaseScene::EditorCreateType::Sprite:
-		return "Sprite";
-	case BaseScene::EditorCreateType::Text:
-		return "Text";
-	case BaseScene::EditorCreateType::LoadedModel:
-		return "LoadedModel";
-	case BaseScene::EditorCreateType::AnimatedModel:
-		return "AnimatedModel";
-	case BaseScene::EditorCreateType::Camera:
-		return "Camera";
-	case BaseScene::EditorCreateType::PointLight:
-		return "PointLight";
-	case BaseScene::EditorCreateType::ParticleEmitter:
-		return "ParticleEmitter";
-	case BaseScene::EditorCreateType::Player:
-		return "Player";
-	case BaseScene::EditorCreateType::EnemySpawnPoint:
-		return "EnemySpawnPoint";
-	case BaseScene::EditorCreateType::Enemy:
-		return "Enemy";
-	case BaseScene::EditorCreateType::Empty:
-	default:
-		return "Empty";
+	for (const auto& entry : kEditorCreateTypes) {
+		if (entry.type == type) return entry.name;
 	}
+	return "Empty";
 }
 
 inline float ToDegrees(float radians) {
@@ -147,3 +145,5 @@ inline OBBColliderShape MakePickOBB(Entity* object) {
 }
 
 } // 名前空間 BaseSceneEditorGeometry
+
+} // namespace SVEngine

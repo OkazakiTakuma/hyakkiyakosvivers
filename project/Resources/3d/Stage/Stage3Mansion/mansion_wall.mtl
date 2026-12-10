@@ -1,0 +1,8 @@
+newmtl MansionWall
+Ka 0.16 0.12 0.08
+Kd 0.82 0.72 0.57
+Ks 0.04 0.03 0.02
+Ns 12.0
+d 1.0
+illum 2
+map_Kd wall_plaster.png

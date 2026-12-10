@@ -4,6 +4,8 @@
 
 #include <string>
 
+namespace SVEngine {
+
 /// <summary>敵が使用する移動・攻撃パターンです。</summary>
 enum class EnemyBehaviorType {
 	Chase,
@@ -13,7 +15,8 @@ enum class EnemyBehaviorType {
 	SelfDestruct,
 	TornadoBoss,
 	BurstShooter,
-	BarrierBoss
+	BarrierBoss,
+	DoppelgangerBoss
 };
 
 /// <summary>敵タイプごとにJSONから読み込む、Component非依存の能力・行動設定です。</summary>
@@ -115,3 +118,5 @@ struct EnemyStats {
 	/// <summary>標準敵を1.0とした表示・コライダー・被弾半径の倍率です。</summary>
 	float sizeScale = 1.0f;
 };
+
+} // namespace SVEngine

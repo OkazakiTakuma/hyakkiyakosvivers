@@ -1,11 +1,12 @@
 #include "InstancingModel.h"
 #include "../object/Object3dCommon.h"
 #include "../sky/AtmosphereSystem.h"
-#include "TextureManager.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
+
+namespace SVEngine {
 
 namespace {
 struct FrustumPlane {
@@ -88,19 +89,10 @@ bool IsBoundsInsideFrustum(
 /// <summary>
 /// 必要なリソースを準備し、オブジェクトを初期化します。
 /// </summary>
-void InstancingModel::Initialize(Model* model, uint32_t maxInstanceCount) {
-    model_ = model;
+void InstancingModel::Initialize(uint32_t maxInstanceCount, float instanceBoundingRadius, uint32_t verticesPerInstance) {
     maxInstanceCount_ = maxInstanceCount;
-	modelBoundingRadius_ = 0.0f;
-	if (model_) {
-		for (const VertexData& vertex : model_->GetModelData().vertices) {
-			const float radiusSquared =
-				vertex.position.x * vertex.position.x +
-				vertex.position.y * vertex.position.y +
-				vertex.position.z * vertex.position.z;
-			modelBoundingRadius_ = (std::max)(modelBoundingRadius_, std::sqrt(radiusSquared));
-		}
-	}
+    instanceBoundingRadius_ = instanceBoundingRadius;
+    verticesPerInstance_ = verticesPerInstance;
 
     chunks_.reserve(128);
     chunkLookup_.reserve(128);
@@ -114,7 +106,6 @@ void InstancingModel::Initialize(Model* model, uint32_t maxInstanceCount) {
 InstancingModel::~InstancingModel() {
     if (lightResource_) lightResource_->Unmap(0, nullptr);
     if (cameraResource_) cameraResource_->Unmap(0, nullptr);
-    if (pointLightResource_) pointLightResource_->Unmap(0, nullptr);
 }
 
 /// <summary>
@@ -136,14 +127,6 @@ void InstancingModel::CreateConstantBuffers() {
     cameraData_->environmentMultiplier = 0.0f;
 	// 共通GPU型を値初期化し、未設定時は大気遠近法を無効にする。
 	cameraData_->atmosphere = {};
-
-    pointLightResource_ = dxCommon->CreateBufferResource(sizeof(PointLight));
-    pointLightResource_->Map(0, nullptr, reinterpret_cast<void**>(&pointLightData_));
-    pointLightData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-    pointLightData_->position = { 0.0f, 0.0f, 0.0f };
-    pointLightData_->intensity = 0.0f;
-    pointLightData_->radius = 10.0f;
-    pointLightData_->decay = 1.0f;
 
 }
 
@@ -180,7 +163,7 @@ void InstancingModel::AddInstance(const EulerTransform& transform) {
 		std::abs(transform.scale.x),
 		std::abs(transform.scale.y),
 		std::abs(transform.scale.z)});
-	const float instanceRadius = modelBoundingRadius_ * maximumScale;
+	const float instanceRadius = instanceBoundingRadius_ * maximumScale;
 	const Vector3 instanceMin = {
 		transform.translate.x - instanceRadius,
 		transform.translate.y - instanceRadius,
@@ -211,13 +194,14 @@ void InstancingModel::AddInstance(const EulerTransform& transform) {
 /// 現在の状態をもとに描画処理を行います。
 /// </summary>
 /// <param name="camera">描画や座標変換に使用するカメラを指定します。</param>
-void InstancingModel::Draw(Camera* camera) {
-    if (instanceCount_ == 0 || !model_ || !camera) return;
+void InstancingModel::Draw(Camera* camera, const std::optional<ExcludedAreaXZ>& excludedArea) {
+    if (instanceCount_ == 0 || !camera) return;
 
     const Vector3 cameraPosition = camera->GetTranslate();
 	const Matrix4x4 viewProjection = camera->GetViewProjectionMatrix();
 	// 距離判定に加えて視錐台も使うため、位置またはカメラ行列が変わった場合だけ可視一覧を更新する。
 	const bool visibilityUnchanged = visibilityCacheValid_ &&
+		excludedArea == cachedExcludedArea_ &&
 		cameraPosition.x == cachedCameraPosition_.x &&
 		cameraPosition.y == cachedCameraPosition_.y &&
 		cameraPosition.z == cachedCameraPosition_.z &&
@@ -252,6 +236,11 @@ void InstancingModel::Draw(Camera* camera) {
 
 			for (const EulerTransform& transform : chunk.transforms) {
 				const Vector3 drawPosition = transform.translate + loopOffset;
+				if (excludedArea &&
+					drawPosition.x >= excludedArea->minX && drawPosition.x <= excludedArea->maxX &&
+					drawPosition.z >= excludedArea->minZ && drawPosition.z <= excludedArea->maxZ) {
+					continue;
+				}
 				const float instanceDx = drawPosition.x - cameraPosition.x;
 				const float instanceDz = drawPosition.z - cameraPosition.z;
 				if (instanceDx * instanceDx + instanceDz * instanceDz > maxDistanceSquared) {
@@ -264,6 +253,7 @@ void InstancingModel::Draw(Camera* camera) {
 		}
 		cachedCameraPosition_ = cameraPosition;
 		cachedViewProjection_ = viewProjection;
+		cachedExcludedArea_ = excludedArea;
 		cachedVisibleInstanceCount_ = visibleInstanceCount;
 		visibilityCacheValid_ = true;
 	}
@@ -278,29 +268,11 @@ void InstancingModel::Draw(Camera* camera) {
     auto commandList = Object3dCommon::GetInstance()->GetDxCommon()->GetCommandList();
 	PrepareDraw(commandList.Get());
 
-    SrvManager::GetInstance()->PreDraw();
-
-    commandList->IASetVertexBuffers(0, 1, &model_->vertexBufferView);
-    commandList->IASetIndexBuffer(&model_->indexBufferView);
-    // [0] b0: マテリアル
-    commandList->SetGraphicsRootConstantBufferView(0, model_->materialResource->GetGPUVirtualAddress());
-    // [1] t0: テクスチャ
-    commandList->SetGraphicsRootDescriptorTable(1, TextureManager::GetInstance()->GetSRVHandleGPU(model_->modelData.material.textureFilePath));
-
-    // [3] b2: 平行光源
-    commandList->SetGraphicsRootConstantBufferView(3, lightResource_->GetGPUVirtualAddress());
-    // [4] b3: カメラ情報
-    commandList->SetGraphicsRootConstantBufferView(4, cameraResource_->GetGPUVirtualAddress());
-    // [5] b4: 点光源
-    commandList->SetGraphicsRootConstantBufferView(5, pointLightResource_->GetGPUVirtualAddress());
-
-    std::string envPath = envMapTexturePath_.empty()
-        ? "Resources/rostock_laage_airport_4k.dds"
-        : envMapTexturePath_;
-    commandList->SetGraphicsRootDescriptorTable(6, TextureManager::GetInstance()->GetSRVHandleGPU(envPath));
-
-    const uint32_t indexCount = static_cast<uint32_t>(model_->GetModelData().indices.size());
-    commandList->DrawIndexedInstanced(indexCount, visibleInstanceCount, 0, 0, 0);
+    commandList->SetGraphicsRootConstantBufferView(1, lightResource_->GetGPUVirtualAddress());
+    commandList->SetGraphicsRootConstantBufferView(2, cameraResource_->GetGPUVirtualAddress());
+    commandList->DrawInstanced(verticesPerInstance_, visibleInstanceCount, 0, 0);
 
     // 配置を保持する。固定配置の草原などは、毎フレーム AddInstance し直さなくてよい。
 }
+
+} // namespace SVEngine

@@ -5,6 +5,8 @@
 #include "Object3dCommon.h"
 #include <memory>
 
+namespace SVEngine {
+
 class Object3dComponent : public EntityComponent {
 public:
 	/// <summary>
@@ -167,12 +169,12 @@ public:
 	void ResetAnimationPoseToInitial() { object3d_->ResetAnimationPoseToInitial(); }
 	bool SetAnimation(const std::string& animationName, bool restart = true) { return object3d_ && object3d_->SetAnimation(animationName, restart); }
 	const std::string& GetAnimationName() const {
-		static const std::string emptyName;
-		return object3d_ ? object3d_->GetAnimationName() : emptyName;
+		static const std::string kEmptyAnimationName;
+		return object3d_ ? object3d_->GetAnimationName() : kEmptyAnimationName;
 	}
 	const std::vector<std::string>& GetAnimationNames() const {
-		static const std::vector<std::string> emptyNames;
-		return object3d_ ? object3d_->GetAnimationNames() : emptyNames;
+		static const std::vector<std::string> kEmptyAnimationNames;
+		return object3d_ ? object3d_->GetAnimationNames() : kEmptyAnimationNames;
 	}
 	float GetAnimationTime() const { return object3d_ ? object3d_->GetAnimationTime() : 0.0f; }
 	float GetAnimationDuration() const { return object3d_ ? object3d_->GetAnimationDuration() : 0.0f; }
@@ -202,3 +204,5 @@ private:
 
 	std::unique_ptr<Object3d> object3d_;
 };
+
+} // namespace SVEngine

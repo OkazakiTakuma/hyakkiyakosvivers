@@ -1,11 +1,14 @@
+#include "AudioManager.h"
 #include "SceneManager.h"
 
 #include "object/Object3dCommon.h"
 #include "particle/ParticleManager.h"
 #include "base_scene/BaseScene.h"
 #include "helpers/SceneUiUtility.h"
+#include "ImGuiManager.h"
 #include "Input.h"
 #include "DemoSceneControl.h"
+#include "DebugBattleScene.h"
 #include "GameProgressRepository.h"
 #include "repositories/PlayerStatusRepository.h"
 #include "Sprite.h"
@@ -29,6 +32,8 @@
 #include <unordered_set>
 #include <utility>
 
+using namespace SVEngine;
+
 namespace {
 const char* kSceneNames[] = {
     "TITLE",
@@ -36,12 +41,15 @@ const char* kSceneNames[] = {
 	"STAGE_SELECT",
 	"GAMEPLAY",
 	"RESULT",
-	"SHOP"
+	"SHOP",
+#ifdef USE_IMGUI
+	"DEBUG_BATTLE",
+#endif
 };
 
 #ifdef USE_IMGUI
 constexpr const char* kSceneLabels[] = {
-	"タイトル", "プレイヤー選択", "ステージ選択", "ゲームプレイ", "リザルト", "ショップ"
+	"タイトル", "プレイヤー選択", "ステージ選択", "ゲームプレイ", "リザルト", "ショップ", "デバッグ戦闘"
 };
 static_assert(_countof(kSceneLabels) == _countof(kSceneNames));
 
@@ -58,7 +66,7 @@ constexpr const char* kTransitionNames[] = {
 
 // 外部画像を必要としないよう、遷移色の下地には実行時生成する白1pxテクスチャを使用する。
 constexpr const char* kTransitionTextureKey = "__scene_transition_white";
-constexpr const char* kTransitionFogTexturePath = "Resources/Texture/fog_transition.png";
+constexpr const char* kTransitionFogTexturePath = "Resources/2d/Sprite/Fog/fog_transition.png";
 // 自動デモ用の配置パターンは通常のステージ選択には表示しません。
 constexpr std::string_view kDemoStageIdPrefix = "demo";
 
@@ -233,6 +241,7 @@ void SceneManager::ResetGameProgress() {
 }
 
 void SceneManager::AddMoney(int amount) {
+	if (IsWavePlaytestActive() || IsDebugBattleActive()) return;
 	// 金額の妥当性と加算はGameProgressへ委譲し、変更がない場合は保存しない。
 	if (!gameProgress_.AddMoney(amount)) return;
 	// 正常終了を待たず、その場で保存して強制終了時に失う進捗を最小限にする。
@@ -308,12 +317,15 @@ PlayerStats SceneManager::ApplyGlobalShopStatUpgrades(const PlayerStats& stats) 
 /// 毎フレームの状態更新を行います。
 /// </summary>
 void SceneManager::Update() {
+	const bool switchedWaveScene = UpdateWavePlaytest();
 	// 起動直後の最初のシーンだけは演出を待たずに読み込みます。
 	if (nextScene_ && transitionPhase_ == TransitionPhase::Idle) {
 		SwitchToNextScene();
 	}
 	UpdateTransition();
-	UpdateDemoPlay();
+	if (!IsWavePlaytestActive() && !IsDebugBattleActive()) {
+		UpdateDemoPlay();
+	}
 
 	if (scene_) {
 		// FadeWhiteのOut中は退出演出を進め、タイトルへ戻るIn中は黒幕を開いて減少する深度霧を見せます。
@@ -325,8 +337,11 @@ void SceneManager::Update() {
 		const bool revealsDemo = demoDirector_.IsActive() && currentSceneName_ == "GAMEPLAY" &&
 			transitionPhase_ == TransitionPhase::In;
 		const bool shouldUpdateScene =
+			!switchedWaveScene &&
 			(transitionPhase_ == TransitionPhase::Idle || updatesBehindFadeWhite || revealsTitleBehindFadeWhite || revealsDemo) &&
-		    (isScenePlaying_ || isFrameStepRequested_);
+		    (isScenePlaying_ || isFrameStepRequested_) &&
+		    !IsWavePlacementEditing() &&
+		    (!IsWavePlaytestActive() || !scene_->IsPlayerDefeated());
 		if (shouldUpdateScene) {
 			scene_->Update();
 			// ポーズ中もシーン固有のメニュー入力は受け付けるが、ゲーム世界は進めない。
@@ -345,8 +360,114 @@ void SceneManager::Update() {
 			scene_->DrawEditorImGui();
 			// 共通ツールバーとステージパターン操作を最後に描き、シーン固有パネルより前面に表示します。
 			DrawEditorImGui();
+			if (!IsWavePlaytestActive() && audioEditorOpen_) {
+				AudioManager::GetInstance().DrawEditor(&audioEditorOpen_);
+			}
 		}
 	}
+}
+
+bool SceneManager::RequestWavePlaytest(EnemyWave& wave) {
+	if (!scene_ || nextScene_ || IsTransitioning() || IsDemoPlayActive()) {
+		return false;
+	}
+	wavePlaytestDraft_ = &wave;
+	requestedWavePlacementMode_ = true;
+	return true;
+}
+
+void SceneManager::RequestWavePlaytestMode(bool editPlacement) {
+	if (IsWavePlaytestActive() && (editPlacement || (wavePlaytestDraft_ && !wavePlaytestDraft_->empty()))) {
+		requestedWavePlacementMode_ = editPlacement;
+	}
+}
+
+bool SceneManager::UpdateWavePlaytest() {
+	if (IsWavePlaytestActive() &&
+	    (wavePlaytestExitRequested_ || Input::GetInstance()->TriggerKey(DIK_ESCAPE))) {
+		EndWavePlaytest();
+		return true;
+	}
+	if (!requestedWavePlacementMode_ || !wavePlaytestDraft_ || nextScene_ || IsTransitioning()) {
+		return false;
+	}
+	wavePlacementEditing_ = *requestedWavePlacementMode_;
+
+	if (!IsWavePlaytestActive()) {
+		suspendedPlaytestScene_ = std::move(scene_);
+		sceneNameBeforePlaytest_ = std::exchange(currentSceneName_, "WAVE_PLAYTEST");
+		AudioManager::GetInstance().EnterScene({});
+		wasScenePlayingBeforePlaytest_ = isScenePlaying_;
+		wasGamePausedBeforePlaytest_ = GameTime::IsPaused();
+		timeScaleBeforePlaytest_ = GameTime::GetTimeScale();
+		radialBlurBeforePlaytest_ = PostEffect::GetInstance()->GetCinematicRadialBlur();
+		ParticleManager::GetInstance()->SuspendGroups();
+		auto* imgui = ImGuiManager::GetInstance();
+		const float aspect = imgui->GetGameViewAspectRatio();
+		imgui->SetGameViewAspectOverride(aspect > 0.0f ? aspect : 16.0f / 9.0f);
+		imgui->SetWaveWorkspaceActive(true);
+		scene_ = std::make_unique<BaseScene>();
+		scene_->SetSceneName(currentSceneName_);
+		scene_->SetSceneManager(this);
+		scene_->SetFallbackCamera(fallbackCamera_);
+	} else {
+		if (scene_->wavePlacementCamera_) {
+			lastWavePlacementCameraPosition_ = scene_->wavePlacementCamera_->GetTranslate();
+		}
+		ApplyFallbackCamera();
+		SpriteCommon::GetInstance()->GetDxCommon()->FlushGPU();
+		scene_->Finalize();
+		ParticleManager::GetInstance()->ClearGroups();
+	}
+	isScenePlaying_ = true;
+	isFrameStepRequested_ = false;
+	GameTime::SetPaused(wavePlacementEditing_);
+	GameTime::SetTimeScale(1.0f);
+	PostEffect::GetInstance()->SetCinematicRadialBlur(0.0f);
+	auto camera = sceneNameBeforePlaytest_ == "GAMEPLAY"
+		? suspendedPlaytestScene_->GetWavePlaytestCamera()
+		: std::nullopt;
+	if (!camera) {
+		camera = BaseScene::LoadWavePlaytestCamera(GetGameplayStageJsonPath(selectedGameplayStageId_));
+	}
+	scene_->InitializeWavePlaytest(*wavePlaytestDraft_, selectedPlayerTypeName_,
+		camera.value_or(BaseScene::WavePlaytestCamera{}), wavePlacementEditing_);
+	if (scene_->wavePlacementCamera_ && lastWavePlacementCameraPosition_) {
+		scene_->wavePlacementCamera_->SetTranslate(*lastWavePlacementCameraPosition_);
+		scene_->ApplyActiveCamera();
+	}
+	requestedWavePlacementMode_.reset();
+#ifdef USE_IMGUI
+	ImGui::SetWindowFocus("ゲーム画面###GameView");
+	if (const auto focusWindow = ImGui::GetPlatformIO().Platform_SetWindowFocus) {
+		focusWindow(ImGui::GetMainViewport());
+	}
+#endif
+	// 生成直後の配置を一度描画してから、次のフレームで移動と寿命を進める。
+	return true;
+}
+
+void SceneManager::EndWavePlaytest() {
+	ApplyFallbackCamera();
+	SpriteCommon::GetInstance()->GetDxCommon()->FlushGPU();
+	scene_->Finalize();
+	scene_ = std::move(suspendedPlaytestScene_);
+	currentSceneName_ = std::move(sceneNameBeforePlaytest_);
+	wavePlaytestExitRequested_ = false;
+	requestedWavePlacementMode_.reset();
+	AudioManager::GetInstance().EnterScene(GetCurrentSceneJsonPath());
+	lastWavePlacementCameraPosition_.reset();
+	wavePlaytestDraft_ = nullptr;
+	wavePlacementEditing_ = false;
+	isScenePlaying_ = wasScenePlayingBeforePlaytest_;
+	isFrameStepRequested_ = false;
+	GameTime::SetPaused(wasGamePausedBeforePlaytest_);
+	GameTime::SetTimeScale(timeScaleBeforePlaytest_);
+	PostEffect::GetInstance()->SetCinematicRadialBlur(radialBlurBeforePlaytest_);
+	ParticleManager::GetInstance()->RestoreGroups();
+	ImGuiManager::GetInstance()->SetGameViewAspectOverride(0.0f);
+	ImGuiManager::GetInstance()->SetWaveWorkspaceActive(false);
+	scene_->ApplyActiveCamera();
 }
 
 void SceneManager::UpdateDemoPlay() {
@@ -428,15 +549,24 @@ void SceneManager::DrawDemoPlayGuide() {
 	}
 
 	const auto describeParticleLocation = [](const std::string& groupName) -> std::string {
-		if (groupName == "MagatamaGlow") return "飛んでいる勾玉の周囲（発光）";
-		if (groupName == "RuntimePlayerHitSpark") return "攻撃が敵に命中した位置";
-		if (groupName == "EnemyDeathBurst") return "敵・ボスを倒した位置";
-		if (groupName == "RuntimeDropSparkle") return "ドロップアイテムの周囲";
-		if (groupName == "RuntimeTornadoWispParticle") return "竜巻攻撃の軌道";
-		if (groupName == "RuntimeSelfDestructCore") return "自爆敵の中心（閃光）";
-		if (groupName == "RuntimeSelfDestructFlame") return "自爆敵の周囲（爆炎）";
-		if (groupName == "RuntimeSelfDestructSpark") return "自爆敵から外向き（火花）";
-		if (groupName == "RuntimeSelfDestructShockwave") return "自爆地点の地面（衝撃波）";
+		struct ParticleLocation {
+			const char* group;
+			const char* description;
+		};
+		static constexpr ParticleLocation kLocations[] = {
+			{"MagatamaGlow", "飛んでいる勾玉の周囲（発光）"},
+			{"RuntimePlayerHitSpark", "攻撃が敵に命中した位置"},
+			{"EnemyDeathBurst", "敵・ボスを倒した位置"},
+			{"RuntimeDropSparkle", "ドロップアイテムの周囲"},
+			{"RuntimeTornadoWispParticle", "竜巻攻撃の軌道"},
+			{"RuntimeSelfDestructCore", "自爆敵の中心（閃光）"},
+			{"RuntimeSelfDestructFlame", "自爆敵の周囲（爆炎）"},
+			{"RuntimeSelfDestructSpark", "自爆敵から外向き（火花）"},
+			{"RuntimeSelfDestructShockwave", "自爆地点の地面（衝撃波）"},
+		};
+		for (const auto& location : kLocations) {
+			if (groupName == location.group) return location.description;
+		}
 		if (groupName.rfind("GlowBillboard_", 0) == 0) return "発光オブジェクトの位置";
 		return groupName;
 	};
@@ -459,18 +589,18 @@ void SceneManager::DrawDemoPlayGuide() {
 		guideText += gameplay->GetDemoParticleCue();
 	}
 
-	constexpr float particlePanelX = 20.0f;
-	constexpr float particlePanelY = 70.0f;
-	constexpr float particlePanelWidth = 520.0f;
+	constexpr float kParticlePanelX = 20.0f;
+	constexpr float kParticlePanelY = 70.0f;
+	constexpr float kParticlePanelWidth = 520.0f;
 	const float particlePanelHeight = 76.0f + static_cast<float>((std::min)(activeGroups.size(), size_t{5})) * 25.0f;
 	SceneUiUtility::DrawColorSprite(
-		demoParticleGuideBackgroundSprite_.get(), particlePanelX, particlePanelY,
-		particlePanelWidth, particlePanelHeight, {0.015f, 0.035f, 0.075f, 0.88f});
+		demoParticleGuideBackgroundSprite_.get(), kParticlePanelX, kParticlePanelY,
+		kParticlePanelWidth, particlePanelHeight, {0.015f, 0.035f, 0.075f, 0.88f});
 	TextComponent* guideTextComponent = demoParticleGuideTextObject_->GetComponent<TextComponent>();
 	guideTextComponent->SetText(guideText);
-	guideTextComponent->SetLayoutBounds(particlePanelWidth - 32.0f, particlePanelHeight - 24.0f);
+	guideTextComponent->SetLayoutBounds(kParticlePanelWidth - 32.0f, particlePanelHeight - 24.0f);
 	demoParticleGuideTextObject_->GetTransform().translate = {
-		particlePanelX + 16.0f, particlePanelY + 12.0f, 0.0f};
+		kParticlePanelX + 16.0f, kParticlePanelY + 12.0f, 0.0f};
 	demoParticleGuideTextObject_->Draw2D();
 }
 
@@ -479,9 +609,15 @@ void SceneManager::DrawDemoPlayGuide() {
 /// </summary>
 void SceneManager::Draw3D() {
 	if (scene_) {
+		const bool separateCombat = scene_->DrawsGrassBetweenSceneLayers();
+		if (separateCombat) {
+			Object3dCommon::GetInstance()->SetDraw();
+			scene_->DrawSceneObjects3D(BaseScene::SceneDrawLayer::Environment);
+		}
 		scene_->Draw3D();
 		Object3dCommon::GetInstance()->SetDraw();
-		scene_->DrawSceneObjects3D();
+		scene_->DrawSceneObjects3D(separateCombat
+			? BaseScene::SceneDrawLayer::Combat : BaseScene::SceneDrawLayer::All);
 		// 個別シーンで描画を呼び忘れないよう、現在のカメラを使ってここで一括描画します。
 		Camera* camera = Object3dCommon::GetInstance()->GetDefaultCamera();
 		if (camera && scene_->IsParticleRenderingEnabled()) {
@@ -509,8 +645,29 @@ void SceneManager::DrawEditorImGui() {
 
 	ImGui::Begin("エディターツールバー###Editor Toolbar", nullptr, ImGuiWindowFlags_NoCollapse);
 
+	if (IsWavePlaytestActive()) {
+		ImGui::TextUnformatted(IsWavePlacementEditing() ? "ウェーブ配置編集" :
+			scene_->IsPlayerDefeated() ? "ウェーブ再生（戦闘不能）" : "ウェーブ再生");
+		ImGui::SameLine();
+		ImGui::BeginDisabled(IsWavePlacementEditing() && (!wavePlaytestDraft_ || wavePlaytestDraft_->empty()));
+		if (ImGui::Button(IsWavePlacementEditing() ? "再生" : "配置編集に戻る")) {
+			RequestWavePlaytestMode(!IsWavePlacementEditing());
+		}
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		if (ImGui::Button("ウェーブ編集を終了 (Esc)")) {
+			wavePlaytestExitRequested_ = true;
+		}
+		ImGui::End();
+		return;
+	}
+
 	ImGui::Text("シーン：%s", currentSceneName_ == "None"
 		? "なし" : kSceneLabels[FindSceneIndex(currentSceneName_)]);
+	ImGui::SameLine();
+	if (ImGui::Checkbox("音響設定", &audioEditorOpen_) && !audioEditorOpen_) {
+		AudioManager::GetInstance().StopPreview();
+	}
 	ImGui::SameLine();
 	if (nextScene_) {
 		ImGui::Text("遷移先：%s", kSceneLabels[FindSceneIndex(nextSceneName_)]);
@@ -521,12 +678,17 @@ void SceneManager::DrawEditorImGui() {
 	ImGui::Combo("##Scene", &selectedSceneIndex_, kSceneLabels, _countof(kSceneLabels));
 	ImGui::SameLine();
 
-	const bool canChange = !nextScene_ && currentSceneName_ != kSceneNames[selectedSceneIndex_];
+	const bool canChange = !nextScene_ && !requestedWavePlacementMode_ && currentSceneName_ != kSceneNames[selectedSceneIndex_];
 	if (!canChange) {
 		ImGui::BeginDisabled();
 	}
 	if (ImGui::Button("シーンを切り替え")) {
-		ChangeScene(kSceneNames[selectedSceneIndex_]);
+		const std::string_view destination = kSceneNames[selectedSceneIndex_];
+		if (IsDebugBattleActive() || destination == "DEBUG_BATTLE") {
+			ChangeScene(kSceneNames[selectedSceneIndex_], SceneTransitionType::None);
+		} else {
+			ChangeScene(kSceneNames[selectedSceneIndex_]);
+		}
 	}
 	if (!canChange) {
 		ImGui::EndDisabled();
@@ -548,9 +710,32 @@ void SceneManager::DrawEditorImGui() {
 	}
 	ImGui::SameLine();
 	ImGui::Text("%s", isScenePlaying_ ? "再生中" : "一時停止中");
-	ImGui::SameLine();
-	if (scene_ && ImGui::Button("ウェーブエディターを開く")) {
-		scene_->OpenEnemyWaveEditor();
+	if (scene_ && !IsDebugBattleActive()) {
+		ImGui::SameLine();
+		if (ImGui::Button("ウェーブエディターを開く")) {
+			scene_->OpenEnemyWaveEditor();
+		}
+		ImGui::SameLine();
+		ImGui::BeginDisabled(nextScene_ != nullptr || IsTransitioning() || requestedWavePlacementMode_.has_value());
+		if (ImGui::Button("デバッグ戦闘を開く")) {
+			ChangeScene("DEBUG_BATTLE", SceneTransitionType::None);
+		}
+		ImGui::EndDisabled();
+	}
+
+	if (IsDebugBattleActive()) {
+		ImGui::End();
+		auto& battle = static_cast<DebugBattleScene&>(*scene_);
+		const auto action = battle.DrawControls(isScenePlaying_, nextScene_ != nullptr || IsTransitioning());
+		if (action != DebugBattleScene::Action::None) {
+			const bool exiting = action == DebugBattleScene::Action::Exit;
+			ChangeScene(exiting ? "TITLE" : "DEBUG_BATTLE", SceneTransitionType::None);
+			if (action == DebugBattleScene::Action::Retry || action == DebugBattleScene::Action::StartPreset) {
+				static_cast<DebugBattleScene&>(*nextScene_).QueueReplayFrom(
+					battle, action == DebugBattleScene::Action::StartPreset);
+			}
+		}
+		return;
 	}
 
 	int transitionType = static_cast<int>(transitionSettings_.type);
@@ -653,6 +838,7 @@ void SceneManager::DrawEditorImGui() {
 			ApplyGameplayStagePath(scene_.get(), activeGameplayStageId_);
 			scene_->LoadEditorObjects();
 			gameplayStageMessage_ = "読み込み完了：" + activeGameplayStageId_;
+			AudioManager::GetInstance().EnterScene(GetCurrentSceneJsonPath());
 		}
 		if (!canLoadPattern) {
 			ImGui::EndDisabled();
@@ -673,6 +859,7 @@ void SceneManager::DrawEditorImGui() {
 				ApplyGameplayStagePath(scene_.get(), activeGameplayStageId_);
 				scene_->SaveEditorObjects();
 				RefreshGameplayStagePatterns();
+				AudioManager::GetInstance().EnterScene(GetCurrentSceneJsonPath());
 				newGameplayStageIdBuffer_.fill('\0');
 				gameplayStageMessage_ = "作成完了：" + newStageId;
 			}
@@ -695,7 +882,7 @@ void SceneManager::DrawEditorImGui() {
 
 bool SceneManager::ReloadCurrentSceneJson() {
 	// 遷移予約中に現在シーンを再構築すると所有権交換と競合するため、この間は見送る。
-	if (!scene_ || nextScene_) {
+	if (!scene_ || nextScene_ || IsWavePlaytestActive() || requestedWavePlacementMode_) {
 		return false;
 	}
 	scene_->LoadEditorObjects();
@@ -703,7 +890,7 @@ bool SceneManager::ReloadCurrentSceneJson() {
 }
 
 std::string SceneManager::GetCurrentSceneJsonPath() const {
-	if (!scene_ || currentSceneName_ == "None") {
+	if (!scene_ || currentSceneName_ == "None" || IsWavePlaytestActive()) {
 		return {};
 	}
 	// GAMEPLAYの派生ステージなど、固定命名ではなくシーンが実際に参照中のパスを監視する。
@@ -722,18 +909,18 @@ void SceneManager::RefreshGameplayStagePatterns() {
 			continue;
 		}
 		const std::string fileName = StringUtility::PathToUtf8(iterator->path().filename());
-		constexpr const char* prefix = "GAMEPLAY_";
-		constexpr const char* suffix = "_objects.json";
-		if (fileName == "GAMEPLAY_objects.json" || fileName.size() <= std::strlen(prefix) + std::strlen(suffix)) {
+		constexpr const char* kGameplayFilePrefix = "GAMEPLAY_";
+		constexpr const char* kGameplayFileSuffix = "_objects.json";
+		if (fileName == "GAMEPLAY_objects.json" || fileName.size() <= std::strlen(kGameplayFilePrefix) + std::strlen(kGameplayFileSuffix)) {
 			continue;
 		}
-		if (fileName.compare(0, std::strlen(prefix), prefix) != 0 ||
-		    fileName.compare(fileName.size() - std::strlen(suffix), std::strlen(suffix), suffix) != 0) {
+		if (fileName.compare(0, std::strlen(kGameplayFilePrefix), kGameplayFilePrefix) != 0 ||
+		    fileName.compare(fileName.size() - std::strlen(kGameplayFileSuffix), std::strlen(kGameplayFileSuffix), kGameplayFileSuffix) != 0) {
 			continue;
 		}
 		const std::string stageId = fileName.substr(
-		    std::strlen(prefix),
-		    fileName.size() - std::strlen(prefix) - std::strlen(suffix));
+		    std::strlen(kGameplayFilePrefix),
+		    fileName.size() - std::strlen(kGameplayFilePrefix) - std::strlen(kGameplayFileSuffix));
 		if (IsValidGameplayStageId(stageId)) {
 			gameplayStageIds_.push_back(stageId);
 		}
@@ -758,8 +945,18 @@ void SceneManager::SetSelectedGameplayStageId(const std::string& stageId) {
 
 std::string SceneManager::GetGameplayStageDisplayName(const std::string& stageId) const {
 	// 配置ファイルやセーブデータでは内部IDを維持し、画面表示だけを日本語名へ置き換える。
-	if (stageId == "default") return "平原";
-	if (stageId == "stage2") return "里";
+	struct StageName {
+		const char* id;
+		const char* displayName;
+	};
+	static constexpr StageName kStageNames[] = {
+		{"default", "平原"},
+		{"stage2", "里"},
+		{"stage3", "幽玄屋敷"},
+	};
+	for (const auto& stage : kStageNames) {
+		if (stageId == stage.id) return stage.displayName;
+	}
 	return stageId;
 }
 
@@ -808,6 +1005,9 @@ int SceneManager::FindGameplayStageIndex(const std::string& stageId) const {
 /// 破棄時に必要な解放処理を行います。
 /// </summary>
 SceneManager::~SceneManager() {
+	if (IsWavePlaytestActive()) {
+		EndWavePlaytest();
+	}
 	if (scene_) {
 		ApplyFallbackCamera();
 		scene_->Finalize();
@@ -885,6 +1085,11 @@ void SceneManager::QueueNextScene(const std::string& sceneName) {
 		// 配置JSONに保存されたPlayer設定より、選択画面で決定したタイプを優先させる。
 		nextScene_->SetPlayerTypeOverride(demoDirector_.IsActive() ? "巫女" : selectedPlayerTypeName_);
 	}
+#ifdef USE_IMGUI
+	if (sceneName == "DEBUG_BATTLE") {
+		nextScene_->SetPlayerTypeOverride(selectedPlayerTypeName_);
+	}
+#endif
 }
 
 void SceneManager::SwitchToNextScene() {
@@ -896,6 +1101,11 @@ void SceneManager::SwitchToNextScene() {
 		ApplyFallbackCamera();
 		scene_->Finalize();
 		scene_.reset();
+		if (IsDebugBattleActive() || nextSceneName_ == "DEBUG_BATTLE") {
+			ParticleManager::GetInstance()->ClearGroups();
+			isScenePlaying_ = true;
+			isFrameStepRequested_ = false;
+		}
 	}
 
 	scene_ = std::move(nextScene_);
@@ -910,6 +1120,7 @@ void SceneManager::SwitchToNextScene() {
 	// 完全被覆中に初期化とJSONロードを終え、未初期化の画面が見えないようにする。
 	scene_->Initialize();
 	scene_->LoadEditorObjects();
+	AudioManager::GetInstance().EnterScene(GetCurrentSceneJsonPath());
 }
 
 void SceneManager::UpdateTransition() {

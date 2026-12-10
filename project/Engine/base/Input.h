@@ -6,6 +6,8 @@
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
 
+namespace SVEngine {
+
 class Input {
 public:
 	/// <summary>
@@ -28,15 +30,15 @@ public:
 	bool PushKey(BYTE keyNumber);
 	bool TriggerKey(BYTE keyNumber);
 	bool ReleaseKey(BYTE keyNumber);
-	LONG GetMouseWheelDelta() const { return mouseWheelDelta; }
-	LONG GetMouseMoveX() const { return mouseMoveX; }
-	LONG GetMouseMoveY() const { return mouseMoveY; }
+	LONG GetMouseWheelDelta() const { return mouseWheelDelta_; }
+	LONG GetMouseMoveX() const { return mouseMoveX_; }
+	LONG GetMouseMoveY() const { return mouseMoveY_; }
 	bool PushMouseButton(int buttonIndex) const;
 	bool TriggerMouseButton(int buttonIndex) const;
-	LONG GetMouseClientX() const { return mouseClientPosition.x; }
-	LONG GetMouseClientY() const { return mouseClientPosition.y; }
-	LONG GetClientWidth() const { return clientWidth; }
-	LONG GetClientHeight() const { return clientHeight; }
+	LONG GetMouseClientX() const { return mouseClientPosition_.x; }
+	LONG GetMouseClientY() const { return mouseClientPosition_.y; }
+	LONG GetClientWidth() const { return clientWidth_; }
+	LONG GetClientHeight() const { return clientHeight_; }
 	bool IsGamepadConnected() const { return isGamepadConnected_; }
 	Vector3 GetGamepadLeftStick() const { return gamepadLeftStick_; }
 	Vector3 GetGamepadRightStick() const { return gamepadRightStick_; }
@@ -57,19 +59,19 @@ private:
     template<class T> using ComPtr = Microsoft::WRL::ComPtr<T>;
 
 private:
-	ComPtr<IDirectInputDevice8> keyboard;
-	ComPtr<IDirectInputDevice8> mouse;
-	ComPtr<IDirectInput8> directInput;
-	BYTE key[256] = {};
-	BYTE preKey[256] = {};
-	DIMOUSESTATE2 mouseState = {};
-	DIMOUSESTATE2 preMouseState = {};
-	LONG mouseWheelDelta = 0;
-	LONG mouseMoveX = 0;
-	LONG mouseMoveY = 0;
-	POINT mouseClientPosition = {};
-	LONG clientWidth = 1;
-	LONG clientHeight = 1;
+	ComPtr<IDirectInputDevice8> keyboard_;
+	ComPtr<IDirectInputDevice8> mouse_;
+	ComPtr<IDirectInput8> directInput_;
+	BYTE keys_[256] = {};
+	BYTE previousKeys_[256] = {};
+	DIMOUSESTATE2 mouseState_ = {};
+	DIMOUSESTATE2 previousMouseState_ = {};
+	LONG mouseWheelDelta_ = 0;
+	LONG mouseMoveX_ = 0;
+	LONG mouseMoveY_ = 0;
+	POINT mouseClientPosition_ = {};
+	LONG clientWidth_ = 1;
+	LONG clientHeight_ = 1;
 	bool isGamepadConnected_ = false;
 	Vector3 gamepadLeftStick_{0.0f, 0.0f, 0.0f};
 	Vector3 previousGamepadLeftStick_{0.0f, 0.0f, 0.0f};
@@ -77,5 +79,7 @@ private:
 	WORD gamepadButtons_ = 0;
 	WORD previousGamepadButtons_ = 0;
 
-	WinApp* winApp = nullptr;
+	WinApp* winApp_ = nullptr;
 };
+
+} // namespace SVEngine

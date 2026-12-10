@@ -2,17 +2,19 @@
 #include "TextureManager.h"
 #include <SrvManager.h>
 
+namespace SVEngine {
+
 /// <summary>
 /// 必要なリソースを準備し、オブジェクトを初期化します。
 /// </summary>
 void SkyBox::Initialize(const std::string& filePath) {
 	common_ = SkyBoxCommon::GetInstance();
-	textureFilePath = filePath;
-	TextureManager::GetInstance()->LoadTexture(textureFilePath);
+	textureFilePath_ = filePath;
+	TextureManager::GetInstance()->LoadTexture(textureFilePath_);
 
 	CreateVertexData();
 	CreateConstantBuffers();
-	this->camera = common_->GetDefaultCamera();
+	this->camera_ = common_->GetDefaultCamera();
 }
 
 /// <summary>
@@ -22,10 +24,10 @@ void SkyBox::Update() {
 	if (!common_) {
 		common_ = SkyBoxCommon::GetInstance();
 	}
-	if (!camera && common_) {
-		camera = common_->GetDefaultCamera();
+	if (!camera_ && common_) {
+		camera_ = common_->GetDefaultCamera();
 	}
-	if (!camera || !transformData) {
+	if (!camera_ || !transformData_) {
 		return;
 	}
 
@@ -35,23 +37,23 @@ void SkyBox::Update() {
 
     Matrix4x4 worldMatrix = MakeAffineMatrix(scale, rotation, translation);
 
-    Matrix4x4 viewMatrix = camera->GetViewMatrix();
+    Matrix4x4 viewMatrix = camera_->GetViewMatrix();
 
     viewMatrix.m[3][0] = 0.0f;
     viewMatrix.m[3][1] = 0.0f;
     viewMatrix.m[3][2] = 0.0f;
     // ==================================================================
 
-    Matrix4x4 viewProjectionMatrix = Multiply(viewMatrix, camera->GetProjectionMatrix());
+    Matrix4x4 viewProjectionMatrix = Multiply(viewMatrix, camera_->GetProjectionMatrix());
 
-    transformData->WVP = Multiply(worldMatrix, viewProjectionMatrix);
-    transformData->world = worldMatrix;
+    transformData_->WVP = Multiply(worldMatrix, viewProjectionMatrix);
+    transformData_->world = worldMatrix;
 }
 /// <summary>
 /// 現在の状態をもとに描画処理を行います。
 /// </summary>
 void SkyBox::Draw() {
-	if (!common_ || !vertexResource || !indexResource || !materialResource || !transformResource || textureFilePath.empty()) {
+	if (!common_ || !vertexResource_ || !indexResource_ || !materialResource_ || !transformResource_ || textureFilePath_.empty()) {
 		return;
 	}
 
@@ -64,14 +66,14 @@ void SkyBox::Draw() {
     ID3D12DescriptorHeap* ppHeaps[] = { srvHeapComPtr.Get() };
     commandList->SetDescriptorHeaps(_countof(ppHeaps), ppHeaps);
 
-    commandList->IASetVertexBuffers(0, 1, &vertexBufferView);
+    commandList->IASetVertexBuffers(0, 1, &vertexBufferView_);
 
-    commandList->IASetIndexBuffer(&indexBufferView);
+    commandList->IASetIndexBuffer(&indexBufferView_);
 
-    commandList->SetGraphicsRootConstantBufferView(0, materialResource->GetGPUVirtualAddress());
-    commandList->SetGraphicsRootConstantBufferView(1, transformResource->GetGPUVirtualAddress());
+    commandList->SetGraphicsRootConstantBufferView(0, materialResource_->GetGPUVirtualAddress());
+    commandList->SetGraphicsRootConstantBufferView(1, transformResource_->GetGPUVirtualAddress());
 
-    D3D12_GPU_DESCRIPTOR_HANDLE srvHandle = TextureManager::GetInstance()->GetSRVHandleGPU(textureFilePath);
+    D3D12_GPU_DESCRIPTOR_HANDLE srvHandle = TextureManager::GetInstance()->GetSRVHandleGPU(textureFilePath_);
     assert(srvHandle.ptr != 0 && "Texture GPU descriptor handle is invalid.");
 
     commandList->SetGraphicsRootDescriptorTable(2, srvHandle);
@@ -95,13 +97,13 @@ void SkyBox::CreateVertexData() {
     };
     uint32_t vertexCount = _countof(vertices);
 
-    vertexResource = SkyBoxCommon::GetInstance()->GetDxCommon()->CreateBufferResource(sizeof(VertexData) * vertexCount);
-    vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
-    vertexBufferView.SizeInBytes = sizeof(VertexData) * vertexCount;
-    vertexBufferView.StrideInBytes = sizeof(VertexData);
+    vertexResource_ = SkyBoxCommon::GetInstance()->GetDxCommon()->CreateBufferResource(sizeof(VertexData) * vertexCount);
+    vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
+    vertexBufferView_.SizeInBytes = sizeof(VertexData) * vertexCount;
+    vertexBufferView_.StrideInBytes = sizeof(VertexData);
 
     VertexData* mappedVertexData = nullptr;
-    vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedVertexData));
+    vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedVertexData));
     std::memcpy(mappedVertexData, vertices, sizeof(VertexData) * vertexCount);
 
     uint16_t indices[] = {
@@ -114,14 +116,14 @@ void SkyBox::CreateVertexData() {
     };
     uint32_t indexCount = _countof(indices);
 
-    indexResource = SkyBoxCommon::GetInstance()->GetDxCommon()->CreateBufferResource(sizeof(uint16_t) * indexCount);
+    indexResource_ = SkyBoxCommon::GetInstance()->GetDxCommon()->CreateBufferResource(sizeof(uint16_t) * indexCount);
 
-    indexBufferView.BufferLocation = indexResource->GetGPUVirtualAddress();
-    indexBufferView.SizeInBytes = sizeof(uint16_t) * indexCount;
-    indexBufferView.Format = DXGI_FORMAT_R16_UINT;
+    indexBufferView_.BufferLocation = indexResource_->GetGPUVirtualAddress();
+    indexBufferView_.SizeInBytes = sizeof(uint16_t) * indexCount;
+    indexBufferView_.Format = DXGI_FORMAT_R16_UINT;
 
     uint16_t* mappedIndexData = nullptr;
-    indexResource->Map(0, nullptr, reinterpret_cast<void**>(&mappedIndexData));
+    indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&mappedIndexData));
     std::memcpy(mappedIndexData, indices, sizeof(uint16_t) * indexCount);
 }
 
@@ -129,18 +131,20 @@ void SkyBox::CreateVertexData() {
 /// ConstantBuffers を作成し、利用できる状態にします。
 /// </summary>
 void SkyBox::CreateConstantBuffers() {
-    materialResource = SkyBoxCommon::GetInstance()->GetDxCommon()->CreateBufferResource(sizeof(Material));
-    materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+    materialResource_ = SkyBoxCommon::GetInstance()->GetDxCommon()->CreateBufferResource(sizeof(Material));
+    materialResource_->Map(0, nullptr, reinterpret_cast<void**>(&materialData_));
 
-    materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-    materialData->enableLighting = 0;
-    materialData->uvTransform = MakeIdentity4x4();
-    materialData->shininess = 1.0f;
+    materialData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
+    materialData_->enableLighting = 0;
+    materialData_->uvTransform = MakeIdentity4x4();
+    materialData_->shininess = 1.0f;
 
-    transformResource = SkyBoxCommon::GetInstance()->GetDxCommon()->CreateBufferResource(sizeof(TransformationMatrix));
-    transformResource->Map(0, nullptr, reinterpret_cast<void**>(&transformData));
+    transformResource_ = SkyBoxCommon::GetInstance()->GetDxCommon()->CreateBufferResource(sizeof(TransformationMatrix));
+    transformResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformData_));
 
-    transformData->WVP = MakeIdentity4x4();
-    transformData->world = MakeIdentity4x4();
-    transformData->WorldInverseTranspose = MakeIdentity4x4();
+    transformData_->WVP = MakeIdentity4x4();
+    transformData_->world = MakeIdentity4x4();
+    transformData_->WorldInverseTranspose = MakeIdentity4x4();
 }
+
+} // namespace SVEngine

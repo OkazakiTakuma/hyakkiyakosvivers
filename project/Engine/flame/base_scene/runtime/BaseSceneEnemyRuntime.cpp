@@ -1,4 +1,5 @@
 #include "base_scene/BaseScene.h"
+#include "AudioManager.h"
 #include "data/PlayerAttackLevel.h"
 #include "helpers/BaseSceneCollisionHelpers.h"
 #include "helpers/BaseSceneEditorGeometry.h"
@@ -22,18 +23,66 @@
 #endif
 #include "base_scene/details/BaseSceneRuntimeDetails.h"
 
+namespace SVEngine {
+
 namespace {
 constexpr const char* kDropParticleGroup = "RuntimeDropSparkle";
-constexpr const char* kDropParticleTexture = "Resources/circle.png";
+constexpr const char* kDropParticleTexture = "Resources/2d/Sprite/circle.png";
 constexpr const char* kSelfDestructCoreGroup = "RuntimeSelfDestructCore";
 constexpr const char* kSelfDestructFlameGroup = "RuntimeSelfDestructFlame";
 constexpr const char* kSelfDestructSparkGroup = "RuntimeSelfDestructSpark";
 constexpr const char* kSelfDestructShockwaveGroup = "RuntimeSelfDestructShockwave";
 
+class DoppelgangerWarningVisual final : public EntityComponent {
+public:
+	explicit DoppelgangerWarningVisual(bool laser) : laser_(laser) {}
+
+	void Draw3D() override {
+		const Entity* owner = GetOwner();
+		const auto* attack = owner->GetComponent<EnemyAttackEntityComponent>();
+		if (attack->IsExpired()) return;
+
+		Vector3 ground = owner->GetTransform().translate;
+		ground.y = -0.91f;
+		const float age = attack->GetElapsedTime();
+		if (!laser_) {
+			if (age < attack->GetWindup()) {
+				LineDrawer::GetInstance()->DrawLine(
+					ground, ground + 13.8f * attack->GetDirection(), {0.91f, 0.18f, 0.44f, 0.85f}, true);
+			}
+			return;
+		}
+
+		const float radius = attack->GetSize();
+		const bool striking = age >= attack->GetWindup();
+		const float progress = (std::min)(1.0f, age / attack->GetWindup());
+		std::vector<TrailRenderPoint> ring;
+		constexpr int kSegments = 32;
+		ring.reserve(kSegments + 1);
+		for (int i = 0; i <= kSegments; ++i) {
+			const float angle = MathConstants::kTwoPi * i / kSegments;
+			ring.push_back({ground + Vector3{std::sin(angle) * radius, 0.0f, std::cos(angle) * radius}, 1.0f});
+		}
+		const Vector4 ringColor{1.0f, 0.18f, 0.48f, 0.45f + 0.5f * progress};
+		auto* trails = TrailRenderer::GetInstance();
+		trails->Submit(ring, striking ? 0.21f : 0.09f, ringColor, ringColor);
+		if (striking) {
+			const std::vector<TrailRenderPoint> column{{ground, 1.0f}, {ground + Vector3{0.0f, 13.0f, 0.0f}, 1.0f}};
+			const Vector4 glow{0.88f, 0.06f, 0.42f, 0.50f};
+			const Vector4 core{1.0f, 0.86f, 0.98f, 0.95f};
+			trails->Submit(column, radius * 1.55f, glow, glow);
+			trails->Submit(column, radius * 0.36f, core, core);
+		}
+	}
+
+private:
+	bool laser_;
+};
+
 /// <summary>自爆の瞬間に、閃光・火球・火花・地面を走る衝撃波を同時に発生させます。</summary>
 void EmitSelfDestructExplosion(const Vector3& position, float explosionRadius) {
 	ParticleManager* particleManager = ParticleManager::GetInstance();
-	constexpr const char* kTexture = "Resources/circle.png";
+	constexpr const char* kTexture = "Resources/2d/Sprite/circle.png";
 	if (!particleManager->HasGroup(kSelfDestructCoreGroup)) {
 		particleManager->CreateParticleGroup(kSelfDestructCoreGroup, kTexture, kMeshTypeQuad);
 		particleManager->SetGroupBlendMode(kSelfDestructCoreGroup, kBlendModeAdd);
@@ -246,6 +295,9 @@ Entity* BaseScene::CreateRuntimeEnemy(
 	OBBColliderComponent* collider = object->AddComponent<OBBColliderComponent>();
 	collider->SetHalfSize({0.4f, 0.4f, 0.4f});
 	collider->SetPushBackEnabled(true);
+	if (sceneManager_ && sceneManager_->IsDebugBattleActive()) {
+		collider->SetDrawDebug(false);
+	}
 	if (initialPresentation.addAttackTrail) {
 		// 高速移動した経路を紫色の帯として残し、切り返し方向を視覚化する。
 		TrailRendererComponent* trail = object->AddComponent<TrailRendererComponent>();
@@ -498,7 +550,7 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 			ownedAttackNames.insert(slot.attackName);
 			if (!slot.enabled || PlayerAttackLevel::IsSuper(slot.attackLevel)) continue;
 			const int level = std::atoi(slot.attackLevel.c_str());
-			if (level >= 1 && level < 5) {
+			if (level >= PlayerAttackLevel::kMinNormalLevel && level < PlayerAttackLevel::kMaxNormalLevel) {
 				const std::string nextLevel = std::to_string(level + 1);
 				const PlayerAttackStats definition = LoadPlayerAttackStats(slot.attackName);
 				owned.push_back({LevelUpChoiceType::AttackLevelUp, slot.attackName,
@@ -529,7 +581,7 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 			}
 			ownedStatusNames.insert(slot.statusName);
 			const int level = std::atoi(slot.level.c_str());
-			if (slot.enabled && level >= 1 && level < 5) {
+			if (slot.enabled && level >= PlayerStatusItemStats::kFirstLevel && level < PlayerStatusItemStats::kMaxLevel) {
 				const PlayerStatusItemStats definition = LoadPlayerStatusItemStats(slot.statusName);
 				const int nextLevelIndex = level;
 				const std::string description = definition.levelDescriptions[nextLevelIndex].empty()
@@ -586,17 +638,9 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 
 		switch (selected.type) {
 		case LevelUpChoiceType::AttackLevelUp:
-			stats.attackSlots[selected.slotIndex].attackLevel = std::to_string(
-				(std::min)(5, std::atoi(stats.attackSlots[selected.slotIndex].attackLevel.c_str()) + 1));
-			statsChanged = true;
-			break;
 		case LevelUpChoiceType::AttackSuper:
-			stats.attackSlots[selected.slotIndex].attackLevel = "super";
-			statsChanged = true;
-			break;
 		case LevelUpChoiceType::StatusLevelUp:
-			stats.statusSlots[selected.slotIndex].level = std::to_string(
-				(std::min)(5, std::atoi(stats.statusSlots[selected.slotIndex].level.c_str()) + 1));
+			UpgradeOwnedEquipment(stats, selected, false);
 			statsChanged = true;
 			break;
 		case LevelUpChoiceType::NewAttack:
@@ -613,10 +657,7 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 	}
 
 	if (statsChanged) {
-		player->ApplyStats(stats, ApplyPlayerStatusItems(stats, LoadPlayerStatusItemDefinitions()));
-		if (Entity* owner = player->GetOwner()) {
-			ApplyPlayerAttackSlots(owner->GetComponent<PlayerAttackComponent>(), stats, LoadPlayerAttackDefinitions());
-		}
+		ApplyEquipmentStats(*player, stats);
 	}
 }
 
@@ -653,6 +694,7 @@ void BaseScene::UpdateBossUpgradeRewards() {
 		bossRewardPresentationReady_ = false;
 		SetGameplayMode(GameplayMode::BossRewardPresentation);
 		reward->MarkBossUpgradeApplied();
+		AudioManager::GetInstance().PlayEvent(SoundEvent::BossReward);
 	}
 }
 
@@ -717,6 +759,26 @@ bool BaseScene::ShowNextBossAcquisitionOffer() {
 
 void BaseScene::UpdateEnemyAttacks() {
 	std::vector<EnemyShotRequest> shotRequests;
+	for (Entity* object : sceneObjects_.GetEntitiesWith<EnemyAttackEntityComponent>()) {
+		const auto* projectile = object->GetComponent<EnemyAttackEntityComponent>();
+		if (!projectile->ShouldSplit()) continue;
+
+		EnemyShotRequest fragment;
+		fragment.position = object->GetTransform().translate;
+		fragment.appearance = EnemyAttackAppearance::SplitFragment;
+		fragment.speed = 0.14f;
+		fragment.attack = projectile->GetAttack() * 0.66f;
+		fragment.size = 0.22f;
+		fragment.lifeTime = 1.8f;
+		const Vector3 forward = projectile->GetDirection();
+		const float firstAngle = std::atan2(forward.x, forward.z);
+		constexpr int kFragmentCount = 6;
+		for (int i = 0; i < kFragmentCount; ++i) {
+			const float angle = firstAngle + MathConstants::kTwoPi * i / kFragmentCount;
+			fragment.direction = {std::sin(angle), 0.0f, std::cos(angle)};
+			shotRequests.push_back(fragment);
+		}
+	}
 	std::vector<BossUpgradeDropRequest> selfDestructBossRewards;
 	for (Entity* object : sceneObjects_.GetEntitiesWith<EnemyComponent>()) {
 		EnemyComponent* enemy = object->GetComponent<EnemyComponent>();
@@ -761,7 +823,10 @@ void BaseScene::UpdateEnemyAttacks() {
 		}
 
 		if (Object3dComponent* object3d = object->GetComponent<Object3dComponent>()) {
-			if (enemy->IsDamageFlashActive()) {
+			if (enemy->IsBossShadowSummon()) {
+				// 元ボスの予兆・アニメーションは維持し、分身であることだけを暗色で示す。
+				object3d->SetColor({0.024f, 0.012f, 0.039f, 1.0f});
+			} else if (enemy->IsDamageFlashActive()) {
 				// 行動中の予兆色よりも被弾フィードバックを優先し、短時間だけ赤くする。
 				object3d->SetColor({1.0f, 0.28f, 0.28f, 1.0f});
 			} else if (presentation.overrideColor) {
@@ -776,11 +841,36 @@ void BaseScene::UpdateEnemyAttacks() {
 		}
 	}
 	for (const EnemyShotRequest& request : shotRequests) {
-		CreateRuntimeEnemyAttackEntity(request);
+		if (request.appearance == EnemyAttackAppearance::CatShadow ||
+			request.appearance == EnemyAttackAppearance::TenguShadow) {
+			CreateRuntimeBossShadow(request);
+		} else {
+			CreateRuntimeEnemyAttackEntity(request);
+		}
 	}
 	for (const BossUpgradeDropRequest& request : selfDestructBossRewards) {
 		CreateRuntimeBossUpgradeDrop(request.position, request.target, request.upgradeCount);
 	}
+}
+
+Entity* BaseScene::CreateRuntimeBossShadow(const EnemyShotRequest& request) {
+	const bool isCatShadow = request.appearance == EnemyAttackAppearance::CatShadow;
+	const char* enemyTypeName = isCatShadow ? "Stage1Boss" : "Stage2Boss";
+	Entity* shadow = CreateRuntimeEnemy(enemyTypeName, request.position, request.homingTarget);
+	if (!shadow) {
+		return nullptr;
+	}
+
+	shadow->SetName(MakeUniqueObjectName(isCatShadow ? "CatBossShadow" : "TenguBossShadow"));
+	if (EnemyComponent* enemy = shadow->GetComponent<EnemyComponent>()) {
+		enemy->SetBossShadowSummon(true);
+	}
+	if (Object3dComponent* object3d = shadow->GetComponent<Object3dComponent>()) {
+		object3d->SetColor({0.024f, 0.012f, 0.039f, 1.0f});
+		object3d->SetLightingEnabled(false);
+		object3d->SetShadowEnabled(false);
+	}
+	return shadow;
 }
 
 /// <summary>敵の発射要求から、移動・描画・当たり判定を持つ敵弾を生成します。</summary>
@@ -788,12 +878,22 @@ Entity* BaseScene::CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& reques
 	auto object = std::make_unique<Entity>();
 	// 軌道タイプは移動だけでなく、竜巻ごとの名前・色・軌跡表現の選択にも使用する。
 	const bool isContractingTornado = request.motionType == EnemyAttackEntityMotionType::ContractingOrbit;
-	const bool isGiantTornado = request.motionType == EnemyAttackEntityMotionType::Homing;
+	const bool isMagatama = request.appearance == EnemyAttackAppearance::PurpleMagatama;
+	const bool isLaser = request.appearance == EnemyAttackAppearance::SkyLaser;
+	const bool isSplitSeed = request.appearance == EnemyAttackAppearance::SplitSeed;
+	const bool isSplitFragment = request.appearance == EnemyAttackAppearance::SplitFragment;
+	const bool isCatShadow = request.appearance == EnemyAttackAppearance::CatShadow;
+	const bool isTenguShadow = request.appearance == EnemyAttackAppearance::TenguShadow;
+	const bool isShadow = isCatShadow || isTenguShadow;
+	const bool isGiantTornado = request.motionType == EnemyAttackEntityMotionType::Homing && !isMagatama;
 	const bool isTornado = request.motionType == EnemyAttackEntityMotionType::ExpandingOrbit ||
 	    request.motionType == EnemyAttackEntityMotionType::ContractingOrbit || isGiantTornado;
 	object->SetName(MakeUniqueObjectName(
 	    isGiantTornado ? "BossGiantTornado"
-	    : isContractingTornado ? "BossConvergingTornado" : isTornado ? "BossTornado" : "EnemyAttackEntity"));
+	    : isContractingTornado ? "BossConvergingTornado" : isTornado ? "BossTornado"
+	    : isLaser ? "DoppelgangerSkyLaser" : isCatShadow ? "CatShadow" : isTenguShadow ? "TenguShadow"
+	    : isMagatama ? "PurpleMagatama" : isSplitSeed ? "SplitSeed" : isSplitFragment ? "SplitFragment"
+	    : "EnemyAttackEntity"));
 	object->SetEditorType("EnemyAttackEntity");
 	object->GetTransform().translate = request.position;
 	object->GetTransform().scale = {request.size, request.size, request.size};
@@ -817,13 +917,14 @@ Entity* BaseScene::CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& reques
 		    request.orbitAngularSpeed,
 		    request.orbitRadialSpeed,
 		    request.orbitHeight);
-	} else if (isGiantTornado) {
+	} else if (request.motionType == EnemyAttackEntityMotionType::Homing) {
 		projectile->SetHomingTarget(request.homingTarget);
 	}
 	projectile->SetSpeed(request.speed);
 	projectile->SetAttack(request.attack);
 	projectile->SetSize(request.size);
 	projectile->SetLifeTime(request.lifeTime);
+	projectile->SetAppearance(request.appearance, request.windup, request.homingTurnRate);
 
 	// 敵弾の見た目と同じ範囲を命中判定に使用する。
 	SphereColliderComponent* collider = object->AddComponent<SphereColliderComponent>();
@@ -841,6 +942,37 @@ Entity* BaseScene::CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& reques
 	    : isTornado ? Vector4{0.50f, 0.92f, 1.0f, 1.0f} : Vector4{1.0f, 0.12f, 0.04f, 1.0f});
 	// 竜巻弾は球モデルではなく、上方へ広がる渦パーティクルを本体表示として使う。
 	object3d->SetEnabled(!isTornado);
+	if (isLaser || isCatShadow) {
+		object->AddComponent<DoppelgangerWarningVisual>(isLaser);
+	}
+	if (isLaser) {
+		object3d->SetEnabled(false);
+		object3d->SetShadowEnabled(false);
+	}
+	if (isShadow) {
+		const char* model = isCatShadow ? "neko.gltf" : "doppelganger.gltf";
+		if (!ModelManager::GetInstance()->FindModel(model)) {
+			ModelManager::GetInstance()->LoadModel(model, true, isCatShadow ? "/3d/Player/Cat" : "/3d/Player/Doppelganger");
+		}
+		object3d->SetModel(model);
+		const float modelScale = isCatShadow ? 1.40f : 0.88f;
+		object->GetTransform().scale = {modelScale, modelScale, modelScale};
+		collider->SetRadius(request.size / modelScale);
+		object3d->SetColor({0.024f, 0.012f, 0.039f, 1.0f});
+		object3d->SetLightingEnabled(false);
+		object3d->SetShadowEnabled(false);
+	}
+	if (isMagatama) {
+		ModelManager::GetInstance()->LoadModel("magatama.gltf");
+		object3d->SetModel("magatama.gltf");
+		object3d->SetColor({0.78f, 0.24f, 1.0f, 1.0f});
+		object3d->SetLightingEnabled(false);
+		object3d->SetEmission({0.71f, 0.20f, 1.0f}, 0.55f);
+	}
+	if (isSplitSeed || isSplitFragment) {
+		object3d->SetColor(isSplitSeed ? Vector4{1.0f, 0.57f, 0.12f, 1.0f} : Vector4{1.0f, 0.86f, 0.28f, 1.0f});
+		object3d->SetEmission({1.0f, 0.58f, 0.06f}, 0.44f);
+	}
 	if (isTornado) {
 		// 非表示の当たり判定用球が、竜巻の位置へ球形の影だけを残さないようにする。
 		object3d->SetShadowEnabled(false);
@@ -850,7 +982,7 @@ Entity* BaseScene::CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& reques
 		constexpr const char* kTornadoParticleGroup = "RuntimeTornadoWispParticle";
 		if (!ParticleManager::GetInstance()->HasGroup(kTornadoParticleGroup)) {
 			ParticleManager::GetInstance()->CreateParticleGroup(
-			    kTornadoParticleGroup, "Resources/tornado_wisp.png", kMeshTypeQuad);
+			    kTornadoParticleGroup, "Resources/2d/Sprite/tornado_wisp.png", kMeshTypeQuad);
 		}
 
 		ParticleEmitterComponent* tornadoEmitter = object->AddComponent<ParticleEmitterComponent>();
@@ -876,7 +1008,7 @@ Entity* BaseScene::CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& reques
 		    request.size * 0.14f, request.size * 0.10f, 0.0f};
 		tornadoParam.count = isGiantTornado ? 7u : 4u;
 		tornadoParam.lifeTime = isGiantTornado ? 1.65f : 1.35f;
-		tornadoParam.baseVelocity.y = tornadoParam.vortexHeight / (tornadoParam.lifeTime * 60.0f) * 0.62f;
+		tornadoParam.baseVelocity.y = tornadoParam.vortexHeight / (tornadoParam.lifeTime * GameTime::kReferenceFrameRate) * 0.62f;
 		tornadoParam.randomVelocityRange.y = tornadoParam.baseVelocity.y * 0.30f;
 		tornadoParam.acceleration.y = 0.00035f;
 		tornadoParam.vortexAngularSpeed = isContractingTornado ? -12.5f : isGiantTornado ? 9.5f : 12.5f;
@@ -889,19 +1021,23 @@ Entity* BaseScene::CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& reques
 		tornadoParam.endColor = {tornadoParam.color.x, tornadoParam.color.y, tornadoParam.color.z, 0.0f};
 		tornadoEmitter->SetParam(tornadoParam);
 	}
-	TrailRendererComponent* trail = object->AddComponent<TrailRendererComponent>();
-	trail->SetWidth((std::max)(0.10f, request.size * (isTornado ? 0.72f : 0.8f)));
-	trail->SetLifeTime(isTornado ? 0.62f : 0.28f);
-	trail->SetHeadColor(isGiantTornado
-	    ? Vector4{0.72f, 1.0f, 0.82f, 0.98f}
-	    : isContractingTornado
-	    ? Vector4{0.95f, 0.75f, 1.0f, 0.95f}
-	    : isTornado ? Vector4{0.80f, 1.0f, 1.0f, 0.95f} : Vector4{1.0f, 0.35f, 0.05f, 0.95f});
-	trail->SetTailColor(isGiantTornado
-	    ? Vector4{0.02f, 0.42f, 0.16f, 0.0f}
-	    : isContractingTornado
-	    ? Vector4{0.35f, 0.02f, 0.60f, 0.0f}
-	    : isTornado ? Vector4{0.05f, 0.30f, 0.55f, 0.0f} : Vector4{0.70f, 0.02f, 0.01f, 0.0f});
+	if (!isLaser && !isTenguShadow) {
+		TrailRendererComponent* trail = object->AddComponent<TrailRendererComponent>();
+		trail->SetWidth((std::max)(0.10f, request.size * (isTornado ? 0.72f : 0.8f)));
+		trail->SetLifeTime(isTornado ? 0.62f : 0.28f);
+		trail->SetHeadColor(isGiantTornado
+		    ? Vector4{0.72f, 1.0f, 0.82f, 0.98f}
+		    : isContractingTornado
+		    ? Vector4{0.95f, 0.75f, 1.0f, 0.95f}
+		    : isMagatama || isCatShadow ? Vector4{0.77f, 0.31f, 1.0f, 0.95f}
+		    : isTornado ? Vector4{0.80f, 1.0f, 1.0f, 0.95f} : Vector4{1.0f, 0.35f, 0.05f, 0.95f});
+		trail->SetTailColor(isGiantTornado
+		    ? Vector4{0.02f, 0.42f, 0.16f, 0.0f}
+		    : isContractingTornado
+		    ? Vector4{0.35f, 0.02f, 0.60f, 0.0f}
+		    : isMagatama || isCatShadow ? Vector4{0.18f, 0.02f, 0.40f, 0.0f}
+		    : isTornado ? Vector4{0.05f, 0.30f, 0.55f, 0.0f} : Vector4{0.70f, 0.02f, 0.01f, 0.0f});
+	}
 
 	object->Update();
 	sceneObjects_.push_back(std::move(object));
@@ -940,7 +1076,7 @@ void CombatSystem::UpdateEnemyProjectileHits(SceneWorld& sceneObjects) {
 
 	for (const auto& projectileObject : sceneObjects) {
 		EnemyAttackEntityComponent* projectile = projectileObject->GetComponent<EnemyAttackEntityComponent>();
-		if (!projectile || !projectile->IsEnabled() || projectile->IsExpired()) {
+		if (!projectile || !projectile->IsEnabled() || !projectile->CanHit()) {
 			continue;
 		}
 
@@ -1130,5 +1266,7 @@ void BaseScene::UpdateItemDrops() {
 		item->MarkEffectApplied();
 	}
 }
+
+} // namespace SVEngine
 
 

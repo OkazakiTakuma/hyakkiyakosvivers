@@ -6,6 +6,8 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+namespace SVEngine {
+
 class Camera;
 
 /// <summary>
@@ -59,3 +61,5 @@ private:
 	TransformForGPU* transformData_ = nullptr;
 	AtmosphereForGPU* atmosphereData_ = nullptr;
 };
+
+} // namespace SVEngine

@@ -15,6 +15,8 @@
 #include <vector>
 #include <wrl.h>
 
+namespace SVEngine {
+
 class Object3dCommon;
 class DirectXCommon;
 class Model;
@@ -46,8 +48,8 @@ public:
 	void DrawDebugSkeleton();
 	void SetDrawSkeleton(bool isDraw) { isDrawSkeleton_ = isDraw; }
 	bool GetDrawSkeleton() const { return isDrawSkeleton_; }
-	bool HasSkeleton() const { return hasSkeleton && !skeleton.joints.empty(); }
-	bool HasModel() const { return model != nullptr; }
+	bool HasSkeleton() const { return hasSkeleton_ && !skeleton_.joints.empty(); }
+	bool HasModel() const { return model_ != nullptr; }
 	/// <summary>指定ボーンのモデル内（スケルトン空間）行列を取得します。</summary>
 	bool GetJointSkeletonSpaceMatrix(const std::string& jointName, Matrix4x4& jointMatrix) const;
 	/// <summary>指定ボーンへObject3d自身の変換を合成したワールド行列を取得します。</summary>
@@ -71,8 +73,8 @@ public:
 	bool SetAnimation(const std::string& animationName, bool restart = true);
 	const std::string& GetAnimationName() const { return activeAnimationName_; }
 	const std::vector<std::string>& GetAnimationNames() const;
-	float GetAnimationTime() const { return animationTime; }
-	float GetAnimationDuration() const { return animation.duration; }
+	float GetAnimationTime() const { return animationTime_; }
+	float GetAnimationDuration() const { return animation_.duration; }
 	/// <summary>
 	/// 破棄時に必要な解放処理を行います。
 	/// </summary>
@@ -93,13 +95,13 @@ public:
 	void SetModelTextureOverride(const std::string& textureFilePath);
 	std::string GetModelTextureFilePath() const;
 
-	const Vector3& GetTranslate() { return transform.translate; };
-	void SetTranslate(const Vector3& newTransform) { transform.translate = newTransform; }
-	const Vector3& GetRotate() { return transform.rotate; };
-	void SetRotate(const Vector3& newTransformRotate) { transform.rotate = newTransformRotate; }
-	const Vector3& GetScale() { return transform.scale; };
-	void SetScale(const Vector3& newTransformScale) { transform.scale = newTransformScale; }
-	void SetCamera(Camera* cmr) { camera = cmr; }
+	const Vector3& GetTranslate() { return transform_.translate; };
+	void SetTranslate(const Vector3& newTransform) { transform_.translate = newTransform; }
+	const Vector3& GetRotate() { return transform_.rotate; };
+	void SetRotate(const Vector3& newTransformRotate) { transform_.rotate = newTransformRotate; }
+	const Vector3& GetScale() { return transform_.scale; };
+	void SetScale(const Vector3& newTransformScale) { transform_.scale = newTransformScale; }
+	void SetCamera(Camera* cmr) { camera_ = cmr; }
 	/// <param name="color">色を指定します。</param>
 	/// <param name="intensity">強度を指定します。</param>
 	void SetDirectionalLight(const Vector4& color, const Vector3& direction, float intensity);
@@ -111,16 +113,16 @@ public:
 	void SetEnvironmentMultiplier(float multiplier);
 	void SetColor(const Vector4& color) {
 		if (materialOverrideData_) materialOverrideData_->color = color;
-		if (materialDataCylinder) materialDataCylinder->color = color;
+		if (cylinderMaterialData_) cylinderMaterialData_->color = color;
 	}
 	void SetEmission(const Vector3& color, float intensity) {
 		if (materialOverrideData_) {
 			materialOverrideData_->emissiveColor = color;
 			materialOverrideData_->emissiveIntensity = intensity;
 		}
-		if (materialDataCylinder) {
-			materialDataCylinder->emissiveColor = color;
-			materialDataCylinder->emissiveIntensity = intensity;
+		if (cylinderMaterialData_) {
+			cylinderMaterialData_->emissiveColor = color;
+			cylinderMaterialData_->emissiveIntensity = intensity;
 		}
 	}
 	/// <summary>指定ボーンへ、モデルのバインド姿勢へ加える回転オフセットを設定します。</summary>
@@ -152,7 +154,7 @@ public:
 	}
 	void SetLightingEnabled(bool enabled) {
 		if (materialOverrideData_) materialOverrideData_->enableLighting = enabled ? 1 : 0;
-		if (materialDataCylinder) materialDataCylinder->enableLighting = enabled ? 1 : 0;
+		if (cylinderMaterialData_) cylinderMaterialData_->enableLighting = enabled ? 1 : 0;
 	}
 	bool GetLightingEnabled() const {
 		return materialOverrideData_ && materialOverrideData_->enableLighting != 0;
@@ -160,18 +162,18 @@ public:
 	void SetShadowEnabled(bool enabled) { isShadowEnabled_ = enabled; }
 	bool GetShadowEnabled() const { return isShadowEnabled_; }
 	Vector4 GetColor() const { return materialOverrideData_ ? materialOverrideData_->color : Vector4{1.0f, 1.0f, 1.0f, 1.0f}; }
-	void IsPointLightSet(bool isSet) { isPointLightSet = isSet; }
+	void IsPointLightSet(bool isSet) { isPointLightSet_ = isSet; }
 
-	const Vector4 GetLightColor() const { return directionallightData ? directionallightData->color : Vector4(0.0f, 0.0f, 0.0f, 1.0f); }
-	const Vector3 GetLightDirection() const { return directionallightData ? directionallightData->direction : Vector3(0.0f, -1.0f, 0.0f); }
-	const float GetLightIntensity() const { return directionallightData ? directionallightData->intensity : 0.0f; }
-	const Vector4 GetPointLightColor() const { return pointLightData ? pointLightData->color : Vector4(0.0f, 0.0f, 0.0f, 1.0f); }
-	const Vector3 GetPointLightPosition() const { return pointLightData ? pointLightData->position : Vector3(0.0f, 0.0f, 0.0f); }
-	const float GetPointLightIntensity() const { return pointLightData ? pointLightData->intensity : 0.0f; }
-	const float GetPointLightRadius() const { return pointLightData ? pointLightData->radius : 0.0f; }
-	const float GetPointLightDecay() const { return pointLightData ? pointLightData->decay : 0.0f; }
-	const bool GetIsPointLightSet() const { return isPointLightSet; }
-	const float GetEnvironmentMultiplier() const { return environmentMultiplier; }
+	const Vector4 GetLightColor() const { return directionalLightData_ ? directionalLightData_->color : Vector4(0.0f, 0.0f, 0.0f, 1.0f); }
+	const Vector3 GetLightDirection() const { return directionalLightData_ ? directionalLightData_->direction : Vector3(0.0f, -1.0f, 0.0f); }
+	const float GetLightIntensity() const { return directionalLightData_ ? directionalLightData_->intensity : 0.0f; }
+	const Vector4 GetPointLightColor() const { return pointLightData_ ? pointLightData_->color : Vector4(0.0f, 0.0f, 0.0f, 1.0f); }
+	const Vector3 GetPointLightPosition() const { return pointLightData_ ? pointLightData_->position : Vector3(0.0f, 0.0f, 0.0f); }
+	const float GetPointLightIntensity() const { return pointLightData_ ? pointLightData_->intensity : 0.0f; }
+	const float GetPointLightRadius() const { return pointLightData_ ? pointLightData_->radius : 0.0f; }
+	const float GetPointLightDecay() const { return pointLightData_ ? pointLightData_->decay : 0.0f; }
+	const bool GetIsPointLightSet() const { return isPointLightSet_; }
+	const float GetEnvironmentMultiplier() const { return environmentMultiplier_; }
 	/// <param name="textureFilePath">使用するテクスチャまたはモデルのファイルパスを指定します。</param>
 	void SetEnvironmentMap(const std::string& textureFilePath);
 
@@ -188,21 +190,21 @@ private:
 	static_assert(sizeof(CameraForGPU) == 48, "CameraForGPU must match the HLSL constant-buffer layout.");
 	static_assert(offsetof(CameraForGPU, atmosphere) == 16,
 		"Object3d atmosphere fields must start at the HLSL cbuffer offset.");
-	CameraForGPU* cameraData = nullptr;
+	CameraForGPU* cameraData_ = nullptr;
 	/// <summary>
 	/// SkinningPaletteResource を作成し、利用できる状態にします。
 	/// </summary>
 	void CreateSkinningPaletteResource(uint32_t paletteCount);
 	void UpdateSkinningPaletteResource();
 
-	TransformationMatrix* transformationMatrix = nullptr;
+	TransformationMatrix* transformationMatrix_ = nullptr;
 	struct DirectionalLight {
 		Vector4 color;
 		Vector3 direction;
 		float intensity;
 	};
-	DirectionalLight* directionallightData = nullptr;
-	PointLight* pointLightData = nullptr;
+	DirectionalLight* directionalLightData_ = nullptr;
+	PointLight* pointLightData_ = nullptr;
 
 	// 頻繁に生成される敵・弾ごとのCommittedResource作成を1回にまとめます。
 	// Root CBVの開始アドレスは256バイト境界である必要があるため、各領域を固定間隔で配置します。
@@ -220,14 +222,14 @@ private:
 	void CreateCombinedBufferResource();
 	D3D12_GPU_VIRTUAL_ADDRESS GetCombinedGpuAddress(size_t offset) const;
 
-	Microsoft::WRL::ComPtr<ID3D12Resource> vertexResourceCylinder;
-	Microsoft::WRL::ComPtr<ID3D12Resource> indexResourceCylinder;
-	D3D12_VERTEX_BUFFER_VIEW vertexBufferViewCylinder{};
-	D3D12_INDEX_BUFFER_VIEW indexBufferViewCylinder{};
-	uint32_t cylinderIndexCount = 0;
+	Microsoft::WRL::ComPtr<ID3D12Resource> cylinderVertexResource_;
+	Microsoft::WRL::ComPtr<ID3D12Resource> cylinderIndexResource_;
+	D3D12_VERTEX_BUFFER_VIEW cylinderVertexBufferView_{};
+	D3D12_INDEX_BUFFER_VIEW cylinderIndexBufferView_{};
+	uint32_t cylinderIndexCount_ = 0;
 
-	D3D12_GPU_DESCRIPTOR_HANDLE textureHandleCylinder{};
-	bool isTextureSetCylinder = false;
+	D3D12_GPU_DESCRIPTOR_HANDLE cylinderTextureHandle_{};
+	bool isCylinderTextureSet_ = false;
 
 	struct MaterialData {
 		Vector4 color;
@@ -239,39 +241,39 @@ private:
 		Vector3 emissiveColor;
 		float emissiveIntensity;
 	};
-	Microsoft::WRL::ComPtr<ID3D12Resource> materialResourceCylinder;
-	MaterialData* materialDataCylinder = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12Resource> cylinderMaterialResource_;
+	MaterialData* cylinderMaterialData_ = nullptr;
 	MaterialData* materialOverrideData_ = nullptr;
 	// 既存の平面影と値を共有しない、シャドウマップ専用の変換バッファです。
 	TransformationMatrix* shadowMapTransformationMatrix_ = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12Resource> skinningPaletteResource;
-	Matrix4x4* skinningPaletteData = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12Resource> skinningPaletteResource_;
+	Matrix4x4* skinningPaletteData_ = nullptr;
 	uint32_t skinningPaletteCapacity_ = 0;
 	std::vector<Matrix4x4> skinningPalette_;
 	// ボーンへ装備を接続する場合など、親子変換を外部で合成した結果を保持する。
 	Matrix4x4 worldMatrixOverride_ = MakeIdentity4x4();
 	bool hasWorldMatrixOverride_ = false;
 
-	Model* model = nullptr;
+	Model* model_ = nullptr;
 	// 同じModelを使う別オブジェクトの見た目を変えずに、個別の色表現を行うための上書きパス。
 	std::string modelTextureOverridePath_;
-	bool isPointLightSet = false;
-	float environmentMultiplier = 1.0f;
+	bool isPointLightSet_ = false;
+	float environmentMultiplier_ = 1.0f;
 
-	EulerTransform transform = {
+	EulerTransform transform_ = {
 	    {1.0f, 1.0f, 1.0f},
 	    {0.0f, 0.0f, 0.0f},
 	    {0.0f, 0.0f, 0.0f}
 	};
-	Camera* camera = nullptr;
-	std::string envMapTexturePath = "Resources/rostock_laage_airport_4k.dds";
-	float animationTime = 0.0f;
+	Camera* camera_ = nullptr;
+	std::string envMapTexturePath_ = "Resources/3d/Stage/rostock_laage_airport_4k.dds";
+	float animationTime_ = 0.0f;
 	float animationBlendWeight_ = 1.0f;
 	float animationBlendSpeed_ = 0.12f;
-	Animation animation;
+	Animation animation_;
 	std::string activeAnimationName_;
-	Skeleton skeleton;
-	bool hasSkeleton = false;
+	Skeleton skeleton_;
+	bool hasSkeleton_ = false;
 	bool isDrawSkeleton_ = false;
 	bool isAnimationPlaying_ = true;
 	bool isAnimationLooping_ = true;
@@ -282,3 +284,5 @@ private:
 	bool isShadowEnabled_ = true;
 	float shadowAlpha_ = 0.35f;
 };
+
+} // namespace SVEngine

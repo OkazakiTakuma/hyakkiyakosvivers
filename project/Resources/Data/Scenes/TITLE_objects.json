@@ -114,7 +114,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/terrain/grass.png",
+                "modelTextureFilePath": "Resources/3d/Stage/Terrain/grass.png",
                 "pointLight": {
                     "color": [
                         0.0,
@@ -182,7 +182,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/human/miko_texture.png",
+                "modelTextureFilePath": "Resources/3d/Player/Human/miko_texture.png",
                 "pointLight": {
                     "color": [
                         0.0,
@@ -250,7 +250,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/enemy_chaser_texture.bmp",
+                "modelTextureFilePath": "Resources/3d/Enemy/Chaser/enemy_chaser_texture.bmp",
                 "pointLight": {
                     "color": [
                         0.0,
@@ -318,7 +318,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/enemy_shooter_texture.bmp",
+                "modelTextureFilePath": "Resources/3d/Enemy/Shooter/enemy_shooter_texture.bmp",
                 "pointLight": {
                     "color": [
                         0.0,
@@ -386,7 +386,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/enemy_charger_texture.bmp",
+                "modelTextureFilePath": "Resources/3d/Enemy/Charger/enemy_charger_texture.bmp",
                 "pointLight": {
                     "color": [
                         0.0,
@@ -454,7 +454,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/enemy_bomber_texture.bmp",
+                "modelTextureFilePath": "Resources/3d/Enemy/Bomber/enemy_bomber_texture.bmp",
                 "pointLight": {
                     "color": [
                         0.0,
@@ -522,7 +522,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/enemy_chaser_texture.bmp",
+                "modelTextureFilePath": "Resources/3d/Enemy/Chaser/enemy_chaser_texture.bmp",
                 "pointLight": {
                     "color": [
                         0.0,
@@ -590,7 +590,7 @@
                     "emissionIntensity": 0.0,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/enemy_shooter_texture.bmp",
+                "modelTextureFilePath": "Resources/3d/Enemy/Shooter/enemy_shooter_texture.bmp",
                 "pointLight": {
                     "color": [
                         0.0,
@@ -658,7 +658,7 @@
                     "emissionIntensity": 0.550000011920929,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/magatama_palette.bmp",
+                "modelTextureFilePath": "Resources/3d/Player/Magatama/magatama_palette.bmp",
                 "pointLight": {
                     "color": [
                         0.0,
@@ -726,7 +726,7 @@
                     "emissionIntensity": 0.550000011920929,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/magatama_palette.bmp",
+                "modelTextureFilePath": "Resources/3d/Player/Magatama/magatama_palette.bmp",
                 "pointLight": {
                     "color": [
                         0.0,
@@ -794,7 +794,7 @@
                     "emissionIntensity": 0.550000011920929,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/magatama_palette.bmp",
+                "modelTextureFilePath": "Resources/3d/Player/Magatama/magatama_palette.bmp",
                 "pointLight": {
                     "color": [
                         0.0,
@@ -862,7 +862,7 @@
                     "emissionIntensity": 0.550000011920929,
                     "receiveLighting": true
                 },
-                "modelTextureFilePath": "Resources/magatama_palette.bmp",
+                "modelTextureFilePath": "Resources/3d/Player/Magatama/magatama_palette.bmp",
                 "pointLight": {
                     "color": [
                         0.0,
@@ -983,7 +983,7 @@
                     "vortexHeight": 6.0,
                     "vortexTopRadius": 3.0
                 },
-                "textureFilePath": "Resources/circle.png"
+                "textureFilePath": "Resources/2d/Sprite/circle.png"
             },
             "transform": {
                 "rotate": [

@@ -7,8 +7,14 @@
 #include <string>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>ボス報酬の個数、抽選テーブル、獲得Gを調整する永続設定です。</summary>
 struct BossRewardSettings {
+	static constexpr int kSingleRewardCount = 1;
+	static constexpr int kTripleRewardCount = 3;
+	static constexpr int kQuintupleRewardCount = 5;
+
 	float singleRewardWeight = 70.0f;
 	float tripleRewardWeight = 25.0f;
 	float quintupleRewardWeight = 5.0f;
@@ -40,7 +46,7 @@ struct ItemDropRequest {
 struct BossUpgradeDropRequest {
 	Vector3 position{};
 	Entity* target = nullptr;
-	int upgradeCount = 1;
+	int upgradeCount = BossRewardSettings::kSingleRewardCount;
 };
 
 /// <summary>1体の敵を撃破したときに生成すべき全ドロップをまとめた抽選結果です。</summary>
@@ -71,3 +77,5 @@ private:
 	std::mt19937 randomEngine_;
 	BossRewardSettings bossRewardSettings_;
 };
+
+} // namespace SVEngine

@@ -6,6 +6,8 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+namespace SVEngine {
+
 /// <summary>
 /// Root Signatureのシリアライズ、エラー出力、D3D12オブジェクト生成を共通化します。
 /// </summary>
@@ -31,22 +33,25 @@ inline D3D12_BLEND_DESC MakeBlendDesc(
 
 /// <summary>共通BlendModeをD3D12のブレンド設定へ変換します。</summary>
 inline D3D12_BLEND_DESC MakeBlendDesc(BlendMode mode) {
-	// 合成方式とD3D12係数の対応を一か所に置き、各描画パイプラインの設定差を防ぐ。
-	switch (mode) {
-	case kBlendModeNormal:
-		return MakeBlendDesc(TRUE, D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_INV_SRC_ALPHA);
-	case kBlendModeAdd:
-		return MakeBlendDesc(TRUE, D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_ONE);
-	case kBlendModeSubtract:
-		return MakeBlendDesc(TRUE, D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_ONE, D3D12_BLEND_OP_REV_SUBTRACT);
-	case kBlendModeMultiply:
-		return MakeBlendDesc(TRUE, D3D12_BLEND_ZERO, D3D12_BLEND_SRC_COLOR);
-	case kBlendModeScreen:
-		return MakeBlendDesc(TRUE, D3D12_BLEND_INV_DEST_COLOR, D3D12_BLEND_ONE);
-	case kBlendModeNone:
-	default:
-		return MakeBlendDesc();
+	struct BlendFactors {
+		BlendMode mode;
+		D3D12_BLEND source;
+		D3D12_BLEND destination;
+		D3D12_BLEND_OP operation = D3D12_BLEND_OP_ADD;
+	};
+	static constexpr BlendFactors kBlendFactors[] = {
+		{kBlendModeNormal, D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_INV_SRC_ALPHA},
+		{kBlendModeAdd, D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_ONE},
+		{kBlendModeSubtract, D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_ONE, D3D12_BLEND_OP_REV_SUBTRACT},
+		{kBlendModeMultiply, D3D12_BLEND_ZERO, D3D12_BLEND_SRC_COLOR},
+		{kBlendModeScreen, D3D12_BLEND_INV_DEST_COLOR, D3D12_BLEND_ONE},
+	};
+	for (const auto& factors : kBlendFactors) {
+		if (factors.mode == mode) {
+			return MakeBlendDesc(TRUE, factors.source, factors.destination, factors.operation);
+		}
 	}
+	return MakeBlendDesc();
 }
 
 inline D3D12_RASTERIZER_DESC MakeRasterizerDesc(
@@ -102,3 +107,5 @@ inline Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(
 }
 
 } // 名前空間 PipelineStateUtility
+
+} // namespace SVEngine

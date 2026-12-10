@@ -4,6 +4,8 @@
 
 #include <algorithm>
 
+namespace SVEngine {
+
 void GameplaySession::Reset() {
 	// 再読み込み前のポーズ状態や戦績を次の挑戦へ持ち越さない。
 	mode_ = Mode::Playing;
@@ -44,3 +46,5 @@ StageResultData GameplaySession::MakeResultData() const {
 	result.stageCleared = isStageCleared_;
 	return result;
 }
+
+} // namespace SVEngine

@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>
 /// GPUや描画状態に依存しないプリミティブの頂点・インデックス生成を提供します。
 /// </summary>
@@ -19,3 +21,5 @@ MeshData GenerateCylinder(float radius, float height, uint32_t subdivision, bool
 MeshData GeneratePlane(float width, float height);
 
 } // 名前空間 PrimitiveMeshGenerator
+
+} // namespace SVEngine

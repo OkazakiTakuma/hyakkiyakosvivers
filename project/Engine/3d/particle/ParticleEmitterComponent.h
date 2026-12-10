@@ -7,6 +7,8 @@
 #include <memory>
 #include <string>
 
+namespace SVEngine {
+
 class ParticleEmitterComponent : public EntityComponent {
 public:
 	/// <summary>
@@ -104,3 +106,5 @@ private:
 
 	std::unique_ptr<ParticleEmitter> emitter_;
 };
+
+} // namespace SVEngine

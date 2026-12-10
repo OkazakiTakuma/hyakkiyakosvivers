@@ -2,6 +2,8 @@
 #include"SrvManager.h"
 #include <thread>
 
+namespace SVEngine {
+
 using namespace Logger;
 using namespace StringUtility;
 
@@ -11,13 +13,13 @@ using namespace StringUtility;
 /// DescriptorHeap を作成し、利用できる状態にします。
 /// </summary>
 Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> DirectXCommon::CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE type, UINT numDescriptors, bool shaderVisible) {
-	assert(device != nullptr);
+	assert(device_ != nullptr);
 	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> descriptorHeap = nullptr;
 	D3D12_DESCRIPTOR_HEAP_DESC heapDesc{};
 	heapDesc.Type = type;
 	heapDesc.NumDescriptors = numDescriptors;
 	heapDesc.Flags = shaderVisible ? D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE : D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-	HRESULT hr = device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&descriptorHeap));
+	HRESULT hr = device_->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&descriptorHeap));
 	assert(SUCCEEDED(hr));
 	return descriptorHeap;
 }
@@ -28,7 +30,7 @@ Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> DirectXCommon::CreateDescriptorHeap
 /// <param name="winApp">ウィンドウ管理オブジェクトを指定します。</param>
 void DirectXCommon::Initialize(WinApp* winApp) {
 	assert(winApp);
-	this->winApp = winApp;
+	this->winApp_ = winApp;
 	winApp->UpdateClientSize();
 	renderWidth_ = winApp->GetClientWidth();
 	renderHeight_ = winApp->GetClientHeight();
@@ -60,20 +62,20 @@ void DirectXCommon::BeginFrame() {
 	// データをCPU側の更新で上書きしないよう、前フレームの完了を待ちます。
 	WaitForFenceValue(lastSubmittedFenceValue_);
 	ResizeIfNeeded();
-	currentFrameIndex_ = swapChain->GetCurrentBackBufferIndex();
+	currentFrameIndex_ = swapChain_->GetCurrentBackBufferIndex();
 	WaitForFrame(currentFrameIndex_);
 
 	FrameResource& frameResource = frameResources_[currentFrameIndex_];
 	HRESULT hr = frameResource.commandAllocator->Reset();
 	assert(SUCCEEDED(hr));
-	hr = commandList->Reset(frameResource.commandAllocator.Get(), nullptr);
+	hr = commandList_->Reset(frameResource.commandAllocator.Get(), nullptr);
 	assert(SUCCEEDED(hr));
 	frameStarted_ = true;
 }
 
 void DirectXCommon::PreDraw() {
 	BeginFrame();
-	dsvHandle = dsvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
+	dsvHandle_ = dsvDescriptorHeap_->GetCPUDescriptorHandleForHeapStart();
 
 	const UINT backBufferIndex = currentFrameIndex_;
 
@@ -81,15 +83,15 @@ void DirectXCommon::PreDraw() {
 
 	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 	barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	barrier.Transition.pResource = swapChainResources[backBufferIndex].Get();
+	barrier.Transition.pResource = swapChainResources_[backBufferIndex].Get();
 	barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
 	barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
-	commandList->ResourceBarrier(1, &barrier);
+	commandList_->ResourceBarrier(1, &barrier);
 	const float clearColor[4] = {0.1f, 0.25f, 0.5f, 1.0f};
-	commandList->OMSetRenderTargets(1, &rtvHandles[backBufferIndex], false, &dsvHandle);
-	commandList->ClearRenderTargetView(rtvHandles[backBufferIndex], clearColor, 0, nullptr);
-	commandList->RSSetViewports(1, &viewport);
-	commandList->RSSetScissorRects(1, &scissorRect);
+	commandList_->OMSetRenderTargets(1, &rtvHandles_[backBufferIndex], false, &dsvHandle_);
+	commandList_->ClearRenderTargetView(rtvHandles_[backBufferIndex], clearColor, 0, nullptr);
+	commandList_->RSSetViewports(1, &viewport_);
+	commandList_->RSSetScissorRects(1, &scissorRect_);
 
 
 }
@@ -105,18 +107,18 @@ void DirectXCommon::CaptureFrameBeforeOverlay() {
 	const UINT backBufferIndex = currentFrameIndex_;
 	D3D12_RESOURCE_BARRIER toPresent{};
 	toPresent.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-	toPresent.Transition.pResource = swapChainResources[backBufferIndex].Get();
+	toPresent.Transition.pResource = swapChainResources_[backBufferIndex].Get();
 	toPresent.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
 	toPresent.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
-	commandList->ResourceBarrier(1, &toPresent);
+	commandList_->ResourceBarrier(1, &toPresent);
 
-	HRESULT hr = commandList->Close();
+	HRESULT hr = commandList_->Close();
 	assert(SUCCEEDED(hr));
-	ID3D12CommandList* commandLists[] = {commandList.Get()};
-	commandQueue->ExecuteCommandLists(_countof(commandLists), commandLists);
+	ID3D12CommandList* commandLists[] = {commandList_.Get()};
+	commandQueue_->ExecuteCommandLists(_countof(commandLists), commandLists);
 	screenCapture_.ProcessFrame(
-		commandQueue.Get(),
-		swapChainResources[backBufferIndex].Get(),
+		commandQueue_.Get(),
+		swapChainResources_[backBufferIndex].Get(),
 		static_cast<uint32_t>(renderWidth_),
 		static_cast<uint32_t>(renderHeight_));
 	captureProcessedThisFrame_ = true;
@@ -126,18 +128,18 @@ void DirectXCommon::CaptureFrameBeforeOverlay() {
 	FrameResource& frameResource = frameResources_[backBufferIndex];
 	hr = frameResource.commandAllocator->Reset();
 	assert(SUCCEEDED(hr));
-	hr = commandList->Reset(frameResource.commandAllocator.Get(), nullptr);
+	hr = commandList_->Reset(frameResource.commandAllocator.Get(), nullptr);
 	assert(SUCCEEDED(hr));
 
 	D3D12_RESOURCE_BARRIER toRenderTarget{};
 	toRenderTarget.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-	toRenderTarget.Transition.pResource = swapChainResources[backBufferIndex].Get();
+	toRenderTarget.Transition.pResource = swapChainResources_[backBufferIndex].Get();
 	toRenderTarget.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
 	toRenderTarget.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
-	commandList->ResourceBarrier(1, &toRenderTarget);
-	commandList->OMSetRenderTargets(1, &rtvHandles[backBufferIndex], false, &dsvHandle);
-	commandList->RSSetViewports(1, &viewport);
-	commandList->RSSetScissorRects(1, &scissorRect);
+	commandList_->ResourceBarrier(1, &toRenderTarget);
+	commandList_->OMSetRenderTargets(1, &rtvHandles_[backBufferIndex], false, &dsvHandle_);
+	commandList_->RSSetViewports(1, &viewport_);
+	commandList_->RSSetScissorRects(1, &scissorRect_);
 }
 
 void DirectXCommon::PostDraw() {
@@ -148,30 +150,30 @@ void DirectXCommon::PostDraw() {
 
 	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 	barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	barrier.Transition.pResource = swapChainResources[backBufferIndex].Get();
+	barrier.Transition.pResource = swapChainResources_[backBufferIndex].Get();
 	barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
 	barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
-	commandList->ResourceBarrier(1, &barrier);
+	commandList_->ResourceBarrier(1, &barrier);
 
-	hr = commandList->Close();
+	hr = commandList_->Close();
 	assert(SUCCEEDED(hr));
-	ID3D12CommandList* commandLists[] = {commandList.Get()};
-	commandQueue->ExecuteCommandLists(_countof(commandLists), commandLists);
+	ID3D12CommandList* commandLists[] = {commandList_.Get()};
+	commandQueue_->ExecuteCommandLists(_countof(commandLists), commandLists);
 	// 録画はオーバーレイ前に処理済み。通常時のスクリーンショットだけここで完成画面を取得する。
 	if (!captureProcessedThisFrame_) {
 		screenCapture_.ProcessFrame(
-			commandQueue.Get(),
-			swapChainResources[backBufferIndex].Get(),
+			commandQueue_.Get(),
+			swapChainResources_[backBufferIndex].Get(),
 			static_cast<uint32_t>(renderWidth_),
 			static_cast<uint32_t>(renderHeight_));
 	}
 	// 60fps上限は直後の高精度タイマーへ一本化する。Present側でもVSync待ちすると、
 	// リフレッシュ周期とsleep_untilの位相差で定期的に1フレーム余分に待つことがある。
-	hr = swapChain->Present(0, 0);
+	hr = swapChain_->Present(0, 0);
 	assert(SUCCEEDED(hr));
 
-	const uint64_t submittedFenceValue = ++fenceValue;
-	hr = commandQueue->Signal(fence.Get(), submittedFenceValue);
+	const uint64_t submittedFenceValue = ++fenceValue_;
+	hr = commandQueue_->Signal(fence_.Get(), submittedFenceValue);
 	assert(SUCCEEDED(hr));
 	frameResources_[backBufferIndex].fenceValue = submittedFenceValue;
 	lastSubmittedFenceValue_ = submittedFenceValue;
@@ -181,17 +183,17 @@ void DirectXCommon::PostDraw() {
 }
 
 void DirectXCommon::WaitForGPU() {
-	if (!commandQueue || !fence) {
+	if (!commandQueue_ || !fence_) {
 		return;
 	}
 
-	const uint64_t waitValue = ++fenceValue;
-	HRESULT hr = commandQueue->Signal(fence.Get(), waitValue);
+	const uint64_t waitValue = ++fenceValue_;
+	HRESULT hr = commandQueue_->Signal(fence_.Get(), waitValue);
 	assert(SUCCEEDED(hr));
-	if (fence->GetCompletedValue() < waitValue) {
-		hr = fence->SetEventOnCompletion(waitValue, fenceEvent);
+	if (fence_->GetCompletedValue() < waitValue) {
+		hr = fence_->SetEventOnCompletion(waitValue, fenceEvent_);
 		assert(SUCCEEDED(hr));
-		WaitForSingleObject(fenceEvent, INFINITE);
+		WaitForSingleObject(fenceEvent_, INFINITE);
 	}
 }
 
@@ -201,13 +203,13 @@ void DirectXCommon::WaitForFrame(uint32_t frameIndex) {
 }
 
 void DirectXCommon::WaitForFenceValue(uint64_t waitValue) {
-	if (waitValue == 0 || fence->GetCompletedValue() >= waitValue) {
+	if (waitValue == 0 || fence_->GetCompletedValue() >= waitValue) {
 		return;
 	}
 
-	HRESULT hr = fence->SetEventOnCompletion(waitValue, fenceEvent);
+	HRESULT hr = fence_->SetEventOnCompletion(waitValue, fenceEvent_);
 	assert(SUCCEEDED(hr));
-	WaitForSingleObject(fenceEvent, INFINITE);
+	WaitForSingleObject(fenceEvent_, INFINITE);
 }
 
 void DirectXCommon::LimitFrameRate() {
@@ -225,13 +227,13 @@ void DirectXCommon::LimitFrameRate() {
 }
 
 void DirectXCommon::ResizeIfNeeded() {
-	if (!winApp || !swapChain || frameStarted_) {
+	if (!winApp_ || !swapChain_ || frameStarted_) {
 		return;
 	}
 
-	winApp->UpdateClientSize();
-	const int32_t width = winApp->GetClientWidth();
-	const int32_t height = winApp->GetClientHeight();
+	winApp_->UpdateClientSize();
+	const int32_t width = winApp_->GetClientWidth();
+	const int32_t height = winApp_->GetClientHeight();
 	if (width == renderWidth_ && height == renderHeight_) {
 		return;
 	}
@@ -246,24 +248,24 @@ void DirectXCommon::ResizeBackBuffers(int32_t width, int32_t height) {
 
 	WaitForGPU();
 
-	for (Microsoft::WRL::ComPtr<ID3D12Resource>& swapChainResource : swapChainResources) {
+	for (Microsoft::WRL::ComPtr<ID3D12Resource>& swapChainResource : swapChainResources_) {
 		swapChainResource.Reset();
 	}
-	depthStencilResource.Reset();
+	depthStencilResource_.Reset();
 
-	HRESULT hr = swapChain->ResizeBuffers(
-	    static_cast<UINT>(_countof(swapChainResources)),
+	HRESULT hr = swapChain_->ResizeBuffers(
+	    static_cast<UINT>(_countof(swapChainResources_)),
 	    static_cast<UINT>(width),
 	    static_cast<UINT>(height),
-	    swapChainDesc.Format,
-	    swapChainDesc.Flags
+	    swapChainDesc_.Format,
+	    swapChainDesc_.Flags
 	);
 	assert(SUCCEEDED(hr));
 
 	renderWidth_ = width;
 	renderHeight_ = height;
-	swapChainDesc.Width = static_cast<UINT>(width);
-	swapChainDesc.Height = static_cast<UINT>(height);
+	swapChainDesc_.Width = static_cast<UINT>(width);
+	swapChainDesc_.Height = static_cast<UINT>(height);
 
 	CreateRenderTargetView();
 	CreateDepthBuffer();
@@ -293,7 +295,7 @@ Microsoft::WRL::ComPtr<IDxcBlob> DirectXCommon::TryCompileShader(const std::wstr
 	errorMessage.clear();
 	Log(ConvertString(std::format(L"Bigin CompileShader, path:{},profile:{}\n", filepath, profile)));
 	Microsoft::WRL::ComPtr<IDxcBlobEncoding> shaderSource = nullptr;
-	HRESULT hr = dxcUtils->LoadFile(filepath.c_str(), nullptr, &shaderSource);
+	HRESULT hr = dxcUtils_->LoadFile(filepath.c_str(), nullptr, &shaderSource);
 	if (FAILED(hr) || !shaderSource) {
 		errorMessage = "Could not load shader: " + ConvertString(filepath) + "\n";
 		return nullptr;
@@ -317,11 +319,11 @@ Microsoft::WRL::ComPtr<IDxcBlob> DirectXCommon::TryCompileShader(const std::wstr
 	    L"-Zpr"};
 	Microsoft::WRL::ComPtr<IDxcResult> shaderResult = nullptr;
 
-	hr = dxcCompiler->Compile(
+	hr = dxcCompiler_->Compile(
 	    &shaderSourceBuffer,
 	    arguments,
 	    _countof(arguments),
-	    includeHandler.Get(),
+	    includeHandler_.Get(),
 	    IID_PPV_ARGS(&shaderResult)
 	);
 	if (FAILED(hr) || !shaderResult) {
@@ -370,7 +372,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateBufferResource(size_
 	resourceDesc.SampleDesc.Count = 1;
 	resourceDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
 
-	hr = device->CreateCommittedResource(&uploadHeapProperties, D3D12_HEAP_FLAG_NONE, &resourceDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&resource));
+	hr = device_->CreateCommittedResource(&uploadHeapProperties, D3D12_HEAP_FLAG_NONE, &resourceDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&resource));
 	assert(SUCCEEDED(hr));
 
 	return resource;
@@ -379,7 +381,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateBufferResource(size_
 /// TextureResource を作成し、利用できる状態にします。
 /// </summary>
 Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateTextureResource(const DirectX::TexMetadata& metaData) {
-	assert(device != nullptr);
+	assert(device_ != nullptr);
 
 	D3D12_RESOURCE_DESC resourceDesc{};
 	resourceDesc.Width = UINT(metaData.width);
@@ -396,7 +398,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateTextureResource(cons
 	heapProperties.MemoryPoolPreference = D3D12_MEMORY_POOL_L0;
 
 	Microsoft::WRL::ComPtr<ID3D12Resource> resource = nullptr;
-	HRESULT hr = device->CreateCommittedResource(
+	HRESULT hr = device_->CreateCommittedResource(
 	    &heapProperties,
 	    D3D12_HEAP_FLAG_NONE,
 	    &resourceDesc,
@@ -436,11 +438,11 @@ void DirectXCommon::UploadTextureData(Microsoft::WRL::ComPtr<ID3D12Resource> tex
 /// </summary>
 void DirectXCommon::CreateDevice() {
 	HRESULT hr;
-	hr = CreateDXGIFactory1(IID_PPV_ARGS(&dxgiFactory));
+	hr = CreateDXGIFactory1(IID_PPV_ARGS(&dxgiFactory_));
 	assert(SUCCEEDED(hr));
 	Microsoft::WRL::ComPtr<IDXGIAdapter4> useAdapter = nullptr;
 
-	for (UINT i = 0; dxgiFactory->EnumAdapterByGpuPreference(i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&useAdapter)) != DXGI_ERROR_NOT_FOUND; ++i) {
+	for (UINT i = 0; dxgiFactory_->EnumAdapterByGpuPreference(i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&useAdapter)) != DXGI_ERROR_NOT_FOUND; ++i) {
 		DXGI_ADAPTER_DESC3 adapterDesc{};
 		hr = useAdapter->GetDesc3(&adapterDesc);
 		assert(SUCCEEDED(hr));
@@ -466,19 +468,19 @@ void DirectXCommon::CreateDevice() {
 	    "12_0",
 	};
 	for (size_t i = 0; i < _countof(featureLevel); i++) {
-		hr = D3D12CreateDevice(useAdapter.Get(), featureLevel[i], IID_PPV_ARGS(&device));
+		hr = D3D12CreateDevice(useAdapter.Get(), featureLevel[i], IID_PPV_ARGS(&device_));
 		if (SUCCEEDED(hr)) {
 			Log(std::string("D3D12 Device created with feature level: ") + featureLevelStrings[i]);
 			break;
 		}
 	}
-	assert(device != nullptr);
+	assert(device_ != nullptr);
 	Log("Comlete create D3D12 Device\n");
 
 #ifdef Debug
 
 	Microsoft::WRL::ComPtr<ID3D12InfoQueue> infoQueue = nullptr;
-	if (SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&infoQueue)))) {
+	if (SUCCEEDED(device_->QueryInterface(IID_PPV_ARGS(&infoQueue)))) {
 		infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
 		infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_ERROR, true);
 		D3D12_MESSAGE_ID denyIds[] = {D3D12_MESSAGE_ID_RESOURCE_BARRIER_MISMATCHING_COMMAND_LIST_TYPE};
@@ -499,17 +501,17 @@ void DirectXCommon::CreateDevice() {
 void DirectXCommon::CreateCommand() {
 	HRESULT hr;
 	for (FrameResource& frameResource : frameResources_) {
-		hr = device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&frameResource.commandAllocator));
+		hr = device_->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&frameResource.commandAllocator));
 		assert(SUCCEEDED(hr));
 	}
 
 	D3D12_COMMAND_QUEUE_DESC commandQueueDesc = {};
-	hr = device->CreateCommandQueue(&commandQueueDesc, IID_PPV_ARGS(&commandQueue));
+	hr = device_->CreateCommandQueue(&commandQueueDesc, IID_PPV_ARGS(&commandQueue_));
 	assert(SUCCEEDED(hr));
 
-	hr = device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, frameResources_[0].commandAllocator.Get(), nullptr, IID_PPV_ARGS(&commandList));
+	hr = device_->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, frameResources_[0].commandAllocator.Get(), nullptr, IID_PPV_ARGS(&commandList_));
 	assert(SUCCEEDED(hr));
-	hr = commandList->Close();
+	hr = commandList_->Close();
 	assert(SUCCEEDED(hr));
 }
 
@@ -518,25 +520,25 @@ void DirectXCommon::CreateCommand() {
 /// </summary>
 void DirectXCommon::CreateSwapChain() {
 	HRESULT hr;
-	swapChainDesc.Width = renderWidth_;
-	swapChainDesc.Height = renderHeight_;
-	swapChainDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-	swapChainDesc.SampleDesc.Count = 1;
-	swapChainDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-	swapChainDesc.BufferCount = kFrameCount;
-	swapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+	swapChainDesc_.Width = renderWidth_;
+	swapChainDesc_.Height = renderHeight_;
+	swapChainDesc_.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	swapChainDesc_.SampleDesc.Count = 1;
+	swapChainDesc_.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+	swapChainDesc_.BufferCount = kFrameCount;
+	swapChainDesc_.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 	Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain1 = nullptr;
-	hr = dxgiFactory->CreateSwapChainForHwnd(
-	    commandQueue.Get(),
-	    winApp->GetHwnd(),
-	    &swapChainDesc,
+	hr = dxgiFactory_->CreateSwapChainForHwnd(
+	    commandQueue_.Get(),
+	    winApp_->GetHwnd(),
+	    &swapChainDesc_,
 	    nullptr,
 	    nullptr,
 	    swapChain1.GetAddressOf()
 	);
 	assert(SUCCEEDED(hr));
 
-	hr = swapChain1.As(&swapChain);
+	hr = swapChain1.As(&swapChain_);
 }
 
 /// <summary>
@@ -560,13 +562,13 @@ void DirectXCommon::CreateDepthBuffer() {
 	depthClearValue.DepthStencil.Depth = 1.0f;
 	depthClearValue.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
 
-	HRESULT hr = device->CreateCommittedResource(
+	HRESULT hr = device_->CreateCommittedResource(
 	    &heapProperties,
 	    D3D12_HEAP_FLAG_NONE,
 	    &resourceDesc,
 	    D3D12_RESOURCE_STATE_DEPTH_WRITE,
 	    &depthClearValue,
-	    IID_PPV_ARGS(&depthStencilResource));
+	    IID_PPV_ARGS(&depthStencilResource_));
 	assert(SUCCEEDED(hr));
 }
 
@@ -574,11 +576,11 @@ void DirectXCommon::CreateDepthBuffer() {
 /// DescriptorHeap を作成し、利用できる状態にします。
 /// </summary>
 void DirectXCommon::CreateDescriptorHeap() {
-	descroptorSizeRTV = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-	descroptorSizeDSV = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
+	rtvDescriptorSize_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+	dsvDescriptorSize_ = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
 
-	rtvDescriptorHeap = CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV, kFrameCount, false);
-	dsvDescriptorHeap = CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1, false);
+	rtvDescriptorHeap_ = CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE_RTV, kFrameCount, false);
+	dsvDescriptorHeap_ = CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1, false);
 }
 
 /// <summary>
@@ -586,21 +588,21 @@ void DirectXCommon::CreateDescriptorHeap() {
 /// </summary>
 void DirectXCommon::CreateRenderTargetView() {
 	HRESULT hr;
-	swapChainResources[0].Reset();
-	swapChainResources[1].Reset();
-	hr = swapChain->GetBuffer(0, IID_PPV_ARGS(&swapChainResources[0]));
+	swapChainResources_[0].Reset();
+	swapChainResources_[1].Reset();
+	hr = swapChain_->GetBuffer(0, IID_PPV_ARGS(&swapChainResources_[0]));
 	assert(SUCCEEDED(hr));
-	hr = swapChain->GetBuffer(1, IID_PPV_ARGS(&swapChainResources[1]));
+	hr = swapChain_->GetBuffer(1, IID_PPV_ARGS(&swapChainResources_[1]));
 	assert(SUCCEEDED(hr));
 
-	rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-	rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-	D3D12_CPU_DESCRIPTOR_HANDLE rtvStartHandle = rtvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
+	rtvDesc_.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+	rtvDesc_.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+	D3D12_CPU_DESCRIPTOR_HANDLE rtvStartHandle = rtvDescriptorHeap_->GetCPUDescriptorHandleForHeapStart();
 
-	rtvHandles[0] = rtvStartHandle;
-	device->CreateRenderTargetView(swapChainResources->GetAddressOf()[0], &rtvDesc, rtvHandles[0]);
-	rtvHandles[1] = {rtvStartHandle.ptr + device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV)};
-	device->CreateRenderTargetView(swapChainResources->GetAddressOf()[1], &rtvDesc, rtvHandles[1]);
+	rtvHandles_[0] = rtvStartHandle;
+	device_->CreateRenderTargetView(swapChainResources_->GetAddressOf()[0], &rtvDesc_, rtvHandles_[0]);
+	rtvHandles_[1] = {rtvStartHandle.ptr + device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV)};
+	device_->CreateRenderTargetView(swapChainResources_->GetAddressOf()[1], &rtvDesc_, rtvHandles_[1]);
 }
 
 /// <param name="index">対象要素のインデックスを指定します。</param>
@@ -619,45 +621,44 @@ D3D12_GPU_DESCRIPTOR_HANDLE DirectXCommon::GetGPUDescriptorHandle(const Microsof
 
 void DirectXCommon::Release() {
 	screenCapture_.Finalize();
-	if (commandQueue && fence) {
-		fenceValue++;
-		commandQueue->Signal(fence.Get(), fenceValue);
-		if (fence->GetCompletedValue() < fenceValue && fenceEvent) {
-			fence->SetEventOnCompletion(fenceValue, fenceEvent);
-			WaitForSingleObject(fenceEvent, INFINITE);
+	if (commandQueue_ && fence_) {
+		fenceValue_++;
+		commandQueue_->Signal(fence_.Get(), fenceValue_);
+		if (fence_->GetCompletedValue() < fenceValue_ && fenceEvent_) {
+			fence_->SetEventOnCompletion(fenceValue_, fenceEvent_);
+			WaitForSingleObject(fenceEvent_, INFINITE);
 		}
 	}
 
-	if (fenceEvent) {
-		CloseHandle(fenceEvent);
-		fenceEvent = nullptr;
+	if (fenceEvent_) {
+		CloseHandle(fenceEvent_);
+		fenceEvent_ = nullptr;
 	}
 
-	xAudio2.Reset();
-	includeHandler.Reset();
-	dxcCompiler.Reset();
-	dxcUtils.Reset();
-	fence.Reset();
-	commandList.Reset();
+	includeHandler_.Reset();
+	dxcCompiler_.Reset();
+	dxcUtils_.Reset();
+	fence_.Reset();
+	commandList_.Reset();
 	for (FrameResource& frameResource : frameResources_) {
 		frameResource.commandAllocator.Reset();
 		frameResource.fenceValue = 0;
 	}
-	commandQueue.Reset();
+	commandQueue_.Reset();
 
-	for (Microsoft::WRL::ComPtr<ID3D12Resource>& swapChainResource : swapChainResources) {
+	for (Microsoft::WRL::ComPtr<ID3D12Resource>& swapChainResource : swapChainResources_) {
 		swapChainResource.Reset();
 	}
-	swapChain.Reset();
+	swapChain_.Reset();
 
-	depthStencilResource.Reset();
-	wvpResorce.Reset();
-	wvpResorceModel.Reset();
-	rtvDescriptorHeap.Reset();
-	dsvDescriptorHeap.Reset();
-	device.Reset();
-	dxgiFactory.Reset();
-	winApp = nullptr;
+	depthStencilResource_.Reset();
+	wvpResource_.Reset();
+	modelWvpResource_.Reset();
+	rtvDescriptorHeap_.Reset();
+	dsvDescriptorHeap_.Reset();
+	device_.Reset();
+	dxgiFactory_.Reset();
+	winApp_ = nullptr;
 }
 
 /// <summary>
@@ -666,7 +667,7 @@ void DirectXCommon::Release() {
 /// <param name="width">幅を指定します。</param>
 /// <param name="height">高さを指定します。</param>
 /// <param name="color">色を指定します。</param>
-Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateRenderTextureResource(Microsoft::WRL::ComPtr<ID3D12Device> device, int32_t width, int32_t height, DXGI_FORMAT format, const Vector4 color) {
+Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateRenderTextureResource(Microsoft::WRL::ComPtr<ID3D12Device> device, int32_t width, int32_t height, DXGI_FORMAT format, const Vector4& color) {
 	D3D12_RESOURCE_DESC resourceDesc{};
 	resourceDesc.Width = width;
 	resourceDesc.Height = height;
@@ -707,7 +708,7 @@ void DirectXCommon::CreateDepthStencilView() {
 	D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
 	dsvDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
 	dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
-	device->CreateDepthStencilView(depthStencilResource.Get(), &dsvDesc, dsvDescriptorHeap->GetCPUDescriptorHandleForHeapStart());
+	device_->CreateDepthStencilView(depthStencilResource_.Get(), &dsvDesc, dsvDescriptorHeap_->GetCPUDescriptorHandleForHeapStart());
 }
 
 /// <summary>
@@ -715,11 +716,11 @@ void DirectXCommon::CreateDepthStencilView() {
 /// </summary>
 void DirectXCommon::CreateFence() {
 	HRESULT hr;
-	hr = device->CreateFence(fenceValue, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence));
+	hr = device_->CreateFence(fenceValue_, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence_));
 	assert(SUCCEEDED(hr));
 
-	fenceEvent = CreateEvent(nullptr, false, false, nullptr);
-	assert(fenceEvent != nullptr);
+	fenceEvent_ = CreateEvent(nullptr, false, false, nullptr);
+	assert(fenceEvent_ != nullptr);
 }
 
 /// <summary>
@@ -727,22 +728,22 @@ void DirectXCommon::CreateFence() {
 /// </summary>
 void DirectXCommon::CreateViewportRect() {
 
-	viewport.Width = static_cast<float>(renderWidth_);
-	viewport.Height = static_cast<float>(renderHeight_);
-	viewport.MinDepth = 0.0f;
-	viewport.MaxDepth = 1.0f;
-	viewport.TopLeftX = 0.0f;
-	viewport.TopLeftY = 0.0f;
+	viewport_.Width = static_cast<float>(renderWidth_);
+	viewport_.Height = static_cast<float>(renderHeight_);
+	viewport_.MinDepth = 0.0f;
+	viewport_.MaxDepth = 1.0f;
+	viewport_.TopLeftX = 0.0f;
+	viewport_.TopLeftY = 0.0f;
 }
 
 /// <summary>
 /// ScissorRect を作成し、利用できる状態にします。
 /// </summary>
 void DirectXCommon::CreateScissorRect() {
-	scissorRect.left = 0;
-	scissorRect.top = 0;
-	scissorRect.right = renderWidth_;
-	scissorRect.bottom = renderHeight_;
+	scissorRect_.left = 0;
+	scissorRect_.top = 0;
+	scissorRect_.right = renderWidth_;
+	scissorRect_.bottom = renderHeight_;
 }
 
 /// <summary>
@@ -750,22 +751,13 @@ void DirectXCommon::CreateScissorRect() {
 /// </summary>
 void DirectXCommon::CreateDXCompiler() {
 	HRESULT hr;
-	hr = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&dxcUtils));
+	hr = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&dxcUtils_));
 	assert(SUCCEEDED(hr));
-	hr = DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&dxcCompiler));
+	hr = DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&dxcCompiler_));
 	assert(SUCCEEDED(hr));
 
-	hr = dxcUtils->CreateDefaultIncludeHandler(&includeHandler);
+	hr = dxcUtils_->CreateDefaultIncludeHandler(&includeHandler_);
 	assert(SUCCEEDED(hr));
 }
 
-/// <summary>
-/// XAudio2 を作成し、利用できる状態にします。
-/// </summary>
-void DirectXCommon::CreateXAudio2() {
-	HRESULT hr;
-	hr = XAudio2Create(&xAudio2, 0, XAUDIO2_DEFAULT_PROCESSOR);
-	assert(SUCCEEDED(hr));
-	hr = xAudio2->CreateMasteringVoice(&masteringVoice);
-	assert(SUCCEEDED(hr));
-}
+} // namespace SVEngine

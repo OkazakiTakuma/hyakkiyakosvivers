@@ -7,6 +7,8 @@
 #include <random>
 
 
+namespace SVEngine {
+
 /// <summary>
 /// 指定条件に基づくランダムな値を生成します。
 /// </summary>
@@ -124,3 +126,5 @@ inline std::vector<VertexData> GenerateCylinderSideVertices(uint32_t segments, f
     }
     return vertices;
 }
+
+} // namespace SVEngine

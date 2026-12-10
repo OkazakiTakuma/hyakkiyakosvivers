@@ -10,6 +10,8 @@
 
 class PlayerComponent;
 
+namespace SVEngine {
+
 /// <summary>戦闘HUDのリソース、表示状態、レイアウト更新と描画を所有します。</summary>
 class GameplayHud final {
 public:
@@ -64,3 +66,5 @@ private:
 	std::unique_ptr<Entity> playerStatusSlotLabelObject_;
 	bool isPlayerSlotHudVisible_ = false;
 };
+
+} // namespace SVEngine

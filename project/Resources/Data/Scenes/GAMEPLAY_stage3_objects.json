@@ -1,0 +1,269 @@
+{
+    "extends": "GAMEPLAY_objects.json",
+    "objectOverrides": [
+        {
+            "name": "Player_5",
+            "player": {
+                "spawnPoint": [2.0, 0.0, 13.0]
+            },
+            "transform": {
+                "translate": [2.0, -0.60, 13.0]
+            }
+        },
+        {
+            "name": "terrain_7",
+            "object3d": {
+                "modelTextureFilePath": "Resources/3d/Player/Human/white.png",
+                "material": {
+                    "color": [0.16, 0.105, 0.065, 1.0],
+                    "receiveLighting": true
+                }
+            },
+            "transform": {
+                "scale": [20.0, 1.0, 20.0]
+            },
+            "obbCollider": {
+                "halfSize": [1.0, 1.0, 1.0]
+            }
+        },
+        {
+            "name": "EnemySpawnPoint_8",
+            "transform": {
+                "translate": [0.0, 0.2, 13.0]
+            },
+            "enemySpawnPoint": {
+                "minimumRadius": 10.0,
+                "outerMargin": 8.0,
+                "spawnCount": 20,
+                "bossEncounter": {
+                    "enabled": true,
+                    "triggerTime": 330.0,
+                    "enemyTypeName": "Stage3Boss",
+                    "bossPosition": [0.0, 0.0, 0.0],
+                    "playerWarpPosition": [0.0, 0.0, 4.0],
+                    "arenaHalfExtent": 18.4
+                },
+                "timeScalingTiers": [
+                    {"startTime": 0.0, "healthMultiplier": 1.0, "speedMultiplier": 1.0, "experienceMultiplier": 1.0},
+                    {"startTime": 60.0, "healthMultiplier": 1.25, "speedMultiplier": 1.08, "experienceMultiplier": 1.15},
+                    {"startTime": 120.0, "healthMultiplier": 1.55, "speedMultiplier": 1.15, "experienceMultiplier": 1.30},
+                    {"startTime": 180.0, "healthMultiplier": 1.90, "speedMultiplier": 1.22, "experienceMultiplier": 1.50},
+                    {"startTime": 240.0, "healthMultiplier": 2.25, "speedMultiplier": 1.28, "experienceMultiplier": 1.75}
+                ],
+                "schedules": [
+                    {"startTime": 0.0, "endTime": 89.99, "enemyTypeName": "Stage3Chaser", "intervalFrames": 145, "spawnAmount": 3},
+                    {"startTime": 25.0, "endTime": 329.99, "enemyTypeName": "Stage3Shooter", "intervalFrames": 220, "spawnAmount": 2},
+                    {"startTime": 55.0, "endTime": 329.99, "enemyTypeName": "SelfDestruct", "intervalFrames": 240, "spawnAmount": 2},
+                    {"startTime": 70.0, "endTime": 329.99, "enemyTypeName": "Stage3Charger", "intervalFrames": 280, "spawnAmount": 2},
+                    {"startTime": 90.0, "endTime": 329.99, "enemyTypeName": "Stage2CountdownBomberMidBoss", "intervalFrames": 1, "spawnAmount": 1, "spawnOnce": true, "applyTimeScaling": false},
+                    {"startTime": 90.0, "endTime": 179.99, "enemyTypeName": "Stage3Chaser", "intervalFrames": 110, "spawnAmount": 4},
+                    {"startTime": 145.0, "endTime": 329.99, "enemyTypeName": "Stage3Shooter", "intervalFrames": 175, "spawnAmount": 3},
+                    {"startTime": 165.0, "endTime": 329.99, "enemyTypeName": "Stage2GaleMidBoss", "intervalFrames": 1, "spawnAmount": 1, "spawnOnce": true, "applyTimeScaling": false},
+                    {"startTime": 180.0, "endTime": 329.99, "enemyTypeName": "Stage3Chaser", "intervalFrames": 85, "spawnAmount": 5},
+                    {"startTime": 205.0, "endTime": 329.99, "enemyTypeName": "Stage3Charger", "intervalFrames": 210, "spawnAmount": 3},
+                    {"startTime": 240.0, "endTime": 329.99, "enemyTypeName": "Stage2BarrierMidBoss", "intervalFrames": 1, "spawnAmount": 1, "spawnOnce": true, "applyTimeScaling": false},
+                    {"startTime": 240.0, "endTime": 329.99, "enemyTypeName": "SelfDestruct", "intervalFrames": 160, "spawnAmount": 3},
+                    {"startTime": 270.0, "endTime": 329.99, "enemyTypeName": "Stage3Shooter", "intervalFrames": 130, "spawnAmount": 4}
+                ]
+            }
+        }
+    ],
+    "atmosphere": {
+        "enabled": true,
+        "atmosphereDensity": 0.70,
+        "distanceFogDensity": 0.010,
+        "heightFogDensity": 0.10,
+        "horizonColor": [0.018, 0.014, 0.028],
+        "mieColor": [0.24, 0.14, 0.09],
+        "mieStrength": 0.012,
+        "rayleighColor": [0.045, 0.055, 0.11],
+        "rayleighStrength": 0.10,
+        "sunDirection": [-0.25, -0.82, 0.18],
+        "sunIntensity": 0.0
+    },
+    "objectAdditions": [
+        {
+            "name": "stage3_floor_inner", "type": "LoadedModel", "model": "mansion_corridor_floor.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.72, 0.62, 0.54, 1.0], "receiveLighting": true}},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [20.0, 1.0, 20.0], "translate": [0.0, -1.04, 0.0]}
+        },
+        {
+            "name": "stage3_tatami_nw", "type": "LoadedModel", "model": "mansion_tatami_floor.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.78, 0.76, 0.62, 1.0], "receiveLighting": true}},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [7.4, 1.0, 7.4], "translate": [-9.5, -0.98, -9.5]}
+        },
+        {
+            "name": "stage3_tatami_ne", "type": "LoadedModel", "model": "mansion_tatami_floor.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.73, 0.72, 0.58, 1.0], "receiveLighting": true}},
+            "transform": {"rotate": [0.0, 1.5707963, 0.0], "scale": [7.4, 1.0, 7.4], "translate": [9.5, -0.98, -9.5]}
+        },
+        {
+            "name": "stage3_tatami_sw", "type": "LoadedModel", "model": "mansion_tatami_floor.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.74, 0.73, 0.59, 1.0], "receiveLighting": true}},
+            "transform": {"rotate": [0.0, 1.5707963, 0.0], "scale": [7.4, 1.0, 7.4], "translate": [-9.5, -0.98, 9.5]}
+        },
+        {
+            "name": "stage3_tatami_se", "type": "LoadedModel", "model": "mansion_tatami_floor.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.80, 0.77, 0.61, 1.0], "receiveLighting": true}},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [7.4, 1.0, 7.4], "translate": [9.5, -0.98, 9.5]}
+        },
+
+        {
+            "name": "stage3_wall_north", "type": "LoadedModel", "model": "mansion_wall.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.78, 0.70, 0.60, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [1.0, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [20.0, 3.0, 0.7], "translate": [0.0, -1.0, 19.5]}
+        },
+        {
+            "name": "stage3_wall_south", "type": "LoadedModel", "model": "mansion_wall.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.76, 0.68, 0.58, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [1.0, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [20.0, 3.0, 0.7], "translate": [0.0, -1.0, -19.5]}
+        },
+        {
+            "name": "stage3_wall_east", "type": "LoadedModel", "model": "mansion_wall.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.72, 0.64, 0.55, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [1.0, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 1.5707963, 0.0], "scale": [20.0, 3.0, 0.7], "translate": [19.5, -1.0, 0.0]}
+        },
+        {
+            "name": "stage3_wall_west", "type": "LoadedModel", "model": "mansion_wall.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.72, 0.64, 0.55, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [1.0, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 1.5707963, 0.0], "scale": [20.0, 3.0, 0.7], "translate": [-19.5, -1.0, 0.0]}
+        },
+
+        {
+            "name": "stage3_partition_nw", "type": "LoadedModel", "model": "mansion_wall.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.76, 0.68, 0.58, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [1.0, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [6.5, 2.2, 0.45], "translate": [-11.5, -1.0, 0.0]}
+        },
+        {
+            "name": "stage3_partition_ne", "type": "LoadedModel", "model": "mansion_wall.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.76, 0.68, 0.58, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [1.0, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [6.5, 2.2, 0.45], "translate": [11.5, -1.0, 0.0]}
+        },
+        {
+            "name": "stage3_partition_sw", "type": "LoadedModel", "model": "mansion_wall.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.72, 0.64, 0.54, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [1.0, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 1.5707963, 0.0], "scale": [6.5, 2.2, 0.45], "translate": [0.0, -1.0, -11.5]}
+        },
+        {
+            "name": "stage3_partition_se", "type": "LoadedModel", "model": "mansion_wall.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.72, 0.64, 0.54, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [1.0, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 1.5707963, 0.0], "scale": [6.5, 2.2, 0.45], "translate": [0.0, -1.0, 11.5]}
+        },
+
+        {
+            "name": "stage3_dais", "type": "LoadedModel", "model": "japanese_block.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "modelTextureFilePath": "Resources/3d/Player/Human/white.png", "material": {"color": [0.30, 0.10, 0.045, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [0.5, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [7.0, 0.55, 3.2], "translate": [0.0, -0.95, -15.0]}
+        },
+        {
+            "name": "stage3_dais_back", "type": "LoadedModel", "model": "japanese_block.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "modelTextureFilePath": "Resources/3d/Player/Human/white.png", "material": {"color": [0.18, 0.055, 0.03, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [0.5, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [8.0, 4.0, 0.4], "translate": [0.0, -1.0, -18.4]}
+        },
+
+        {
+            "name": "stage3_pillar_nw", "type": "LoadedModel", "model": "japanese_block.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "modelTextureFilePath": "Resources/3d/Player/Human/white.png", "material": {"color": [0.36, 0.075, 0.035, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [0.5, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [0.8, 3.6, 0.8], "translate": [-6.0, -1.0, -6.0]}
+        },
+        {
+            "name": "stage3_pillar_ne", "type": "LoadedModel", "model": "japanese_block.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "modelTextureFilePath": "Resources/3d/Player/Human/white.png", "material": {"color": [0.36, 0.075, 0.035, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [0.5, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [0.8, 3.6, 0.8], "translate": [6.0, -1.0, -6.0]}
+        },
+        {
+            "name": "stage3_pillar_sw", "type": "LoadedModel", "model": "japanese_block.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "modelTextureFilePath": "Resources/3d/Player/Human/white.png", "material": {"color": [0.36, 0.075, 0.035, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [0.5, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [0.8, 3.6, 0.8], "translate": [-6.0, -1.0, 6.0]}
+        },
+        {
+            "name": "stage3_pillar_se", "type": "LoadedModel", "model": "japanese_block.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "modelTextureFilePath": "Resources/3d/Player/Human/white.png", "material": {"color": [0.36, 0.075, 0.035, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [0.5, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [0.8, 3.6, 0.8], "translate": [6.0, -1.0, 6.0]}
+        },
+
+        {
+            "name": "stage3_light_nw", "type": "LoadedModel", "model": "japanese_block.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "isPointLight": true, "modelTextureFilePath": "Resources/3d/Player/Human/white.png", "material": {"color": [1.0, 0.38, 0.08, 1.0], "emissionColor": [1.0, 0.16, 0.025], "emissionIntensity": 1.8, "receiveLighting": true}, "pointLight": {"color": [1.0, 0.28, 0.07, 1.0], "intensity": 2.1, "radius": 9.0, "decay": 1.6, "position": [-9.0, 1.0, -9.0]}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [0.5, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [0.38, 1.8, 0.38], "translate": [-9.0, -0.7, -9.0]}
+        },
+        {
+            "name": "stage3_light_ne", "type": "LoadedModel", "model": "japanese_block.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "isPointLight": true, "modelTextureFilePath": "Resources/3d/Player/Human/white.png", "material": {"color": [1.0, 0.38, 0.08, 1.0], "emissionColor": [1.0, 0.16, 0.025], "emissionIntensity": 1.8, "receiveLighting": true}, "pointLight": {"color": [1.0, 0.28, 0.07, 1.0], "intensity": 2.1, "radius": 9.0, "decay": 1.6, "position": [9.0, 1.0, -9.0]}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [0.5, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [0.38, 1.8, 0.38], "translate": [9.0, -0.7, -9.0]}
+        },
+        {
+            "name": "stage3_light_sw", "type": "LoadedModel", "model": "japanese_block.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "isPointLight": true, "modelTextureFilePath": "Resources/3d/Player/Human/white.png", "material": {"color": [1.0, 0.38, 0.08, 1.0], "emissionColor": [1.0, 0.16, 0.025], "emissionIntensity": 1.8, "receiveLighting": true}, "pointLight": {"color": [1.0, 0.28, 0.07, 1.0], "intensity": 2.1, "radius": 9.0, "decay": 1.6, "position": [-9.0, 1.0, 9.0]}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [0.5, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [0.38, 1.8, 0.38], "translate": [-9.0, -0.7, 9.0]}
+        },
+        {
+            "name": "stage3_light_se", "type": "LoadedModel", "model": "japanese_block.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "isPointLight": true, "modelTextureFilePath": "Resources/3d/Player/Human/white.png", "material": {"color": [1.0, 0.38, 0.08, 1.0], "emissionColor": [1.0, 0.16, 0.025], "emissionIntensity": 1.8, "receiveLighting": true}, "pointLight": {"color": [1.0, 0.28, 0.07, 1.0], "intensity": 2.1, "radius": 9.0, "decay": 1.6, "position": [9.0, 1.0, 9.0]}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, 0.0], "halfSize": [0.5, 0.5, 0.5], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [0.38, 1.8, 0.38], "translate": [9.0, -0.7, 9.0]}
+        },
+
+        {
+            "name": "stage3_fusuma_north_panel", "type": "LoadedModel", "model": "mansion_fusuma_panel.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.92, 0.86, 0.75, 1.0], "receiveLighting": true}},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [3.0, 2.6, 1.0], "translate": [0.0, -1.0, 19.12]}
+        },
+        {
+            "name": "stage3_fusuma_north_frame", "type": "LoadedModel", "model": "mansion_fusuma_frame.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.56, 0.40, 0.30, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, -0.04], "halfSize": [1.0, 0.5, 0.10], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 0.0, 0.0], "scale": [3.0, 2.6, 1.0], "translate": [0.0, -1.0, 19.12]}
+        },
+        {
+            "name": "stage3_fusuma_south_panel", "type": "LoadedModel", "model": "mansion_fusuma_panel.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.88, 0.82, 0.72, 1.0], "receiveLighting": true}},
+            "transform": {"rotate": [0.0, 3.1415927, 0.0], "scale": [3.0, 2.6, 1.0], "translate": [0.0, -1.0, -19.12]}
+        },
+        {
+            "name": "stage3_fusuma_south_frame", "type": "LoadedModel", "model": "mansion_fusuma_frame.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.52, 0.37, 0.28, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, -0.04], "halfSize": [1.0, 0.5, 0.10], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 3.1415927, 0.0], "scale": [3.0, 2.6, 1.0], "translate": [0.0, -1.0, -19.12]}
+        },
+        {
+            "name": "stage3_fusuma_east_panel", "type": "LoadedModel", "model": "mansion_fusuma_panel.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.90, 0.84, 0.73, 1.0], "receiveLighting": true}},
+            "transform": {"rotate": [0.0, -1.5707963, 0.0], "scale": [3.0, 2.6, 1.0], "translate": [19.12, -1.0, 0.0]}
+        },
+        {
+            "name": "stage3_fusuma_east_frame", "type": "LoadedModel", "model": "mansion_fusuma_frame.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.54, 0.38, 0.28, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, -0.04], "halfSize": [1.0, 0.5, 0.10], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, -1.5707963, 0.0], "scale": [3.0, 2.6, 1.0], "translate": [19.12, -1.0, 0.0]}
+        },
+        {
+            "name": "stage3_fusuma_west_panel", "type": "LoadedModel", "model": "mansion_fusuma_panel.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.90, 0.84, 0.73, 1.0], "receiveLighting": true}},
+            "transform": {"rotate": [0.0, 1.5707963, 0.0], "scale": [3.0, 2.6, 1.0], "translate": [-19.12, -1.0, 0.0]}
+        },
+        {
+            "name": "stage3_fusuma_west_frame", "type": "LoadedModel", "model": "mansion_fusuma_frame.obj", "children": [], "parent": "",
+            "object3d": {"enabled": true, "material": {"color": [0.54, 0.38, 0.28, 1.0], "receiveLighting": true}},
+            "obbCollider": {"enabled": true, "drawDebug": false, "centerOffset": [0.0, 0.5, -0.04], "halfSize": [1.0, 0.5, 0.10], "pushBack": false, "playerOnly": true},
+            "transform": {"rotate": [0.0, 1.5707963, 0.0], "scale": [3.0, 2.6, 1.0], "translate": [-19.12, -1.0, 0.0]}
+        }
+    ]
+}

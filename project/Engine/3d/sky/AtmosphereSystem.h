@@ -3,6 +3,8 @@
 #include "Vector.h"
 #include <cstdint>
 
+namespace SVEngine {
+
 /// <summary>
 /// 空、太陽光、遠景の霞が同じ太陽方向を参照するための共有設定です。
 /// 描画機能は持たず、各レンダラーへ同じ値を渡す役割だけを担当します。
@@ -68,3 +70,5 @@ private:
 	AtmosphereSystem() = default;
 	AtmosphereSettings settings_{};
 };
+
+} // namespace SVEngine

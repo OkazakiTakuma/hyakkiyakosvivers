@@ -1,13 +1,15 @@
 #pragma once
-#include "../model/Model.h"
 #include "../camera/Camera.h"
 #include "../sky/AtmosphereSystem.h"
 #include "struct.h"
 #include <cstddef>
+#include <optional>
 #include <vector>
 #include <unordered_map>
 #include <d3d12.h>
 #include <wrl.h>
+
+namespace SVEngine {
 
 /// <summary>インスタンス配置、可視判定、共通GPUリソースを管理する描画基盤です。</summary>
 /// <remarks>使用するパイプラインと固有リソースは派生クラスへ委譲します。</remarks>
@@ -16,21 +18,29 @@ public:
     /// <summary>
     /// 必要なリソースを準備し、オブジェクトを初期化します。
     /// </summary>
-    void Initialize(Model* model, uint32_t maxInstanceCount);
+    void Initialize(uint32_t maxInstanceCount, float instanceBoundingRadius, uint32_t verticesPerInstance);
 
     void AddInstance(const EulerTransform& transform);
+
+    struct ExcludedAreaXZ {
+        float minX;
+        float maxX;
+        float minZ;
+        float maxZ;
+        bool operator==(const ExcludedAreaXZ&) const = default;
+    };
 
     /// <summary>
     /// 現在の状態をもとに描画処理を行います。
     /// </summary>
     /// <param name="camera">描画や座標変換に使用するカメラを指定します。</param>
-    void Draw(Camera* camera);
+    /// <param name="excludedArea">インスタンスを描画しないワールド座標の範囲です。</param>
+    void Draw(Camera* camera, const std::optional<ExcludedAreaXZ>& excludedArea = std::nullopt);
 
     /// <summary>
     /// 破棄時に必要な解放処理を行います。
     /// </summary>
     virtual ~InstancingModel();
-    void SetEnvironmentMapPath(const std::string& path) { envMapTexturePath_ = path; }
     /// <summary>カメラからインスタンスを表示する最大距離を設定します。</summary>
     void SetMaxDrawDistance(float distance) {
 		maxDrawDistance_ = distance;
@@ -57,8 +67,8 @@ protected:
 		uint32_t index, const EulerTransform& transform, const Vector3& drawPosition) = 0;
 
 private:
-    Model* model_ = nullptr;
     uint32_t maxInstanceCount_ = 1000;
+    uint32_t verticesPerInstance_ = 0;
     float maxDrawDistance_ = 35.0f;
 	float loopPeriodX_ = 0.0f;
 	float loopPeriodZ_ = 0.0f;
@@ -76,11 +86,12 @@ private:
     std::vector<InstanceChunk> chunks_;
     std::unordered_map<uint64_t, size_t> chunkLookup_;
     uint32_t instanceCount_ = 0;
-	float modelBoundingRadius_ = 0.0f;
+	float instanceBoundingRadius_ = 0.0f;
 	// 固定配置を静止カメラで描く場合、前フレームの可視判定と行列を再利用します。
 	bool visibilityCacheValid_ = false;
 	Vector3 cachedCameraPosition_{};
 	Matrix4x4 cachedViewProjection_{};
+	std::optional<ExcludedAreaXZ> cachedExcludedArea_;
 	uint32_t cachedVisibleInstanceCount_ = 0;
 
     struct DirectionalLight {
@@ -102,11 +113,10 @@ private:
     DirectionalLight* lightData_ = nullptr;
     Microsoft::WRL::ComPtr<ID3D12Resource> cameraResource_;
     CameraForGPU* cameraData_ = nullptr;
-    Microsoft::WRL::ComPtr<ID3D12Resource> pointLightResource_;
-    PointLight* pointLightData_ = nullptr;
-    std::string envMapTexturePath_;
     /// <summary>
     /// ConstantBuffers を作成し、利用できる状態にします。
     /// </summary>
     void CreateConstantBuffers();
 };
+
+} // namespace SVEngine

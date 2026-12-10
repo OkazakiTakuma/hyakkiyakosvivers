@@ -2,6 +2,8 @@
 
 #include "particle/ParticleEmitterComponent.h"
 
+namespace SVEngine {
+
 // 読み込んだ値を実行時コンポーネントへまとめて反映する。
 void ApplyParticlePreset(ParticleEmitterComponent* emitter, const ParticlePresetData& preset) {
 	if (!emitter) return;
@@ -24,3 +26,5 @@ bool CaptureParticlePreset(const ParticleEmitterComponent* emitter, ParticlePres
 	preset.emitParam = emitter->GetParam();
 	return true;
 }
+
+} // namespace SVEngine

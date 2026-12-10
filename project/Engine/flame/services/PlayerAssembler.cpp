@@ -4,6 +4,8 @@
 #include "services/PlayerAttackAssembler.h"
 #include "../../../Player/PlayerComponent.h"
 
+namespace SVEngine {
+
 void ApplyPlayerDefinition(
 	PlayerComponent* player,
 	PlayerAttackComponent* attack,
@@ -18,3 +20,5 @@ void ApplyPlayerDefinition(
 	player->ApplyStats(baseStats, effectiveStats);
 	ApplyPlayerAttackSlots(attack, baseStats, attackDefinitions);
 }
+
+} // namespace SVEngine

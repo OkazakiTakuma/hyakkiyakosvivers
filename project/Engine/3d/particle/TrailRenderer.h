@@ -7,6 +7,8 @@
 #include <vector>
 #include <wrl.h>
 
+namespace SVEngine {
+
 /// <summary>軌跡を構成する1点の位置と残存率です。</summary>
 struct TrailRenderPoint {
 	Vector3 position{};
@@ -23,6 +25,7 @@ public:
 	void Initialize(DirectXCommon* dxCommon);
 	/// <summary>保留中の描画要求とGPUリソースを解放します。</summary>
 	void Finalize();
+	void SetOutlineGroup(uint32_t group) { outlineGroup_ = group; }
 	/// <summary>1本分の軌跡を現在フレームの描画待ちキューへ登録します。</summary>
 	void Submit(
 	    const std::vector<TrailRenderPoint>& points,
@@ -47,6 +50,7 @@ private:
 		float width = 1.0f;
 		Vector4 headColor{};
 		Vector4 tailColor{};
+		uint32_t outlineGroup = 0;
 	};
 
 	/// <summary>動的頂点バッファに格納できる最大頂点数です。</summary>
@@ -66,6 +70,7 @@ private:
 	DirectXCommon* dxCommon_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
+	Microsoft::WRL::ComPtr<ID3D12PipelineState> outlineMaskPipelineState_;
 	Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
 	Microsoft::WRL::ComPtr<ID3D12Resource> cameraResource_;
 	D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
@@ -73,6 +78,9 @@ private:
 	Matrix4x4* cameraData_ = nullptr;
 	/// <summary>現在のフレームでGPUへ転送した有効頂点数です。</summary>
 	uint32_t vertexCount_ = 0;
+	uint32_t outlineGroup_ = 0;
 	/// <summary>描画時まで蓄積する軌跡要求です。</summary>
 	std::vector<Request> requests_;
 };
+
+} // namespace SVEngine

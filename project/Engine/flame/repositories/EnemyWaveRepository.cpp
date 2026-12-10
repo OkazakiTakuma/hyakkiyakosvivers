@@ -1,6 +1,8 @@
 #include "repositories/EnemyWaveRepository.h"
 #include "repositories/EnemyStatusRepository.h"
 
+namespace SVEngine {
+
 namespace EnemyWaveRepository {
 
 static const std::filesystem::path kWaveFile = "Resources/Data/enemy_waves.json";
@@ -103,3 +105,5 @@ bool Save(const std::string& name, const EnemyWave& wave) {
 }
 
 } // namespace EnemyWaveRepository
+
+} // namespace SVEngine

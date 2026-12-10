@@ -3,6 +3,8 @@
 #include "core/EntityComponent.h"
 #include "Vector.h"
 
+namespace SVEngine {
+
 /// <summary>Entity単位の重力移動と接地時の落下速度リセットを担当します。</summary>
 class GravityComponent final : public EntityComponent {
 public:
@@ -18,3 +20,5 @@ private:
 	float strength_ = 9.8f;
 	float velocity_ = 0.0f;
 };
+
+} // namespace SVEngine
