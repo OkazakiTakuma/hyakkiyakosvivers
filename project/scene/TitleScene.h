@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "sky/AtmosphereSky.h"
 #include "instancing/GrassInstancingModel.h"
@@ -30,12 +31,12 @@ public:
 	void Finalize() override;
 private:
 	enum class TitlePhase {
-		FadeIn,
-		Slash,
-		LogoReveal,
-		WaitingForInput,
-		Menu,
-		Exit
+		kFadeIn,
+		kSlash,
+		kLogoReveal,
+		kWaitingForInput,
+		kMenu,
+		kExit
 	};
 	/// <summary>経過時間から現在のタイトル演出段階を更新します。</summary>
 	void UpdateTitlePhase();
@@ -96,7 +97,7 @@ private:
 	/// <summary>初期化の実行・キャンセル操作を案内する文字です。</summary>
 	std::unique_ptr<SVEngine::Entity> confirmationInstructionTextObject_;
 	/// <summary>0がゲーム開始、1が初めから、2がショップを表す現在の選択位置です。</summary>
-	int selectedMenuIndex_ = 0;
+	int32_t selectedMenuIndex_ = 0;
 	/// <summary>ゲームデータ初期化の確認画面を表示中かどうかです。</summary>
 	bool isResetConfirmationOpen_ = false;
 	/// <summary>選択中ボタンの明滅に使う累積秒数です。</summary>
@@ -108,7 +109,7 @@ private:
 	/// <summary>タイトル専用の巫女ポーズを初回だけ適用済みかどうかです。</summary>
 	bool titleMikoPoseApplied_ = false;
 	/// <summary>現在の導入演出またはメニュー段階です。</summary>
-	TitlePhase titlePhase_ = TitlePhase::FadeIn;
+	TitlePhase titlePhase_ = TitlePhase::kFadeIn;
 	/// <summary>タイトル終了演出で移動させる勾玉への非所有参照です。</summary>
 	std::vector<SVEngine::Entity*> exitMagatamas_;
 	/// <summary>終了演出開始時の各勾玉位置です。</summary>

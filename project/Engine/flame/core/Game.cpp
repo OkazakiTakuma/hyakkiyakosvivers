@@ -47,7 +47,7 @@ void Game::Initialize() {
 	recordingText->SetText("● REC");
 	recordingText->SetFontSize(28.0f);
 	recordingText->SetColor({1.0f, 0.08f, 0.08f, 1.0f});
-	recordingText->SetAnchor(TextComponent::Anchor::TopRight);
+	recordingText->SetAnchor(TextComponent::Anchor::kTopRight);
 }
 
 /// <summary>

@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "DebugBattleScene.h"
 
 #ifdef USE_IMGUI
@@ -18,10 +19,10 @@ constexpr std::array kStageBosses{"Stage1Boss", "Stage2Boss", "Stage3Boss"};
 
 void DebugBattleScene::Initialize() {
 	enemyTypes_ = LoadEnemyTypeNames();
-	enemyIndex_ = (std::clamp)(enemyIndex_, 0, (std::max)(0, static_cast<int>(enemyTypes_.size()) - 1));
+	enemyIndex_ = (std::clamp)(enemyIndex_, 0, (std::max)(0, static_cast<int32_t>(enemyTypes_.size()) - 1));
 	LoadPresets();
-	presetIndex_ = (std::clamp)(presetIndex_, 0, (std::max)(0, static_cast<int>(presets_.size()) - 1));
-	SetGameplayMode(GameplayMode::Playing);
+	presetIndex_ = (std::clamp)(presetIndex_, 0, (std::max)(0, static_cast<int32_t>(presets_.size()) - 1));
+	SetGameplayMode(GameplayMode::kPlaying);
 }
 
 void DebugBattleScene::LoadPresets() {
@@ -77,7 +78,7 @@ void DebugBattleScene::QueueReplayFrom(const DebugBattleScene& previous, bool us
 }
 
 void DebugBattleScene::Update() {
-	if (GetGameplayMode() != GameplayMode::Playing) {
+	if (GetGameplayMode() != GameplayMode::kPlaying) {
 		return;
 	}
 	auto* player = FindActivePlayer();
@@ -85,7 +86,7 @@ void DebugBattleScene::Update() {
 		return;
 	}
 	if (IsPlayerDefeated()) {
-		SetGameplayMode(GameplayMode::Finished);
+		SetGameplayMode(GameplayMode::kFinished);
 		return;
 	}
 	if (std::exchange(healRequested_, false)) {
@@ -117,7 +118,7 @@ void DebugBattleScene::Spawn(const SpawnCommand& command, Entity& player) {
 		const Vector3 forward{std::sin(yaw), 0.0f, std::cos(yaw)};
 		const Vector3 right{std::cos(yaw), 0.0f, -std::sin(yaw)};
 		const Vector3 center = transform.translate + command.distance * forward;
-		for (int i = 0; i < command.count; ++i) {
+		for (int32_t i = 0; i < command.count; ++i) {
 			const float offset = (i - (command.count - 1) * 0.5f) * command.spacing;
 			CreateRuntimeEnemy(command.enemyType, center + offset * right, &player);
 		}
@@ -125,12 +126,12 @@ void DebugBattleScene::Spawn(const SpawnCommand& command, Entity& player) {
 }
 
 DebugBattleScene::Action DebugBattleScene::DrawControls(bool scenePlaying, bool sceneChanging) {
-	Action action = Action::None;
+	Action action = Action::kNone;
 	ImGui::SetNextWindowSize(ImVec2(390.0f, 0.0f), ImGuiCond_FirstUseEver);
 	if (ImGui::Begin("デバッグ戦闘###Debug Battle")) {
 		const bool defeated = IsPlayerDefeated();
 		const bool canSpawn = scenePlaying && !sceneChanging && !defeated &&
-			GetGameplayMode() == GameplayMode::Playing && pendingSpawns_.empty();
+			GetGameplayMode() == GameplayMode::kPlaying && pendingSpawns_.empty();
 		if (defeated) {
 			ImGui::TextUnformatted("戦闘不能。リセットまたは再戦で再開できます。");
 		} else if (!scenePlaying) {
@@ -141,7 +142,7 @@ DebugBattleScene::Action DebugBattleScene::DrawControls(bool scenePlaying, bool 
 		if (!enemyTypes_.empty()) {
 			const char* label = enemyTypes_[enemyIndex_].c_str();
 			if (ImGui::BeginCombo("敵タイプ", label)) {
-				for (int i = 0; i < static_cast<int>(enemyTypes_.size()); ++i) {
+				for (int32_t i = 0; i < static_cast<int32_t>(enemyTypes_.size()); ++i) {
 					if (ImGui::Selectable(enemyTypes_[i].c_str(), i == enemyIndex_)) {
 						enemyIndex_ = i;
 					}
@@ -159,7 +160,7 @@ DebugBattleScene::Action DebugBattleScene::DrawControls(bool scenePlaying, bool 
 		ImGui::EndDisabled();
 
 		ImGui::SeparatorText("ボス遭遇");
-		ImGui::Combo("ステージボス", &bossIndex_, kStageBosses.data(), static_cast<int>(kStageBosses.size()));
+		ImGui::Combo("ステージボス", &bossIndex_, kStageBosses.data(), static_cast<int32_t>(kStageBosses.size()));
 		ImGui::Checkbox("アリーナ壁", &arenaWalls_);
 		const bool bossDefined = std::find(enemyTypes_.begin(), enemyTypes_.end(), kStageBosses[bossIndex_]) != enemyTypes_.end();
 		ImGui::BeginDisabled(!canSpawn || !pendingSpawns_.empty() || HasRuntimeBossEncounter() || !bossDefined);
@@ -172,7 +173,7 @@ DebugBattleScene::Action DebugBattleScene::DrawControls(bool scenePlaying, bool 
 		if (!presets_.empty()) {
 			ImGui::SeparatorText("プリセット");
 			if (ImGui::BeginCombo("対戦条件", presets_[presetIndex_].name.c_str())) {
-				for (int i = 0; i < static_cast<int>(presets_.size()); ++i) {
+				for (int32_t i = 0; i < static_cast<int32_t>(presets_.size()); ++i) {
 					if (ImGui::Selectable(presets_[i].name.c_str(), i == presetIndex_)) {
 						presetIndex_ = i;
 					}
@@ -181,7 +182,7 @@ DebugBattleScene::Action DebugBattleScene::DrawControls(bool scenePlaying, bool 
 			}
 			ImGui::BeginDisabled(sceneChanging);
 			if (ImGui::Button("初期状態から開始")) {
-				action = Action::StartPreset;
+				action = Action::kStartPreset;
 			}
 			ImGui::EndDisabled();
 		}
@@ -195,17 +196,17 @@ DebugBattleScene::Action DebugBattleScene::DrawControls(bool scenePlaying, bool 
 		ImGui::SameLine();
 		ImGui::BeginDisabled(sceneChanging);
 		if (ImGui::Button("リセット")) {
-			action = Action::Reset;
+			action = Action::kReset;
 		}
 		ImGui::SameLine();
 		ImGui::BeginDisabled(lastSpawns_.empty());
 		if (ImGui::Button("直前の設定で再戦")) {
-			action = Action::Retry;
+			action = Action::kRetry;
 		}
 		ImGui::EndDisabled();
 		ImGui::SameLine();
 		if (ImGui::Button("タイトルへ")) {
-			action = Action::Exit;
+			action = Action::kExit;
 		}
 		ImGui::EndDisabled();
 	}

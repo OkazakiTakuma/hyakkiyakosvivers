@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "GameTime.h"
 #include "camera/Camera.h"
 #include "core/EntityComponent.h"
@@ -33,14 +34,14 @@ public:
 		float startTimeSeconds = 0.0f;
 		float endTimeSeconds = 60.0f;
 		std::string enemyTypeName = "Default";
-		int spawnIntervalFrames = 60;
-		int spawnAmount = 1;
+		int32_t spawnIntervalFrames = 60;
+		int32_t spawnAmount = 1;
 		/// <summary>trueの場合、生成時点の時間帯倍率をこの敵へ適用します。</summary>
 		bool applyTimeScaling = false;
 		/// <summary>trueの場合、時間帯内で最初の生成要求だけを発行します。</summary>
 		bool spawnOnce = false;
 		/// <summary>実行中だけ使用する生成間隔カウンターです。JSONには保存しません。</summary>
-		int frameCounter = 0;
+		int32_t frameCounter = 0;
 		/// <summary>spawnOnceスケジュールが生成済みかを表す実行時フラグです。</summary>
 		bool hasSpawned = false;
 	};
@@ -84,8 +85,8 @@ public:
 	void SetCameraName(const std::string& name);
 	const std::string& GetCameraName() const;
 
-	void SetSpawnCount(int count);
-	int GetSpawnCount() const;
+	void SetSpawnCount(int32_t count);
+	int32_t GetSpawnCount() const;
 	void SetOuterMargin(float margin);
 	float GetOuterMargin() const;
 	void SetMinimumRadius(float radius);
@@ -145,7 +146,7 @@ private:
 	std::vector<Vector3> groundViewCorners_;
 	/// <summary>候補点を均等に使用するための次回位置です。</summary>
 	size_t nextSpawnIndex_ = 0;
-	int spawnCount_ = 8;
+	int32_t spawnCount_ = 8;
 	float spawnTimerSeconds_ = 0.0f;
 	float elapsedTimeSeconds_ = 0.0f;
 	/// <summary>ゲーム時間帯ごとの敵生成設定です。</summary>

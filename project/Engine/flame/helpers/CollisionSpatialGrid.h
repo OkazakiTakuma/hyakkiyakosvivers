@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "../../collision/CollisionPrimitive.h"
 #include "core/Entity.h"
 #include <algorithm>
@@ -42,8 +43,8 @@ public:
 		const Bounds bounds = NormalizeBounds(sourceBounds);
 		const CellCoordinate minimum = ToCell(bounds.minX, bounds.minZ);
 		const CellCoordinate maximum = ToCell(bounds.maxX, bounds.maxZ);
-		for (int z = minimum.z; z <= maximum.z; ++z) {
-			for (int x = minimum.x; x <= maximum.x; ++x) {
+		for (int32_t z = minimum.z; z <= maximum.z; ++z) {
+			for (int32_t x = minimum.x; x <= maximum.x; ++x) {
 				cells_[{x, z}].push_back(object);
 				++entryCount_;
 			}
@@ -58,8 +59,8 @@ public:
 		std::vector<Entity*> result;
 		std::unordered_set<Entity*> visited;
 
-		for (int z = minimum.z; z <= maximum.z; ++z) {
-			for (int x = minimum.x; x <= maximum.x; ++x) {
+		for (int32_t z = minimum.z; z <= maximum.z; ++z) {
+			for (int32_t x = minimum.x; x <= maximum.x; ++x) {
 				const auto cell = cells_.find({x, z});
 				if (cell == cells_.end()) {
 					continue;
@@ -129,8 +130,8 @@ public:
 
 private:
 	struct CellCoordinate {
-		int x = 0;
-		int z = 0;
+		int32_t x = 0;
+		int32_t z = 0;
 
 		bool operator==(const CellCoordinate& other) const {
 			return x == other.x && z == other.z;
@@ -139,8 +140,8 @@ private:
 
 	struct CellCoordinateHash {
 		size_t operator()(const CellCoordinate& coordinate) const {
-			const size_t xHash = std::hash<int>{}(coordinate.x);
-			const size_t zHash = std::hash<int>{}(coordinate.z);
+			const size_t xHash = std::hash<int32_t>{}(coordinate.x);
+			const size_t zHash = std::hash<int32_t>{}(coordinate.z);
 			return xHash ^ (zHash + 0x9e3779b9u + (xHash << 6u) + (xHash >> 2u));
 		}
 	};
@@ -156,8 +157,8 @@ private:
 
 	CellCoordinate ToCell(float x, float z) const {
 		return {
-			static_cast<int>(std::floor(x / cellSize_)),
-			static_cast<int>(std::floor(z / cellSize_))
+			static_cast<int32_t>(std::floor(x / cellSize_)),
+			static_cast<int32_t>(std::floor(z / cellSize_))
 		};
 	}
 

@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "CollisionPrimitive.h"
 #include <algorithm>
 #include <cmath>
@@ -17,7 +18,7 @@ Vector3 GetPointOnLine(const Vector3& origin, const Vector3& diff, float t) {
 }
 
 bool IsPointInsideTriangle(const Vector3& point, const TriangleColliderShape& triangle, const Vector3& normal) {
-	for (int i = 0; i < 3; ++i) {
+	for (int32_t i = 0; i < 3; ++i) {
 		const Vector3& a = triangle.vertices[i];
 		const Vector3& b = triangle.vertices[(i + 1) % 3];
 		const Vector3 edge = b - a;
@@ -40,7 +41,7 @@ bool IntersectAABBWithParamRange(const AABBColliderShape& aabb, const Vector3& o
 	const float minValues[3] = {aabb.min.x, aabb.min.y, aabb.min.z};
 	const float maxValues[3] = {aabb.max.x, aabb.max.y, aabb.max.z};
 
-	for (int axis = 0; axis < 3; ++axis) {
+	for (int32_t axis = 0; axis < 3; ++axis) {
 		if (std::fabs(diffValues[axis]) < kEpsilon) {
 			if (originValues[axis] < minValues[axis] || originValues[axis] > maxValues[axis]) {
 				return false;
@@ -229,7 +230,7 @@ bool IsCollisionOBBToLine(const OBBColliderShape& obb, const LineColliderShape& 
 /// OBBToOBB の当たり判定を行います。
 /// </summary>
 bool IsCollisionOBBToOBB(const OBBColliderShape& a, const OBBColliderShape& b) {
-	for (int axisIndex = 0; axisIndex < 3; ++axisIndex) {
+	for (int32_t axisIndex = 0; axisIndex < 3; ++axisIndex) {
 		if (IsSeparatedOnAxis(a, b, a.orientation[axisIndex])) {
 			return false;
 		}
@@ -238,8 +239,8 @@ bool IsCollisionOBBToOBB(const OBBColliderShape& a, const OBBColliderShape& b) {
 		}
 	}
 
-	for (int aAxisIndex = 0; aAxisIndex < 3; ++aAxisIndex) {
-		for (int bAxisIndex = 0; bAxisIndex < 3; ++bAxisIndex) {
+	for (int32_t aAxisIndex = 0; aAxisIndex < 3; ++aAxisIndex) {
+		for (int32_t bAxisIndex = 0; bAxisIndex < 3; ++bAxisIndex) {
 			if (IsSeparatedOnAxis(a, b, Cross(a.orientation[aAxisIndex], b.orientation[bAxisIndex]))) {
 				return false;
 			}

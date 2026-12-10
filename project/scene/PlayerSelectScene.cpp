@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "PlayerSelectScene.h"
 #include "AudioManager.h"
 
@@ -36,12 +37,12 @@ float SmoothStep(float value) {
 }
 
 std::unique_ptr<Entity> CreateTextObject(
-	const std::string& text, float fontSize, TextComponent::Anchor anchor = TextComponent::Anchor::Center) {
-	return SceneUiUtility::CreateTextObject(text, fontSize, anchor, kUiFontName);
+	const std::string& text, float fontSize, TextComponent::Anchor anchor = TextComponent::Anchor::kCenter) {
+	return sceneUiUtility::CreateTextObject(text, fontSize, anchor, kUiFontName);
 }
 
-using SceneUiUtility::CreateColorSprite;
-using SceneUiUtility::DrawColorSprite;
+using sceneUiUtility::CreateColorSprite;
+using sceneUiUtility::DrawColorSprite;
 
 const PlayerAttackLevelStats* FindAttackLevel(const PlayerAttackStats& attack, const std::string& level) {
 	// 設定に指定レベルがない場合も、先頭レベルへ戻して詳細欄を空にしない。
@@ -64,10 +65,10 @@ void PlayerSelectScene::Initialize() {
 		const auto found = std::find(playerTypeNames_.begin(), playerTypeNames_.end(), currentType);
 		if (found != playerTypeNames_.end() &&
 			(sceneManager_->IsDemoPlayActive() || sceneManager_->IsPlayerTypeUnlocked(currentType))) {
-			selectedPlayerIndex_ = static_cast<int>(std::distance(playerTypeNames_.begin(), found));
+			selectedPlayerIndex_ = static_cast<int32_t>(std::distance(playerTypeNames_.begin(), found));
 		} else {
 			const auto initialPlayer = std::find(playerTypeNames_.begin(), playerTypeNames_.end(), "巫女");
-			if (initialPlayer != playerTypeNames_.end()) selectedPlayerIndex_ = static_cast<int>(std::distance(playerTypeNames_.begin(), initialPlayer));
+			if (initialPlayer != playerTypeNames_.end()) selectedPlayerIndex_ = static_cast<int32_t>(std::distance(playerTypeNames_.begin(), initialPlayer));
 		}
 	}
 
@@ -100,14 +101,14 @@ void PlayerSelectScene::CreateUi() {
 	weaponIconSprite_->SetAnchorPoint({0.5f, 0.5f});
 	confirmationFlashSprite_ = CreateColorSprite();
 
-	titleTextObject_ = SceneUiUtility::CreateHeadingText("御使い選び", 42.0f, {1.0f, 1.0f, 1.0f, 1.0f}, DWRITE_FONT_WEIGHT_EXTRA_BOLD);
-	characterNameTextObject_ = SceneUiUtility::CreateHeadingText("", 40.0f, {1.0f, 1.0f, 1.0f, 1.0f});
+	titleTextObject_ = sceneUiUtility::CreateHeadingText("御使い選び", 42.0f, {1.0f, 1.0f, 1.0f, 1.0f}, DWRITE_FONT_WEIGHT_EXTRA_BOLD);
+	characterNameTextObject_ = sceneUiUtility::CreateHeadingText("", 40.0f, {1.0f, 1.0f, 1.0f, 1.0f});
 	characterStateTextObject_ = CreateTextObject("", 20.0f);
-	statusHeadingTextObject_ = CreateTextObject("御身の力", 20.0f, TextComponent::Anchor::TopLeft);
-	statusTextObject_ = CreateTextObject("", 22.0f, TextComponent::Anchor::TopLeft);
-	weaponHeadingTextObject_ = CreateTextObject("初期武器", 20.0f, TextComponent::Anchor::TopLeft);
-	weaponNameTextObject_ = CreateTextObject("", 27.0f, TextComponent::Anchor::TopLeft);
-	weaponTextObject_ = CreateTextObject("", 18.0f, TextComponent::Anchor::TopLeft);
+	statusHeadingTextObject_ = CreateTextObject("御身の力", 20.0f, TextComponent::Anchor::kTopLeft);
+	statusTextObject_ = CreateTextObject("", 22.0f, TextComponent::Anchor::kTopLeft);
+	weaponHeadingTextObject_ = CreateTextObject("初期武器", 20.0f, TextComponent::Anchor::kTopLeft);
+	weaponNameTextObject_ = CreateTextObject("", 27.0f, TextComponent::Anchor::kTopLeft);
+	weaponTextObject_ = CreateTextObject("", 18.0f, TextComponent::Anchor::kTopLeft);
 	pageTextObject_ = CreateTextObject("", 18.0f);
 	instructionTextObject_ = CreateTextObject("A / D・左右キー・Pad左右: 選択    Enter・Pad A: 決定    Q・Pad B: 戻る", 18.0f);
 	titleTextObject_->GetComponent<TextComponent>()->SetColor({0.98f, 0.84f, 0.52f, 1.0f});
@@ -120,7 +121,7 @@ void PlayerSelectScene::CreateUi() {
 }
 
 void PlayerSelectScene::RefreshSelectionPresentation() {
-	if (playerTypeNames_.empty() || selectedPlayerIndex_ < 0 || selectedPlayerIndex_ >= static_cast<int>(playerTypeNames_.size())) return;
+	if (playerTypeNames_.empty() || selectedPlayerIndex_ < 0 || selectedPlayerIndex_ >= static_cast<int32_t>(playerTypeNames_.size())) return;
 	presentedPlayerIndex_ = selectedPlayerIndex_;
 	previewTime_ = 0.0f;
 	// 選択されたタイプのJSON設定を、右側の全表示項目の共通入力として使う。
@@ -136,7 +137,7 @@ void PlayerSelectScene::RefreshSelectionPresentation() {
 		characterStateTextObject_->GetComponent<TextComponent>()->SetColor({0.98f, 0.65f, 0.20f, 1.0f});
 		const PlayerAttackStats attack = LoadPlayerAttackStats(stats.attackSlots[0].attackName);
 		weaponNameTextObject_->GetComponent<TextComponent>()->SetText(
-			attack.GetDisplayName(PlayerAttackLevel::IsSuper(stats.attackSlots[0].attackLevel)));
+			attack.GetDisplayName(playerAttackLevel::IsSuper(stats.attackSlots[0].attackLevel)));
 		weaponTextObject_->GetComponent<TextComponent>()->SetText(MakeWeaponDescription(stats));
 	} else {
 		// 未開放キャラクターは数値を伏せ、解除条件だけをプレイヤーへ案内する。
@@ -266,12 +267,12 @@ void PlayerSelectScene::UpdateCharacterEntranceAnimation() {
 
 std::string PlayerSelectScene::MakeStatusDescription(const PlayerStats& stats) const {
 	std::ostringstream stream;
-	stream << "HP                         " << static_cast<int>(stats.baseHealth * stats.health / 100.0f)
-	       << "\n攻撃力                     " << static_cast<int>(stats.attack)
-	       << "\n防御力                     " << static_cast<int>(stats.defense)
+	stream << "HP                         " << static_cast<int32_t>(stats.baseHealth * stats.health / 100.0f)
+	       << "\n攻撃力                     " << static_cast<int32_t>(stats.attack)
+	       << "\n防御力                     " << static_cast<int32_t>(stats.defense)
 	       << "\n移動速度                   " << std::fixed << std::setprecision(2) << stats.baseSpeed * stats.speed / 100.0f
-	       << "\n攻撃速度                   " << static_cast<int>(stats.attackSpeed) << "%"
-	       << "\n攻撃サイズ                 " << static_cast<int>(stats.attackSize) << "%";
+	       << "\n攻撃速度                   " << static_cast<int32_t>(stats.attackSpeed) << "%"
+	       << "\n攻撃サイズ                 " << static_cast<int32_t>(stats.attackSize) << "%";
 	if (stats.name == "巫女") {
 		stream << "\n\n特性: 五の祝福"
 		       << "\n5レベルごとに追加のレベルアップ報酬を1つ獲得";
@@ -291,7 +292,7 @@ std::string PlayerSelectScene::MakeWeaponDescription(const PlayerStats& stats) c
 	if (!level) return "武器データがありません";
 	std::ostringstream stream;
 	stream << (level->choiceDescription.empty() ? "初期装備として使用する攻撃です" : level->choiceDescription)
-	       << "\n\n威力  " << static_cast<int>(level->attack)
+	       << "\n\n威力  " << static_cast<int32_t>(level->attack)
 	       << "    発射数  " << level->shotCount
 	       << "    間隔  " << std::fixed << std::setprecision(2) << level->attackInterval << "秒"
 	       << "    ノックバック  " << level->knockback;
@@ -305,7 +306,7 @@ void PlayerSelectScene::Update() {
 		return;
 	}
 	Input* input = Input::GetInstance();
-	const int playerCount = static_cast<int>(playerTypeNames_.size());
+	const int32_t playerCount = static_cast<int32_t>(playerTypeNames_.size());
 	if (input->TriggerKey(DIK_A) || input->TriggerKey(DIK_LEFT) || input->TriggerGamepadLeft()) selectedPlayerIndex_ = (selectedPlayerIndex_ + playerCount - 1) % playerCount;
 	if (input->TriggerKey(DIK_D) || input->TriggerKey(DIK_RIGHT) || input->TriggerGamepadRight()) selectedPlayerIndex_ = (selectedPlayerIndex_ + 1) % playerCount;
 	// 入力で位置が変わったフレームだけ、モデルと文字テクスチャを作り直す。
@@ -320,7 +321,7 @@ void PlayerSelectScene::Update() {
 	if (input->TriggerKey(DIK_SPACE) || input->TriggerKey(DIK_RETURN) || input->TriggerGamepadButton(XINPUT_GAMEPAD_A)) {
 		const std::string& selectedPlayerType = playerTypeNames_[selectedPlayerIndex_];
 		if (sceneManager_->IsPlayerTypeUnlocked(selectedPlayerType)) {
-			AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
+			AudioManager::GetInstance().PlayEvent(SoundEvent::kUiDecide);
 			BeginSelectionConfirmation();
 		}
 		return;
@@ -332,7 +333,7 @@ void PlayerSelectScene::Update() {
 
 void PlayerSelectScene::BeginSelectionConfirmation() {
 	if (isSelectionConfirming_ || !sceneManager_ || selectedPlayerIndex_ < 0 ||
-		selectedPlayerIndex_ >= static_cast<int>(playerTypeNames_.size())) return;
+		selectedPlayerIndex_ >= static_cast<int32_t>(playerTypeNames_.size())) return;
 
 	isSelectionConfirming_ = true;
 	selectionConfirmationElapsed_ = 0.0f;
@@ -352,7 +353,7 @@ bool PlayerSelectScene::BeginDemoPlayerConfirmation(const std::string& playerTyp
 		return false;
 	}
 	// デモ専用経路では通常の開放条件を変更せず、全キャラクターを検証対象にする。
-	selectedPlayerIndex_ = static_cast<int>(std::distance(playerTypeNames_.begin(), playerType));
+	selectedPlayerIndex_ = static_cast<int32_t>(std::distance(playerTypeNames_.begin(), playerType));
 	if (selectedPlayerIndex_ != presentedPlayerIndex_) {
 		RefreshSelectionPresentation();
 	}
@@ -390,9 +391,9 @@ void PlayerSelectScene::Draw3D() {
 	if (Object3dComponent* object3d = characterModelObject_->GetComponent<Object3dComponent>()) object3d->SetCamera(previewCamera_.get());
 	// モデル更新はUpdateだけで行う。描画時にも更新すると骨格だけが倍速になり、フェード中にも進んでしまう。
 	auto* common = Object3dCommon::GetInstance();
-	common->SetOutlineGroup(Object3dCommon::OutlineGroup::Player);
+	common->SetOutlineGroup(Object3dCommon::OutlineGroup::kPlayer);
 	characterModelObject_->Draw3D();
-	common->SetOutlineGroup(Object3dCommon::OutlineGroup::Default);
+	common->SetOutlineGroup(Object3dCommon::OutlineGroup::kDefault);
 }
 
 void PlayerSelectScene::Draw2D() {

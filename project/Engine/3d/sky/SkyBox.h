@@ -1,7 +1,7 @@
 #pragma once
 #include "../camera/Camera.h"
 #include "SkyBoxCommon.h"
-#include "struct.h"
+#include "RenderTypes.h"
 #include <string>
 #include <wrl.h>
 

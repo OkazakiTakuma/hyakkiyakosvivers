@@ -1,9 +1,11 @@
+#pragma once
+
 #include <string>
 #include <dxgidebug.h>
 namespace SVEngine {
 
-namespace Logger {
-void Log(const std::string& messeage);
+namespace logger {
+void Log(const std::string& message);
 }
 
 } // namespace SVEngine

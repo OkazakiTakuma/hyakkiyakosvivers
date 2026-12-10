@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "Model.h"
 #include "../../2d/TextureManager.h"
 #include "ModelCommon.h"
@@ -17,9 +18,9 @@
 #include <sstream>
 namespace SVEngine {
 
-using namespace Logger;
-using StringUtility::PathToUtf8;
-using StringUtility::Utf8ToPath;
+using namespace logger;
+using stringUtility::PathToUtf8;
+using stringUtility::Utf8ToPath;
 
 namespace {
 struct FileCloser {
@@ -34,7 +35,7 @@ public:
 	size_t Read(void* buffer, size_t size, size_t count) override { return std::fread(buffer, size, count, file_.get()); }
 	size_t Write(const void* buffer, size_t size, size_t count) override { return std::fwrite(buffer, size, count, file_.get()); }
 	aiReturn Seek(size_t offset, aiOrigin origin) override {
-		const int origins[] = {SEEK_SET, SEEK_CUR, SEEK_END};
+		const int32_t origins[] = {SEEK_SET, SEEK_CUR, SEEK_END};
 		return _fseeki64(file_.get(), static_cast<__int64>(offset), origins[origin]) == 0 ? aiReturn_SUCCESS : aiReturn_FAILURE;
 	}
 	size_t Tell() const override { return static_cast<size_t>(_ftelli64(file_.get())); }
@@ -66,7 +67,7 @@ public:
 			return nullptr;
 		}
 		FILE* handle = nullptr;
-		const std::wstring nativeMode = StringUtility::ConvertString(std::string(mode));
+		const std::wstring nativeMode = stringUtility::ConvertString(std::string(mode));
 		if (_wfopen_s(&handle, Utf8ToPath(file).c_str(), nativeMode.c_str()) != 0) {
 			return nullptr;
 		}
@@ -85,13 +86,13 @@ void EnableUtf8Paths(Assimp::Importer& importer) {
 }
 
 // OBJの四角形・多角形も既存の三角形描画処理で扱えるよう、読み込み時に三角形化する。
-constexpr unsigned int kAssimpModelImportFlags =
+constexpr uint32_t kAssimpModelImportFlags =
     aiProcess_Triangulate |
     aiProcess_FlipWindingOrder |
     aiProcess_FlipUVs |
     aiProcess_LimitBoneWeights;
 
-int HexDigitValue(char character) {
+int32_t HexDigitValue(char character) {
 	if (character >= '0' && character <= '9') {
 		return character - '0';
 	}
@@ -109,8 +110,8 @@ std::string DecodeUriPath(const std::string& uriPath) {
 	decodedPath.reserve(uriPath.size());
 	for (size_t index = 0; index < uriPath.size(); ++index) {
 		if (uriPath[index] == '%' && index + 2 < uriPath.size()) {
-			const int high = HexDigitValue(uriPath[index + 1]);
-			const int low = HexDigitValue(uriPath[index + 2]);
+			const int32_t high = HexDigitValue(uriPath[index + 1]);
+			const int32_t low = HexDigitValue(uriPath[index + 2]);
 			if (high >= 0 && low >= 0) {
 				decodedPath.push_back(static_cast<char>((high << 4) | low));
 				index += 2;
@@ -711,14 +712,14 @@ void Model::ApplySkinning(const Skeleton& skeleton) {
 			const Vector3 skinnedNormal = TransformNormal(sourceVertex.normal, skinningMatrix);
 
 			VertexData& destinationVertex = skinnedVertices_[vertexWeight.vertexIndex];
-			destinationVertex.position.x += skinnedPosition.x * vertexWeight.weght;
-			destinationVertex.position.y += skinnedPosition.y * vertexWeight.weght;
-			destinationVertex.position.z += skinnedPosition.z * vertexWeight.weght;
-			destinationVertex.position.w += sourceVertex.position.w * vertexWeight.weght;
-			destinationVertex.normal.x += skinnedNormal.x * vertexWeight.weght;
-			destinationVertex.normal.y += skinnedNormal.y * vertexWeight.weght;
-			destinationVertex.normal.z += skinnedNormal.z * vertexWeight.weght;
-			skinWeights_[vertexWeight.vertexIndex] += vertexWeight.weght;
+			destinationVertex.position.x += skinnedPosition.x * vertexWeight.weight;
+			destinationVertex.position.y += skinnedPosition.y * vertexWeight.weight;
+			destinationVertex.position.z += skinnedPosition.z * vertexWeight.weight;
+			destinationVertex.position.w += sourceVertex.position.w * vertexWeight.weight;
+			destinationVertex.normal.x += skinnedNormal.x * vertexWeight.weight;
+			destinationVertex.normal.y += skinnedNormal.y * vertexWeight.weight;
+			destinationVertex.normal.z += skinnedNormal.z * vertexWeight.weight;
+			skinWeights_[vertexWeight.vertexIndex] += vertexWeight.weight;
 		}
 	}
 

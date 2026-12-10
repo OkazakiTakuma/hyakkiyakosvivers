@@ -3,7 +3,7 @@
 #include "d3dx12.h"
 #include "DirectXCommon.h"
 #include "SrvManager.h"
-#include "struct.h"
+#include "RenderTypes.h"
 #include "TextureManager.h"
 #include <numbers>
 #include <random>
@@ -113,7 +113,6 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12Resource> sceneResource_;
 	ParticleSceneForGPU* sceneData_ = nullptr;
 	std::vector<VertexData> vertices_;
-	float deltaTime_ = 0;
 	/// <summary>
 	/// RootSignature を作成し、利用できる状態にします。
 	/// </summary>

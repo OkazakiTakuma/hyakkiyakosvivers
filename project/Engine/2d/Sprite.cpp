@@ -43,9 +43,9 @@ void Sprite::Initialize(const std::string& textureFilePath) {
 	transformationMatrixResource_ = dxCommon->CreateBufferResource(sizeof(TransformationMatrix));
 	assert(transformationMatrixResource_ != nullptr);
 	transformationMatrixResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformationMatrixData_));
-	transformationMatrixData_->WVP = MakeIdentity4x4();
+	transformationMatrixData_->wvp = MakeIdentity4x4();
 	transformationMatrixData_->world = MakeIdentity4x4();
-	transformationMatrixData_->WorldInverseTranspose = MakeIdentity4x4();
+	transformationMatrixData_->worldInverseTranspose = MakeIdentity4x4();
 
 	size_ = {640.0f, 360.0f};
 	textureFilePath_ = textureFilePath;
@@ -108,9 +108,9 @@ void Sprite::Update() {
 	const float screenWidth = dxCommon ? static_cast<float>(dxCommon->GetRenderWidth()) : static_cast<float>(WinApp::kClientWidth);
 	const float screenHeight = dxCommon ? static_cast<float>(dxCommon->GetRenderHeight()) : static_cast<float>(WinApp::kClientHeight);
 	Matrix4x4 projectionMatrix = MakeOrthographicMatrix(0.0f, 0.0f, screenWidth, screenHeight, 0.0f, 100.0f);
-	transformationMatrixData_->WVP = Multiply(worldMatrix, Multiply(viewMatrix, projectionMatrix));
+	transformationMatrixData_->wvp = Multiply(worldMatrix, Multiply(viewMatrix, projectionMatrix));
 	transformationMatrixData_->world = worldMatrix;
-	transformationMatrixData_->WorldInverseTranspose = worldMatrix;
+	transformationMatrixData_->worldInverseTranspose = worldMatrix;
 	materialData_->uvTransform = MakeAffineMatrix(uvTransform_.scale, uvTransform_.rotate, uvTransform_.translate);
 
 }

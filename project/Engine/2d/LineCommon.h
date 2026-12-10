@@ -1,7 +1,7 @@
 #pragma once
 
 #include "DirectXCommon.h"
-#include "struct.h"
+#include "RenderTypes.h"
 
 #include <array>
 #include <d3d12.h>

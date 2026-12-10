@@ -5,7 +5,7 @@
 #include <wrl.h>
 #include <d3d12.h>
 #include <cstdint>
-#include"struct.h"
+#include"RenderTypes.h"
 
 namespace SVEngine {
 

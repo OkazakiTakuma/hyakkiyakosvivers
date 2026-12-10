@@ -1,17 +1,18 @@
+#include <cstdint>
 #include "SpriteCommon.h"
 #include "PipelineStateUtility.h"
 #include "SrvManager.h"
 
 namespace SVEngine {
 
-using namespace Logger;
+using namespace logger;
 
 /// <summary>
 /// 共有インスタンスを取得します。
 /// </summary>
 SpriteCommon* SpriteCommon::GetInstance() {
-	static SpriteCommon instance;
-	return &instance;
+	static SpriteCommon sInstance;
+	return &sInstance;
 }
 
 /// <summary>
@@ -110,7 +111,7 @@ void SpriteCommon::CreateRootSignature() {
 	descriptionRootSignature.pStaticSamplers = staticSamplers;
 	descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
-	rootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
+	rootSignature_ = pipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
 }
 
 /// <summary>
@@ -137,7 +138,7 @@ void SpriteCommon::CreatePipelineState() {
 	inputLayoutDesc.pInputElementDescs = inputElementDescs;
 	inputLayoutDesc.NumElements = _countof(inputElementDescs);
 
-	const D3D12_RASTERIZER_DESC rasterizerDesc = PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
+	const D3D12_RASTERIZER_DESC rasterizerDesc = pipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
 
 	auto vertexShaderBlob = dxCommon_->CompileShader(L"Resources/Shader/Sprite.VS.hlsl", L"vs_6_0");
 	auto pixelShaderBlob = dxCommon_->CompileShader(L"Resources/Shader/Object3d.PS.hlsl", L"ps_6_0");
@@ -145,10 +146,10 @@ void SpriteCommon::CreatePipelineState() {
 	assert(pixelShaderBlob != nullptr);
 
 	const D3D12_DEPTH_STENCIL_DESC depthStencilDesc =
-	    PipelineStateUtility::MakeDepthStencilDesc(FALSE, D3D12_DEPTH_WRITE_MASK_ZERO);
-	for (int i = 0; i < kBlendModeCount; ++i) {
+	    pipelineStateUtility::MakeDepthStencilDesc(FALSE, D3D12_DEPTH_WRITE_MASK_ZERO);
+	for (int32_t i = 0; i < kBlendModeCount; ++i) {
 		const D3D12_BLEND_DESC blendDesc =
-			PipelineStateUtility::MakeBlendDesc(static_cast<BlendMode>(i));
+			pipelineStateUtility::MakeBlendDesc(static_cast<BlendMode>(i));
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
 		psoDesc.pRootSignature = rootSignature_.Get();

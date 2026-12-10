@@ -3,7 +3,7 @@
 #include "DirectXCommon.h"
 #include "Logger.h"
 #include "StringUtility.h"
-#include "struct.h"
+#include "RenderTypes.h"
 #include <assert.h>
 #include <d3d12.h>
 #include <wrl.h>
@@ -35,7 +35,7 @@ public:
 
 	void SetDraw(bool placementPreview = false);
 	// 1 と 2 は草の除外マスク用。FullScreen.PS.hlsl の分類と対応する。
-	enum class OutlineGroup : UINT { Default = 0, Player = 3, Enemy = 4, Drop = 5 };
+	enum class OutlineGroup : UINT { kDefault = 0, kPlayer = 3, kEnemy = 4, kDrop = 5 };
 	void SetOutlineGroup(OutlineGroup group) { outlineGroup_ = group; }
 	void SetShadowDraw();
 	/// <summary>ライト視点の深度を書き込むPSOを設定します。</summary>
@@ -78,7 +78,7 @@ private:
 
 private:
 	DirectXCommon* dxCommon_ = nullptr;
-	OutlineGroup outlineGroup_ = OutlineGroup::Default;
+	OutlineGroup outlineGroup_ = OutlineGroup::kDefault;
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> graphicsPipelineState_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> placementPreviewPipelineState_;

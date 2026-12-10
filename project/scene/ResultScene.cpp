@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "ResultScene.h"
 #include "AudioManager.h"
 
@@ -15,10 +16,10 @@
 using namespace SVEngine;
 
 namespace {
-using SceneUiUtility::CreateColorSprite;
-using SceneUiUtility::CreateTextObject;
-using SceneUiUtility::DrawColorSprite;
-using SceneUiUtility::DrawRotatedColorSprite;
+using sceneUiUtility::CreateColorSprite;
+using sceneUiUtility::CreateTextObject;
+using sceneUiUtility::DrawColorSprite;
+using sceneUiUtility::DrawRotatedColorSprite;
 
 constexpr const char* kResultFogTexturePath = "Resources/2d/Sprite/Fog/fog_transition.png";
 
@@ -54,14 +55,14 @@ void ResultScene::Initialize() {
 	// SceneManagerが保持したスナップショットを読み、ゲームプレイシーンへ再アクセスせず表示を構築する。
 	const StageResultData resultData = sceneManager_ ? sceneManager_->GetStageResultData() : StageResultData{};
 	isStageClear_ = resultData.stageCleared;
-	clearTextObject_ = SceneUiUtility::CreateHeadingText(
+	clearTextObject_ = sceneUiUtility::CreateHeadingText(
 		isStageClear_ ? "妖魔鎮めたり" : "力尽きた……", 58.0f, {1.0f, 1.0f, 1.0f, 1.0f}, DWRITE_FONT_WEIGHT_EXTRA_BOLD);
 	subtitleTextObject_ = CreateTextObject(
-		isStageClear_ ? "STAGE CLEAR" : "GAME OVER", 18.0f, TextComponent::Anchor::Center, "Yu Mincho");
+		isStageClear_ ? "STAGE CLEAR" : "GAME OVER", 18.0f, TextComponent::Anchor::kCenter, "Yu Mincho");
 	// 秒数は画面上で読みやすい「分:秒」形式へ丸めて変換する。
-	const int totalSeconds = (std::max)(0, static_cast<int>(std::round(resultData.survivalTimeSeconds)));
-	const int minutes = totalSeconds / 60;
-	const int seconds = totalSeconds % 60;
+	const int32_t totalSeconds = (std::max)(0, static_cast<int32_t>(std::round(resultData.survivalTimeSeconds)));
+	const int32_t minutes = totalSeconds / 60;
+	const int32_t seconds = totalSeconds % 60;
 	std::ostringstream resultStream;
 	// 今回の獲得額と、加算後のゲーム全体の所持金を並べて表示する。
 	resultStream << playerName << "　｜　" << stageName
@@ -69,7 +70,7 @@ void ResultScene::Initialize() {
 	             << std::setfill('0') << std::setw(2) << minutes << ':' << std::setw(2) << seconds
 	             << "\n獲得　" << resultData.moneyEarned << " G　　　所持　"
 	             << (sceneManager_ ? sceneManager_->GetMoney() : resultData.moneyEarned) << " G";
-	resultTextObject_ = CreateTextObject(resultStream.str(), 24.0f, TextComponent::Anchor::Center, "Yu Mincho");
+	resultTextObject_ = CreateTextObject(resultStream.str(), 24.0f, TextComponent::Anchor::kCenter, "Yu Mincho");
 
 	// 装備欄を共通形式へ整形し、特殊レベルsuperだけはSUPER表記にする。
 	auto makeEquipmentText = [](const char* heading, const std::vector<StageResultEquipment>& equipment) {
@@ -86,14 +87,14 @@ void ResultScene::Initialize() {
 		return stream.str();
 	};
 	attackEquipmentTextObject_ = CreateTextObject(
-		makeEquipmentText("攻撃の心得", resultData.attacks), 22.0f, TextComponent::Anchor::TopCenter, "Yu Mincho");
+		makeEquipmentText("攻撃の心得", resultData.attacks), 22.0f, TextComponent::Anchor::kTopCenter, "Yu Mincho");
 	statusEquipmentTextObject_ = CreateTextObject(
-		makeEquipmentText("身に宿る加護", resultData.statuses), 22.0f, TextComponent::Anchor::TopCenter, "Yu Mincho");
+		makeEquipmentText("身に宿る加護", resultData.statuses), 22.0f, TextComponent::Anchor::kTopCenter, "Yu Mincho");
 	instructionTextObject_ = CreateTextObject(
 	    sceneManager_ && sceneManager_->IsDemoPlayActive()
 	        ? "まもなく再上映　　F1で終了"
 	        : "決定：ステージ選択　　Y / R：再挑戦　　B / Q：タイトル",
-	    17.0f, TextComponent::Anchor::Center, "Yu Mincho");
+	    17.0f, TextComponent::Anchor::kCenter, "Yu Mincho");
 }
 
 /// <summary>
@@ -110,7 +111,7 @@ void ResultScene::Update() {
 	// A系入力はステージ再選択、Y/Rは同条件で再挑戦、B/Qはタイトルへ戻る。
 	if (input->TriggerKey(DIK_SPACE) || input->TriggerKey(DIK_RETURN) ||
 	    input->TriggerGamepadButton(XINPUT_GAMEPAD_A)) {
-		AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
+		AudioManager::GetInstance().PlayEvent(SoundEvent::kUiDecide);
 		sceneManager_->ChangeScene("STAGE_SELECT");
 		return;
 	}

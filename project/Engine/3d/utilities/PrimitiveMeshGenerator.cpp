@@ -6,7 +6,7 @@
 
 namespace SVEngine {
 
-namespace PrimitiveMeshGenerator {
+namespace primitiveMeshGenerator {
 
 MeshData GenerateCylinder(float radius, float height, uint32_t subdivision, bool createTopCap, bool createBottomCap) {
 	// 側面を構成できない分割数は受け付けない。

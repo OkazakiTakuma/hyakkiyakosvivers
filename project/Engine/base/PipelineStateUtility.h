@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Logger.h"
-#include "struct.h"
+#include "RenderTypes.h"
 #include <cassert>
 #include <d3d12.h>
 #include <wrl.h>
@@ -11,7 +11,7 @@ namespace SVEngine {
 /// <summary>
 /// Root Signatureのシリアライズ、エラー出力、D3D12オブジェクト生成を共通化します。
 /// </summary>
-namespace PipelineStateUtility {
+namespace pipelineStateUtility {
 
 inline D3D12_BLEND_DESC MakeBlendDesc(
     BOOL enabled = FALSE,
@@ -90,14 +90,14 @@ inline Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(
 	    &errorBlob);
 	if (FAILED(serializeResult)) {
 		if (errorBlob) {
-			Logger::Log(reinterpret_cast<const char*>(errorBlob->GetBufferPointer()));
+			logger::Log(reinterpret_cast<const char*>(errorBlob->GetBufferPointer()));
 		}
 		assert(false);
 		return nullptr;
 	}
 
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature;
-	const HRESULT createResult = device->CreateRootSignature(
+	[[maybe_unused]] const HRESULT createResult = device->CreateRootSignature(
 	    0,
 	    signatureBlob->GetBufferPointer(),
 	    signatureBlob->GetBufferSize(),

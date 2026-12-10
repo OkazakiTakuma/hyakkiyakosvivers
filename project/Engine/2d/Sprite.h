@@ -1,7 +1,7 @@
 #pragma once
 #include "Matrix.h"
 #include "Vector.h"
-#include "struct.h"
+#include "RenderTypes.h"
 #include <Windows.h>
 #include <d3d12.h>
 #include <string>

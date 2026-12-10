@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "helpers/BaseSceneCollisionHelpers.h"
 #include "helpers/BaseSceneEditorGeometry.h"
@@ -23,6 +24,8 @@
 #include "base_scene/details/BaseSceneRuntimeDetails.h"
 
 namespace SVEngine {
+
+using namespace baseSceneRuntimeDetails;
 
 namespace {
 constexpr float kWallClearance = 0.001f;
@@ -53,7 +56,7 @@ bool SweepHorizontalObstacle(const HorizontalObstacle& obstacle, const Vector3& 
 		const float position = Dot(offset, axis);
 		const float travel = Dot(movement, axis);
 		const float extent = obstacle.halfSizes[axisIndex];
-		if (std::abs(travel) <= MathConstants::kDirectionEpsilon) {
+		if (std::abs(travel) <= mathConstants::kDirectionEpsilon) {
 			if (std::abs(position) >= extent) return false;
 			continue;
 		}
@@ -97,7 +100,7 @@ void CombatSystem::ResolvePlayerObstacleMovement(const SceneWorld& world, Entity
 	Vector3 center = requestedCenter - remaining;
 
 	// 転送や編集で初期位置がすでに壁に重なっていた場合も、近い面から水平方向へ戻す。
-	for (int pass = 0; pass < 4; ++pass) {
+	for (int32_t pass = 0; pass < 4; ++pass) {
 		bool hadOverlap = false;
 		for (const HorizontalObstacle& obstacle : obstacles) {
 			const Vector3 offset = center - obstacle.center;
@@ -116,7 +119,7 @@ void CombatSystem::ResolvePlayerObstacleMovement(const SceneWorld& world, Entity
 	}
 
 	// 最初に当たった壁へ寄せ、残りの移動から壁へ向かう成分だけを取り除く。
-	for (int pass = 0; pass < 4 && Dot(remaining, remaining) > 0.0f; ++pass) {
+	for (int32_t pass = 0; pass < 4 && Dot(remaining, remaining) > 0.0f; ++pass) {
 		float hitTime = 1.0f;
 		Vector3 normal{};
 		bool hit = false;
@@ -230,8 +233,8 @@ void CombatSystem::UpdateColliderCollisions(SceneWorld& sceneObjects, bool swept
 					if (!registerContact()) {
 						Vector3 direction{};
 						float penetration = 0.0f;
-						if (BaseSceneCollisionHelpers::CalculateOBBOBBPushBack(shapeA, shapeB, direction, penetration)) {
-							BaseSceneCollisionHelpers::ApplyColliderPushBack(
+						if (baseSceneCollisionHelpers::CalculateOBBOBBPushBack(shapeA, shapeB, direction, penetration)) {
+							baseSceneCollisionHelpers::ApplyColliderPushBack(
 								recordA.owner, recordA.obb->GetPushBackEnabled(),
 								recordB->owner, recordB->obb->GetPushBackEnabled(), direction, penetration);
 						}
@@ -249,8 +252,8 @@ void CombatSystem::UpdateColliderCollisions(SceneWorld& sceneObjects, bool swept
 					if (!registerContact()) {
 						Vector3 direction{};
 						float penetration = 0.0f;
-						if (BaseSceneCollisionHelpers::CalculateSphereSpherePushBack(shapeA, shapeB, direction, penetration)) {
-							BaseSceneCollisionHelpers::ApplyColliderPushBack(
+						if (baseSceneCollisionHelpers::CalculateSphereSpherePushBack(shapeA, shapeB, direction, penetration)) {
+							baseSceneCollisionHelpers::ApplyColliderPushBack(
 								recordA.owner, recordA.sphere->GetPushBackEnabled(),
 								recordB->owner, recordB->sphere->GetPushBackEnabled(), direction, penetration);
 						}
@@ -274,8 +277,8 @@ void CombatSystem::UpdateColliderCollisions(SceneWorld& sceneObjects, bool swept
 				}
 				Vector3 direction{};
 				float penetration = 0.0f;
-				if (BaseSceneCollisionHelpers::CalculateOBBSpherePushBack(obbShape, sphereShape, direction, penetration)) {
-					BaseSceneCollisionHelpers::ApplyColliderPushBack(
+				if (baseSceneCollisionHelpers::CalculateOBBSpherePushBack(obbShape, sphereShape, direction, penetration)) {
+					baseSceneCollisionHelpers::ApplyColliderPushBack(
 						obbRecord.owner, obb->GetPushBackEnabled(), sphereRecord.owner,
 						sphere->GetPushBackEnabled(), direction, penetration);
 				}

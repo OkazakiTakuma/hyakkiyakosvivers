@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "Input.h"
 #include <cassert>
 #include <cmath>
@@ -45,8 +46,8 @@ Vector3 NormalizeGamepadStick(SHORT rawX, SHORT rawY, SHORT rawDeadZone) {
 /// 共有インスタンスを取得します。
 /// </summary>
 Input* Input::GetInstance() {
-	static Input instance;
-	return &instance;
+	static Input sInstance;
+	return &sInstance;
 }
 
 /// <summary>
@@ -188,14 +189,14 @@ bool Input::TriggerGamepadDown() const {
 	       (gamepadLeftStick_.z < -0.5f && previousGamepadLeftStick_.z >= -0.5f);
 }
 
-bool Input::PushMouseButton(int buttonIndex) const {
+bool Input::PushMouseButton(int32_t buttonIndex) const {
 	if (buttonIndex < 0 || buttonIndex >= 8) {
 		return false;
 	}
 	return (mouseState_.rgbButtons[buttonIndex] & 0x80) != 0;
 }
 
-bool Input::TriggerMouseButton(int buttonIndex) const {
+bool Input::TriggerMouseButton(int32_t buttonIndex) const {
 	if (buttonIndex < 0 || buttonIndex >= 8) {
 		return false;
 	}

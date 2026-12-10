@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "components/EnemySpawnPoint/EnemySpawnPointComponent.h"
 
 namespace SVEngine {
@@ -72,9 +73,9 @@ void EnemySpawnPointComponent::SetCameraName(const std::string& name) {
 
 const std::string& EnemySpawnPointComponent::GetCameraName() const { return cameraName_; }
 
-void EnemySpawnPointComponent::SetSpawnCount(int count) { spawnCount_ = std::clamp(count, 1, 64); }
+void EnemySpawnPointComponent::SetSpawnCount(int32_t count) { spawnCount_ = std::clamp(count, 1, 64); }
 
-int EnemySpawnPointComponent::GetSpawnCount() const { return spawnCount_; }
+int32_t EnemySpawnPointComponent::GetSpawnCount() const { return spawnCount_; }
 
 void EnemySpawnPointComponent::SetOuterMargin(float margin) { outerMargin_ = margin < 0.0f ? 0.0f : margin; }
 
@@ -251,7 +252,7 @@ std::vector<EnemySpawnPointComponent::ScheduledSpawnRequest> EnemySpawnPointComp
 				continue;
 			}
 			schedule.frameCounter -= schedule.spawnIntervalFrames;
-			for (int count = 0; count < schedule.spawnAmount; ++count) {
+			for (int32_t count = 0; count < schedule.spawnAmount; ++count) {
 				requests.push_back({
 					schedule.enemyTypeName.empty() ? "Default" : schedule.enemyTypeName,
 					spawnPoints_[nextSpawnIndex_ % spawnPoints_.size()],
@@ -300,7 +301,7 @@ bool EnemySpawnPointComponent::IntersectCameraRayToGround(Camera* camera, const 
 		const Vector3 nearPoint = TransformCoord({ndc.x, ndc.y, 0.0f}, inverseViewProjection);
 		const Vector3 farPoint = TransformCoord({ndc.x, ndc.y, 1.0f}, inverseViewProjection);
 		const Vector3 direction = Normalize(farPoint - nearPoint);
-		if (std::fabs(direction.y) <= MathConstants::kNormalizationEpsilon) {
+		if (std::fabs(direction.y) <= mathConstants::kNormalizationEpsilon) {
 			return false;
 		}
 
@@ -341,9 +342,9 @@ void EnemySpawnPointComponent::RecalculateSpawnPoints() {
 			}
 		}
 
-		for (int index = 0; index < spawnCount_; ++index) {
+		for (int32_t index = 0; index < spawnCount_; ++index) {
 			// 各方向に対して視錐台の最遠点を投影し、さらに外側マージンを足して画面外へ配置する。
-			const float angle = (static_cast<float>(index) / static_cast<float>(spawnCount_)) * MathConstants::kPi * 2.0f;
+			const float angle = (static_cast<float>(index) / static_cast<float>(spawnCount_)) * mathConstants::kPi * 2.0f;
 			const Vector3 direction{std::cos(angle), 0.0f, std::sin(angle)};
 			float visibleRadiusInDirection = minimumRadius_;
 			for (const Vector3& corner : groundViewCorners_) {

@@ -1,9 +1,14 @@
+#include <cstdint>
 #include "repositories/EnemyWaveRepository.h"
+#include "helpers/SceneJsonUtility.h"
 #include "repositories/EnemyStatusRepository.h"
+
+#include <filesystem>
+#include <fstream>
 
 namespace SVEngine {
 
-namespace EnemyWaveRepository {
+namespace enemyWaveRepository {
 
 static const std::filesystem::path kWaveFile = "Resources/Data/enemy_waves.json";
 
@@ -27,9 +32,9 @@ static LoadResult Load() {
 			for (const auto& entry : it.value()) {
 				EnemyWaveMember member;
 				member.enemyType = entry.value("enemyType", member.enemyType);
-				member.offset = SceneJsonUtility::JsonToVector3(entry.at("offset"), {});
+				member.offset = sceneJsonUtility::JsonToVector3(entry.at("offset"), {});
 				if (entry.contains("stats")) {
-					member.stats = FromJson(entry.at("stats"), EnemyStats{});
+					member.stats = JsonToEnemyStats(entry.at("stats"), EnemyStats{});
 				}
 				auto& motion = member.motion;
 				motion.type = static_cast<EnemyWaveMotion>(std::clamp(entry.value("motion", 0), 0, 3));
@@ -74,15 +79,15 @@ bool Save(const std::string& name, const EnemyWave& wave) {
 			const auto& motion = member.motion;
 			nlohmann::json entry{
 				{"enemyType", member.enemyType},
-				{"offset", SceneJsonUtility::Vector3ToJson(member.offset)},
-				{"motion", static_cast<int>(motion.type)},
+				{"offset", sceneJsonUtility::Vector3ToJson(member.offset)},
+				{"motion", static_cast<int32_t>(motion.type)},
 				{"moveSeconds", motion.moveSeconds},
 				{"despawnSeconds", motion.despawnSeconds},
 				{"directionDegrees", motion.directionDegrees},
 				{"orbitDegreesPerSecond", motion.orbitDegreesPerSecond},
 				{"blocksPiercing", motion.blocksPiercing}};
 			if (member.stats) {
-				entry["stats"] = ToJson(*member.stats);
+				entry["stats"] = EnemyStatsToJson(*member.stats);
 			}
 			entries.push_back(std::move(entry));
 		}
@@ -104,6 +109,6 @@ bool Save(const std::string& name, const EnemyWave& wave) {
 	return true;
 }
 
-} // namespace EnemyWaveRepository
+} // namespace enemyWaveRepository
 
 } // namespace SVEngine

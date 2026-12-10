@@ -2,8 +2,10 @@
 
 #include "StringUtility.h"
 
+#include <algorithm>
 #include <fstream>
 #include <utility>
+#include <vector>
 
 namespace SVEngine {
 
@@ -32,24 +34,38 @@ bool ApplyObjectOverride(nlohmann::json& objects, const nlohmann::json& objectOv
 SceneSerializationResult LoadWithInheritance(
 	const std::filesystem::path& filePath,
 	nlohmann::json& root,
-	int depth) {
-	// 循環参照や過度に深い継承で無限再帰しないよう上限を設ける。
-	if (depth > 8) {
-		return {SceneSerializationError::InheritanceDepthExceeded, filePath.string()};
+	std::vector<std::filesystem::path>& inheritanceChain) {
+	std::error_code canonicalError;
+	auto normalizedPath = std::filesystem::weakly_canonical(filePath, canonicalError);
+	if (canonicalError) {
+		normalizedPath = filePath.lexically_normal();
 	}
+	const bool alreadyVisited = std::any_of(inheritanceChain.begin(), inheritanceChain.end(),
+		[&normalizedPath](const std::filesystem::path& visitedPath) {
+			std::error_code equivalentError;
+			return visitedPath == normalizedPath ||
+				std::filesystem::equivalent(visitedPath, normalizedPath, equivalentError);
+		});
+	if (alreadyVisited) {
+		return {SceneSerializationError::kInheritanceCycle,
+			"シーンJSONの継承が循環しています: " + stringUtility::PathToUtf8(filePath)};
+	}
+	constexpr size_t kMaxInheritanceDepth = 8;
+	if (inheritanceChain.size() > kMaxInheritanceDepth) {
+		return {SceneSerializationError::kInheritanceDepthExceeded, stringUtility::PathToUtf8(filePath)};
+	}
+	// 各シーンが持つ親は1つなので、読み込み経路を1本だけ保持する。
+	inheritanceChain.push_back(std::move(normalizedPath));
+
 	std::ifstream input(filePath);
 	if (!input) {
-		return {SceneSerializationError::FileNotFound, filePath.string()};
+		return {SceneSerializationError::kFileNotFound, stringUtility::PathToUtf8(filePath)};
 	}
 	nlohmann::json source;
-	try {
-		input >> source;
-	} catch (const nlohmann::json::exception& exception) {
-		return {SceneSerializationError::InvalidJson, exception.what()};
-	}
+	input >> source;
 	if (!source.is_object() ||
 		(source.contains("extends") && !source["extends"].is_string())) {
-		return {SceneSerializationError::InvalidJson, filePath.string()};
+		return {SceneSerializationError::kInvalidJson, stringUtility::PathToUtf8(filePath)};
 	}
 
 	const std::string extendsFile = source.value("extends", std::string());
@@ -59,12 +75,12 @@ SceneSerializationResult LoadWithInheritance(
 	}
 
 	// 親JSONを同じディレクトリ内へ限定し、絶対パスや親ディレクトリへの逸脱を防ぐ。
-	const std::filesystem::path extendsPath = StringUtility::Utf8ToPath(extendsFile);
+	const std::filesystem::path extendsPath = stringUtility::Utf8ToPath(extendsFile);
 	if (extendsPath.filename() != extendsPath || extendsPath.extension() != ".json") {
-		return {SceneSerializationError::InvalidExtendsPath, extendsFile};
+		return {SceneSerializationError::kInvalidExtendsPath, extendsFile};
 	}
 	SceneSerializationResult parentResult =
-		LoadWithInheritance(filePath.parent_path() / extendsPath, root, depth + 1);
+		LoadWithInheritance(filePath.parent_path() / extendsPath, root, inheritanceChain);
 	if (!parentResult.Succeeded()) {
 		return parentResult;
 	}
@@ -93,7 +109,17 @@ SceneSerializationResult LoadWithInheritance(
 SceneSerializationResult SceneSerializer::Load(
 	const std::filesystem::path& filePath,
 	nlohmann::json& root) {
-	return LoadWithInheritance(filePath, root, 0);
+	std::vector<std::filesystem::path> inheritanceChain;
+	nlohmann::json loadedRoot;
+	try {
+		auto result = LoadWithInheritance(filePath, loadedRoot, inheritanceChain);
+		if (result.Succeeded()) {
+			root = std::move(loadedRoot);
+		}
+		return result;
+	} catch (const nlohmann::json::exception& exception) {
+		return {SceneSerializationError::kInvalidJson, exception.what()};
+	}
 }
 
 SceneSerializationResult SceneSerializer::Save(
@@ -105,16 +131,16 @@ SceneSerializationResult SceneSerializer::Save(
 		std::filesystem::create_directories(filePath.parent_path(), directoryError);
 	}
 	if (directoryError) {
-		return {SceneSerializationError::WriteFailed, directoryError.message()};
+		return {SceneSerializationError::kWriteFailed, directoryError.message()};
 	}
 
 	std::ofstream output(filePath);
 	if (!output) {
-		return {SceneSerializationError::WriteFailed, filePath.string()};
+		return {SceneSerializationError::kWriteFailed, filePath.string()};
 	}
 	output << root.dump(4);
 	if (!output.good()) {
-		return {SceneSerializationError::WriteFailed, filePath.string()};
+		return {SceneSerializationError::kWriteFailed, filePath.string()};
 	}
 	return {};
 }

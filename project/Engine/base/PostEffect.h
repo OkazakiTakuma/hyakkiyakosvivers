@@ -1,6 +1,7 @@
 #pragma once
+#include <cstdint>
 #include "DirectXCommon.h"
-#include "struct.h"
+#include "RenderTypes.h"
 #include <array>
 #include <d3d12.h>
 #include <string>
@@ -233,7 +234,7 @@ private:
 	float radialBlurStrength_ = 0.16f;
 	/// <summary>ボス撃破など、通常のデバッグ設定を上書きせず一時的に加えるブラーです。</summary>
 	float cinematicRadialBlurStrength_ = 0.0f;
-	int radialBlurSamples_ = 16;
+	int32_t radialBlurSamples_ = 16;
 	float randomStrength_ = 0.1f;
 	// 深度差アウトラインの描画濃度、検出感度、サンプリング間隔です。
 	float outlineStrength_ = 1.6f;

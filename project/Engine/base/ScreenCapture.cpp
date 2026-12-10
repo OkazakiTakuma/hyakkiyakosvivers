@@ -56,7 +56,7 @@ void ScreenCapture::ProcessFrame(
 
 	if (recording_ && (width != recordingWidth_ || height != recordingHeight_)) {
 		// MP4 ストリーム途中では解像度を変更できないため、現在のファイルを正常に確定する。
-		Logger::Log("Screen recording stopped because the render size changed.\n");
+		logger::Log("Screen recording stopped because the render size changed.\n");
 		StopRecording();
 	}
 
@@ -70,14 +70,14 @@ void ScreenCapture::ProcessFrame(
 		D3D12_RESOURCE_STATE_PRESENT,
 		D3D12_RESOURCE_STATE_PRESENT);
 	if (FAILED(captureResult)) {
-		Logger::Log(std::format("Screen capture failed: 0x{:08X}\n", static_cast<uint32_t>(captureResult)));
+		logger::Log(std::format("Screen capture failed: 0x{:08X}\n", static_cast<uint32_t>(captureResult)));
 		screenshotRequested_ = false;
 		return;
 	}
 
 	const DirectX::Image* image = capturedImage.GetImage(0, 0, 0);
 	if (!image) {
-		Logger::Log("Screen capture failed: captured image is empty.\n");
+		logger::Log("Screen capture failed: captured image is empty.\n");
 		screenshotRequested_ = false;
 		return;
 	}
@@ -91,15 +91,15 @@ void ScreenCapture::ProcessFrame(
 			GUID_ContainerFormatPng,
 			path.c_str());
 		if (SUCCEEDED(saveResult)) {
-			Logger::Log("Screenshot saved: " + StringUtility::PathToUtf8(path) + "\n");
+			logger::Log("Screenshot saved: " + stringUtility::PathToUtf8(path) + "\n");
 		} else {
-			Logger::Log(std::format("Screenshot save failed: 0x{:08X}\n", static_cast<uint32_t>(saveResult)));
+			logger::Log(std::format("Screenshot save failed: 0x{:08X}\n", static_cast<uint32_t>(saveResult)));
 		}
 		screenshotRequested_ = false;
 	}
 
 	if (recording_ && !WriteVideoFrame(*image)) {
-		Logger::Log("Screen recording stopped because a video frame could not be written.\n");
+		logger::Log("Screen recording stopped because a video frame could not be written.\n");
 		StopRecording();
 	}
 }
@@ -121,7 +121,7 @@ bool ScreenCapture::StartRecording(uint32_t width, uint32_t height) {
 	if (!mediaFoundationStarted_) {
 		const HRESULT startupResult = MFStartup(MF_VERSION);
 		if (FAILED(startupResult)) {
-			Logger::Log(std::format("Media Foundation startup failed: 0x{:08X}\n", static_cast<uint32_t>(startupResult)));
+			logger::Log(std::format("Media Foundation startup failed: 0x{:08X}\n", static_cast<uint32_t>(startupResult)));
 			return false;
 		}
 		mediaFoundationStarted_ = true;
@@ -130,7 +130,7 @@ bool ScreenCapture::StartRecording(uint32_t width, uint32_t height) {
 	const std::filesystem::path path = MakeCapturePath(L"Recording", L".mp4");
 	HRESULT hr = MFCreateSinkWriterFromURL(path.c_str(), nullptr, nullptr, &sinkWriter_);
 	if (FAILED(hr)) {
-		Logger::Log(std::format("Screen recording file creation failed: 0x{:08X}\n", static_cast<uint32_t>(hr)));
+		logger::Log(std::format("Screen recording file creation failed: 0x{:08X}\n", static_cast<uint32_t>(hr)));
 		return false;
 	}
 
@@ -158,7 +158,7 @@ bool ScreenCapture::StartRecording(uint32_t width, uint32_t height) {
 	if (SUCCEEDED(hr)) hr = sinkWriter_->SetInputMediaType(videoStreamIndex_, inputType.Get(), nullptr);
 	if (SUCCEEDED(hr)) hr = sinkWriter_->BeginWriting();
 	if (FAILED(hr)) {
-		Logger::Log(std::format("Screen recording initialization failed: 0x{:08X}\n", static_cast<uint32_t>(hr)));
+		logger::Log(std::format("Screen recording initialization failed: 0x{:08X}\n", static_cast<uint32_t>(hr)));
 		sinkWriter_.Reset();
 		return false;
 	}
@@ -169,7 +169,7 @@ bool ScreenCapture::StartRecording(uint32_t width, uint32_t height) {
 	lastSampleTime_ = -1;
 	recordingStartTime_ = std::chrono::steady_clock::now();
 	recording_ = true;
-	Logger::Log("Screen recording started: " + StringUtility::PathToUtf8(path) + "\n");
+	logger::Log("Screen recording started: " + stringUtility::PathToUtf8(path) + "\n");
 	return true;
 }
 
@@ -178,12 +178,12 @@ void ScreenCapture::StopRecording() {
 		// Finalize で MP4 の索引情報を書き終えてからファイルを解放する。
 		const HRESULT hr = sinkWriter_->Finalize();
 		if (FAILED(hr)) {
-			Logger::Log(std::format("Screen recording finalization failed: 0x{:08X}\n", static_cast<uint32_t>(hr)));
+			logger::Log(std::format("Screen recording finalization failed: 0x{:08X}\n", static_cast<uint32_t>(hr)));
 		}
 	}
 	sinkWriter_.Reset();
 	if (recording_) {
-		Logger::Log("Screen recording stopped.\n");
+		logger::Log("Screen recording stopped.\n");
 	}
 	recording_ = false;
 	recordingWidth_ = 0;

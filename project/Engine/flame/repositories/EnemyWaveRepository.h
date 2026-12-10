@@ -6,7 +6,7 @@
 
 namespace SVEngine {
 
-namespace EnemyWaveRepository {
+namespace enemyWaveRepository {
 
 using Library = std::map<std::string, EnemyWave>;
 
@@ -18,6 +18,6 @@ struct LoadResult {
 const LoadResult& CachedLibrary();
 bool Save(const std::string& name, const EnemyWave& wave);
 
-} // namespace EnemyWaveRepository
+} // namespace enemyWaveRepository
 
 } // namespace SVEngine

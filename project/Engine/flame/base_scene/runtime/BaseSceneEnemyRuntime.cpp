@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "AudioManager.h"
 #include "data/PlayerAttackLevel.h"
@@ -24,6 +25,8 @@
 #include "base_scene/details/BaseSceneRuntimeDetails.h"
 
 namespace SVEngine {
+
+using namespace baseSceneRuntimeDetails;
 
 namespace {
 constexpr const char* kDropParticleGroup = "RuntimeDropSparkle";
@@ -57,10 +60,10 @@ public:
 		const bool striking = age >= attack->GetWindup();
 		const float progress = (std::min)(1.0f, age / attack->GetWindup());
 		std::vector<TrailRenderPoint> ring;
-		constexpr int kSegments = 32;
+		constexpr int32_t kSegments = 32;
 		ring.reserve(kSegments + 1);
-		for (int i = 0; i <= kSegments; ++i) {
-			const float angle = MathConstants::kTwoPi * i / kSegments;
+		for (int32_t i = 0; i <= kSegments; ++i) {
+			const float angle = mathConstants::kTwoPi * i / kSegments;
 			ring.push_back({ground + Vector3{std::sin(angle) * radius, 0.0f, std::cos(angle) * radius}, 1.0f});
 		}
 		const Vector4 ringColor{1.0f, 0.18f, 0.48f, 0.45f + 0.5f * progress};
@@ -137,7 +140,7 @@ void EmitSelfDestructExplosion(const Vector3& position, float explosionRadius) {
 	spark.baseVelocity = {0.0f, 0.024f, 0.0f};
 	spark.randomVelocityRange = {0.070f, 0.036f, 0.070f};
 	spark.randomPositionRange = {radius * 0.08f, radius * 0.08f, radius * 0.08f};
-	spark.randomRotateRange = {0.0f, 0.0f, MathConstants::kPi};
+	spark.randomRotateRange = {0.0f, 0.0f, mathConstants::kPi};
 	spark.isRandomRotate = true;
 	spark.lifeTime = 0.40f;
 	spark.color = {1.0f, 0.90f, 0.28f, 1.0f};
@@ -150,7 +153,7 @@ void EmitSelfDestructExplosion(const Vector3& position, float explosionRadius) {
 	ParticleEmitParam shockwave{};
 	shockwave.scale = {radius * 0.16f, radius * 0.16f, 1.0f};
 	shockwave.endScale = {radius, radius, 1.0f};
-	shockwave.baseRotate = {MathConstants::kPi * 0.5f, 0.0f, 0.0f};
+	shockwave.baseRotate = {mathConstants::kPi * 0.5f, 0.0f, 0.0f};
 	shockwave.lifeTime = 0.34f;
 	shockwave.color = {1.0f, 0.76f, 0.18f, 0.88f};
 	shockwave.endColor = {1.0f, 0.12f, 0.01f, 0.0f};
@@ -227,7 +230,7 @@ void BaseScene::UpdatePlayerAttacks() {
 	size_t nextLaserTargetIndex = 0;
 
 	for (PlayerAttackShotRequest& request : shotRequests) {
-		if (request.motionType == PlayerAttackEntityMotionType::SkyLaser) {
+		if (request.motionType == PlayerAttackEntityMotionType::kSkyLaser) {
 			// 画面内に標的が残っていない分のレーザーは生成しない。
 			if (nextLaserTargetIndex >= laserTargets.size()) {
 				continue;
@@ -249,12 +252,12 @@ Entity* BaseScene::CreateRuntimeEnemy(
 	// 時間帯倍率は生成時に固定し、戦闘中の最大HPや移動速度が突然変化しないようにする。
 	stats.health *= (std::max)(0.0f, statMultipliers.healthMultiplier);
 	stats.speed *= (std::max)(0.0f, statMultipliers.speedMultiplier);
-	stats.experience = (std::max)(0, static_cast<int>(std::lround(
+	stats.experience = (std::max)(0, static_cast<int32_t>(std::lround(
 		static_cast<float>(stats.experience) * (std::max)(0.0f, statMultipliers.experienceMultiplier))));
 	object->SetName(MakeUniqueObjectName(resolvedTypeName));
 	object->SetEditorType("Enemy");
 	object->GetTransform().translate = position;
-	if (!waveMember && stats.behavior == EnemyBehaviorType::SelfDestruct && stats.selfDestructSpawnInFront && target) {
+	if (!waveMember && stats.behavior == EnemyBehaviorType::kSelfDestruct && stats.selfDestructSpawnInFront && target) {
 		// 特殊な自爆敵はランダムなスポーン地点ではなく、プレイヤーが現在向いている正面へ割り込ませる。
 		const float playerYaw = target->GetTransform().rotate.y;
 		const Vector3 playerForward{std::sin(playerYaw), 0.0f, std::cos(playerYaw)};
@@ -345,13 +348,13 @@ Entity* BaseScene::CreateRuntimeExperience(const EnemyStats& enemyStats, const V
 	    ? modelFilePath
 	    : kEnemyDropModelFilePath;
 	Entity* firstExperienceObject = nullptr;
-	int remainingExperience = enemyStats.experience;
-	int particleIndex = 0;
+	int32_t remainingExperience = enemyStats.experience;
+	int32_t particleIndex = 0;
 	for (auto denominationIt = kExperienceDenominations.rbegin(); denominationIt != kExperienceDenominations.rend(); ++denominationIt) {
-		const int denomination = *denominationIt;
-		const int particleCount = remainingExperience / denomination;
+		const int32_t denomination = *denominationIt;
+		const int32_t particleCount = remainingExperience / denomination;
 		remainingExperience %= denomination;
-		for (int index = 0; index < particleCount; ++index, ++particleIndex) {
+		for (int32_t index = 0; index < particleCount; ++index, ++particleIndex) {
 			auto object = std::make_unique<Entity>();
 			object->SetName(MakeUniqueObjectName("Experience" + std::to_string(denomination)));
 			object->SetEditorType("Experience");
@@ -396,7 +399,7 @@ Entity* BaseScene::CreateRuntimeExperience(const EnemyStats& enemyStats, const V
 /// MoneyタイプではmoneyAmountを保持し、プレイヤーが接触した時に今回の獲得額へ加算します。
 /// </summary>
 Entity* BaseScene::CreateRuntimeItemDrop(
-	ItemDropType type, const Vector3& position, Entity* target, float healAmount, int moneyAmount) {
+	ItemDropType type, const Vector3& position, Entity* target, float healAmount, int32_t moneyAmount) {
 	// 撃破した敵にターゲットが設定されていない場合も回収できるよう、シーン内のプレイヤーを補完する。
 	if (!target) {
 		// 全スポーンポイントへ停止状態を伝え、経過秒数とスケジュールカウンターを凍結する。
@@ -410,8 +413,8 @@ Entity* BaseScene::CreateRuntimeItemDrop(
 
 	ModelManager::GetInstance()->LoadModel(kEnemyDropModelFilePath);
 	auto object = std::make_unique<Entity>();
-	const bool isHealthItem = type == ItemDropType::Health;
-	const bool isMoneyItem = type == ItemDropType::Money;
+	const bool isHealthItem = type == ItemDropType::kHealth;
+	const bool isMoneyItem = type == ItemDropType::kMoney;
 	// 種類ごとに名前、表示サイズ、色を変え、プレイ中に効果を判別できるようにする。
 	object->SetName(MakeUniqueObjectName(isHealthItem ? "HealthItem" : isMoneyItem ? "Money" : "ExperienceCollector"));
 	object->SetEditorType(isHealthItem ? "HealthItem" : isMoneyItem ? "Money" : "ExperienceCollector");
@@ -459,7 +462,7 @@ Entity* BaseScene::CreateRuntimeItemDrop(
 /// ボス撃破位置へ金色の強化報酬を1個生成します。
 /// upgradeCountはドロップ数ではなく、回収時に実行する強化抽選の回数です。
 /// </summary>
-void BaseScene::CreateRuntimeBossUpgradeDrop(const Vector3& position, Entity* target, int upgradeCount) {
+void BaseScene::CreateRuntimeBossUpgradeDrop(const Vector3& position, Entity* target, int32_t upgradeCount) {
 	if (!target) {
 		for (const auto& object : sceneObjects_) {
 			if (object->GetComponent<PlayerComponent>()) {
@@ -502,7 +505,7 @@ void BaseScene::CreateRuntimeBossUpgradeDrop(const Vector3& position, Entity* ta
 }
 
 /// <summary>各報酬枠で有効な3テーブルを重み抽選し、結果を演出用配列へ積みます。</summary>
-void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
+void BaseScene::RollBossRewards(PlayerComponent* player, int32_t rewardCount) {
 	bossRewardResults_.clear();
 	bossAcquisitionOfferQueue_.clear();
 	bossAcquisitionPlayer_ = player;
@@ -519,9 +522,9 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 
 	auto attackTexture = [](const std::string& name, const std::string& level) {
 		const PlayerAttackStats definition = LoadPlayerAttackStats(name);
-		if (!PlayerAttackLevel::IsSuper(level)) return definition.choiceTextureFilePath;
+		if (!playerAttackLevel::IsSuper(level)) return definition.choiceTextureFilePath;
 		for (const auto& levelStats : definition.levels) {
-			if (PlayerAttackLevel::IsSuper(levelStats.level)) return levelStats.choiceTextureFilePath;
+			if (playerAttackLevel::IsSuper(levelStats.level)) return levelStats.choiceTextureFilePath;
 		}
 		return std::string{};
 	};
@@ -532,61 +535,61 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 		return fallback;
 	};
 
-	for (int rewardIndex = 0; rewardIndex < rewardCount; ++rewardIndex) {
+	for (int32_t rewardIndex = 0; rewardIndex < rewardCount; ++rewardIndex) {
 		std::vector<LevelUpChoice> owned;
 		std::vector<LevelUpChoice> unownedWeapons;
 		std::vector<LevelUpChoice> unownedItems;
 		std::unordered_set<std::string> ownedAttackNames;
 		std::unordered_set<std::string> ownedStatusNames;
-		int emptyAttackSlot = -1;
-		int emptyStatusSlot = -1;
+		int32_t emptyAttackSlot = -1;
+		int32_t emptyStatusSlot = -1;
 
-		for (int index = 0; index < static_cast<int>(stats.attackSlots.size()); ++index) {
+		for (int32_t index = 0; index < static_cast<int32_t>(stats.attackSlots.size()); ++index) {
 			const PlayerAttackSlot& slot = stats.attackSlots[index];
 			if (slot.attackName.empty()) {
 				if (emptyAttackSlot < 0) emptyAttackSlot = index;
 				continue;
 			}
 			ownedAttackNames.insert(slot.attackName);
-			if (!slot.enabled || PlayerAttackLevel::IsSuper(slot.attackLevel)) continue;
-			const int level = std::atoi(slot.attackLevel.c_str());
-			if (level >= PlayerAttackLevel::kMinNormalLevel && level < PlayerAttackLevel::kMaxNormalLevel) {
+			if (!slot.enabled || playerAttackLevel::IsSuper(slot.attackLevel)) continue;
+			const int32_t level = std::atoi(slot.attackLevel.c_str());
+			if (level >= playerAttackLevel::kMinNormalLevel && level < playerAttackLevel::kMaxNormalLevel) {
 				const std::string nextLevel = std::to_string(level + 1);
 				const PlayerAttackStats definition = LoadPlayerAttackStats(slot.attackName);
-				owned.push_back({LevelUpChoiceType::AttackLevelUp, slot.attackName,
+				owned.push_back({LevelUpChoiceType::kAttackLevelUp, slot.attackName,
 					definition.GetDisplayName() + " Lv." + nextLevel,
 					attackDescription(slot.attackName, nextLevel, "Weapon upgraded"), index,
 					attackTexture(slot.attackName, nextLevel)});
 			} else if (slot.attackLevel == "5") {
 				const PlayerAttackStats definition = LoadPlayerAttackStats(slot.attackName);
-				const int requiredLevel = (std::max)(1, std::atoi(definition.superConditionStatusLevel.c_str()));
+				const int32_t requiredLevel = (std::max)(1, std::atoi(definition.superConditionStatusLevel.c_str()));
 				const bool conditionMet = !definition.superConditionStatusName.empty() &&
 					std::any_of(stats.statusSlots.begin(), stats.statusSlots.end(), [&](const PlayerStatusSlot& status) {
 						return status.enabled && status.statusName == definition.superConditionStatusName &&
 							std::atoi(status.level.c_str()) >= requiredLevel;
 					});
 				if (conditionMet) {
-					owned.push_back({LevelUpChoiceType::AttackSuper, slot.attackName,
+					owned.push_back({LevelUpChoiceType::kAttackSuper, slot.attackName,
 						definition.GetDisplayName(true), attackDescription(slot.attackName, "super", "Weapon evolved"),
 						index, attackTexture(slot.attackName, "super")});
 				}
 			}
 		}
 
-		for (int index = 0; index < static_cast<int>(stats.statusSlots.size()); ++index) {
+		for (int32_t index = 0; index < static_cast<int32_t>(stats.statusSlots.size()); ++index) {
 			const PlayerStatusSlot& slot = stats.statusSlots[index];
 			if (slot.statusName.empty()) {
 				if (emptyStatusSlot < 0) emptyStatusSlot = index;
 				continue;
 			}
 			ownedStatusNames.insert(slot.statusName);
-			const int level = std::atoi(slot.level.c_str());
+			const int32_t level = std::atoi(slot.level.c_str());
 			if (slot.enabled && level >= PlayerStatusItemStats::kFirstLevel && level < PlayerStatusItemStats::kMaxLevel) {
 				const PlayerStatusItemStats definition = LoadPlayerStatusItemStats(slot.statusName);
-				const int nextLevelIndex = level;
+				const int32_t nextLevelIndex = level;
 				const std::string description = definition.levelDescriptions[nextLevelIndex].empty()
 					? "Item upgraded" : definition.levelDescriptions[nextLevelIndex];
-				owned.push_back({LevelUpChoiceType::StatusLevelUp, slot.statusName,
+				owned.push_back({LevelUpChoiceType::kStatusLevelUp, slot.statusName,
 					definition.GetDisplayName() + " Lv." + std::to_string(level + 1), description, index,
 					definition.levelTextureFilePaths[nextLevelIndex]});
 			}
@@ -597,7 +600,7 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 				if (ownedAttackNames.contains(name) || reservedAttacks.contains(name) ||
 				    otherPlayerInitialAttacks.contains(name)) continue;
 				const PlayerAttackStats definition = LoadPlayerAttackStats(name);
-				unownedWeapons.push_back({LevelUpChoiceType::NewAttack, name, "Acquire " + definition.GetDisplayName(),
+				unownedWeapons.push_back({LevelUpChoiceType::kNewAttack, name, "Acquire " + definition.GetDisplayName(),
 					attackDescription(name, "1", "Acquire this weapon?"), -1, attackTexture(name, "1")});
 			}
 		}
@@ -605,7 +608,7 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 			for (const std::string& name : LoadPlayerStatusItemNames()) {
 				if (ownedStatusNames.contains(name) || reservedStatuses.contains(name)) continue;
 				const PlayerStatusItemStats definition = LoadPlayerStatusItemStats(name);
-				unownedItems.push_back({LevelUpChoiceType::NewStatus, name, "取得 " + definition.GetDisplayName(),
+				unownedItems.push_back({LevelUpChoiceType::kNewStatus, name, "取得 " + definition.GetDisplayName(),
 					definition.levelDescriptions[0].empty() ? "Acquire this item?" : definition.levelDescriptions[0],
 					-1, definition.levelTextureFilePaths[0]});
 			}
@@ -637,21 +640,21 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 		bossRewardResults_.push_back(selected);
 
 		switch (selected.type) {
-		case LevelUpChoiceType::AttackLevelUp:
-		case LevelUpChoiceType::AttackSuper:
-		case LevelUpChoiceType::StatusLevelUp:
+		case LevelUpChoiceType::kAttackLevelUp:
+		case LevelUpChoiceType::kAttackSuper:
+		case LevelUpChoiceType::kStatusLevelUp:
 			UpgradeOwnedEquipment(stats, selected, false);
 			statsChanged = true;
 			break;
-		case LevelUpChoiceType::NewAttack:
+		case LevelUpChoiceType::kNewAttack:
 			reservedAttacks.insert(selected.name);
 			bossAcquisitionOfferQueue_.push_back(selected);
 			break;
-		case LevelUpChoiceType::NewStatus:
+		case LevelUpChoiceType::kNewStatus:
 			reservedStatuses.insert(selected.name);
 			bossAcquisitionOfferQueue_.push_back(selected);
 			break;
-		case LevelUpChoiceType::Decline:
+		case LevelUpChoiceType::kDecline:
 			break;
 		}
 	}
@@ -683,8 +686,8 @@ void BaseScene::UpdateBossUpgradeRewards() {
 		}
 		PlayerComponent* player = reward->GetTarget() ? reward->GetTarget()->GetComponent<PlayerComponent>() : nullptr;
 		// 金色報酬を拾った瞬間に全体G強化を適用し、所持金と今回獲得額の両方へ反映する。
-		const int baseMoney = lootDropService_.GetBossRewardMoney(reward->GetBossUpgradeCount());
-		const int gainedMoney = sceneManager_ ? sceneManager_->ApplyGlobalGoldBonus(baseMoney) : baseMoney;
+		const int32_t baseMoney = lootDropService_.GetBossRewardMoney(reward->GetBossUpgradeCount());
+		const int32_t gainedMoney = sceneManager_ ? sceneManager_->ApplyGlobalGoldBonus(baseMoney) : baseMoney;
 		// challengeMoneyEarned_はリザルト表示用、AddMoneyは所持金更新とJSON即時保存を担当する。
 		gameplaySession_.AddChallengeMoney(gainedMoney);
 		if (sceneManager_) sceneManager_->AddMoney(gainedMoney);
@@ -692,9 +695,9 @@ void BaseScene::UpdateBossUpgradeRewards() {
 		bossRewardPresentationMoney_ = gainedMoney;
 		bossRewardPresentationTimer_ = 0.0f;
 		bossRewardPresentationReady_ = false;
-		SetGameplayMode(GameplayMode::BossRewardPresentation);
+		SetGameplayMode(GameplayMode::kBossRewardPresentation);
 		reward->MarkBossUpgradeApplied();
-		AudioManager::GetInstance().PlayEvent(SoundEvent::BossReward);
+		AudioManager::GetInstance().PlayEvent(SoundEvent::kBossReward);
 	}
 }
 
@@ -709,7 +712,7 @@ bool BaseScene::ShowNextBossAcquisitionOffer() {
 		bossAcquisitionOfferQueue_.erase(bossAcquisitionOfferQueue_.begin());
 		const PlayerStats& stats = bossAcquisitionPlayer_->GetBaseStats();
 		// 前の確認中にスロット状態が変わる可能性があるため、表示直前に所有状態と空き位置を再確認する。
-		if (offer.type == LevelUpChoiceType::NewAttack) {
+		if (offer.type == LevelUpChoiceType::kNewAttack) {
 			const auto owned = std::find_if(stats.attackSlots.begin(), stats.attackSlots.end(), [&offer](const PlayerAttackSlot& slot) {
 				return slot.attackName == offer.name;
 			});
@@ -720,8 +723,8 @@ bool BaseScene::ShowNextBossAcquisitionOffer() {
 			    otherPlayerInitialAttacks.contains(offer.name)) {
 				continue;
 			}
-			offer.slotIndex = static_cast<int>(std::distance(stats.attackSlots.begin(), empty));
-		} else if (offer.type == LevelUpChoiceType::NewStatus) {
+			offer.slotIndex = static_cast<int32_t>(std::distance(stats.attackSlots.begin(), empty));
+		} else if (offer.type == LevelUpChoiceType::kNewStatus) {
 			const auto owned = std::find_if(stats.statusSlots.begin(), stats.statusSlots.end(), [&offer](const PlayerStatusSlot& slot) {
 				return slot.statusName == offer.name;
 			});
@@ -731,7 +734,7 @@ bool BaseScene::ShowNextBossAcquisitionOffer() {
 			if (owned != stats.statusSlots.end() || empty == stats.statusSlots.end()) {
 				continue;
 			}
-			offer.slotIndex = static_cast<int>(std::distance(stats.statusSlots.begin(), empty));
+			offer.slotIndex = static_cast<int32_t>(std::distance(stats.statusSlots.begin(), empty));
 		} else {
 			continue;
 		}
@@ -742,7 +745,7 @@ bool BaseScene::ShowNextBossAcquisitionOffer() {
 		levelUpChoices_.clear();
 		levelUpChoices_.push_back(offer);
 		levelUpChoices_.push_back({
-			LevelUpChoiceType::Decline,
+			LevelUpChoiceType::kDecline,
 			"",
 			"Do not acquire",
 			"Skip this reward.",
@@ -750,7 +753,7 @@ bool BaseScene::ShowNextBossAcquisitionOffer() {
 			""
 		});
 		selectedLevelUpChoiceIndex_ = 0;
-		SetGameplayMode(GameplayMode::BossReward);
+		SetGameplayMode(GameplayMode::kBossReward);
 		return true;
 	}
 	bossAcquisitionPlayer_ = nullptr;
@@ -765,16 +768,16 @@ void BaseScene::UpdateEnemyAttacks() {
 
 		EnemyShotRequest fragment;
 		fragment.position = object->GetTransform().translate;
-		fragment.appearance = EnemyAttackAppearance::SplitFragment;
+		fragment.appearance = EnemyAttackAppearance::kSplitFragment;
 		fragment.speed = 0.14f;
 		fragment.attack = projectile->GetAttack() * 0.66f;
 		fragment.size = 0.22f;
 		fragment.lifeTime = 1.8f;
 		const Vector3 forward = projectile->GetDirection();
 		const float firstAngle = std::atan2(forward.x, forward.z);
-		constexpr int kFragmentCount = 6;
-		for (int i = 0; i < kFragmentCount; ++i) {
-			const float angle = firstAngle + MathConstants::kTwoPi * i / kFragmentCount;
+		constexpr int32_t kFragmentCount = 6;
+		for (int32_t i = 0; i < kFragmentCount; ++i) {
+			const float angle = firstAngle + mathConstants::kTwoPi * i / kFragmentCount;
 			fragment.direction = {std::sin(angle), 0.0f, std::cos(angle)};
 			shotRequests.push_back(fragment);
 		}
@@ -841,8 +844,8 @@ void BaseScene::UpdateEnemyAttacks() {
 		}
 	}
 	for (const EnemyShotRequest& request : shotRequests) {
-		if (request.appearance == EnemyAttackAppearance::CatShadow ||
-			request.appearance == EnemyAttackAppearance::TenguShadow) {
+		if (request.appearance == EnemyAttackAppearance::kCatShadow ||
+			request.appearance == EnemyAttackAppearance::kTenguShadow) {
 			CreateRuntimeBossShadow(request);
 		} else {
 			CreateRuntimeEnemyAttackEntity(request);
@@ -854,7 +857,7 @@ void BaseScene::UpdateEnemyAttacks() {
 }
 
 Entity* BaseScene::CreateRuntimeBossShadow(const EnemyShotRequest& request) {
-	const bool isCatShadow = request.appearance == EnemyAttackAppearance::CatShadow;
+	const bool isCatShadow = request.appearance == EnemyAttackAppearance::kCatShadow;
 	const char* enemyTypeName = isCatShadow ? "Stage1Boss" : "Stage2Boss";
 	Entity* shadow = CreateRuntimeEnemy(enemyTypeName, request.position, request.homingTarget);
 	if (!shadow) {
@@ -877,17 +880,17 @@ Entity* BaseScene::CreateRuntimeBossShadow(const EnemyShotRequest& request) {
 Entity* BaseScene::CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& request) {
 	auto object = std::make_unique<Entity>();
 	// 軌道タイプは移動だけでなく、竜巻ごとの名前・色・軌跡表現の選択にも使用する。
-	const bool isContractingTornado = request.motionType == EnemyAttackEntityMotionType::ContractingOrbit;
-	const bool isMagatama = request.appearance == EnemyAttackAppearance::PurpleMagatama;
-	const bool isLaser = request.appearance == EnemyAttackAppearance::SkyLaser;
-	const bool isSplitSeed = request.appearance == EnemyAttackAppearance::SplitSeed;
-	const bool isSplitFragment = request.appearance == EnemyAttackAppearance::SplitFragment;
-	const bool isCatShadow = request.appearance == EnemyAttackAppearance::CatShadow;
-	const bool isTenguShadow = request.appearance == EnemyAttackAppearance::TenguShadow;
+	const bool isContractingTornado = request.motionType == EnemyAttackEntityMotionType::kContractingOrbit;
+	const bool isMagatama = request.appearance == EnemyAttackAppearance::kPurpleMagatama;
+	const bool isLaser = request.appearance == EnemyAttackAppearance::kSkyLaser;
+	const bool isSplitSeed = request.appearance == EnemyAttackAppearance::kSplitSeed;
+	const bool isSplitFragment = request.appearance == EnemyAttackAppearance::kSplitFragment;
+	const bool isCatShadow = request.appearance == EnemyAttackAppearance::kCatShadow;
+	const bool isTenguShadow = request.appearance == EnemyAttackAppearance::kTenguShadow;
 	const bool isShadow = isCatShadow || isTenguShadow;
-	const bool isGiantTornado = request.motionType == EnemyAttackEntityMotionType::Homing && !isMagatama;
-	const bool isTornado = request.motionType == EnemyAttackEntityMotionType::ExpandingOrbit ||
-	    request.motionType == EnemyAttackEntityMotionType::ContractingOrbit || isGiantTornado;
+	const bool isGiantTornado = request.motionType == EnemyAttackEntityMotionType::kHoming && !isMagatama;
+	const bool isTornado = request.motionType == EnemyAttackEntityMotionType::kExpandingOrbit ||
+	    request.motionType == EnemyAttackEntityMotionType::kContractingOrbit || isGiantTornado;
 	object->SetName(MakeUniqueObjectName(
 	    isGiantTornado ? "BossGiantTornado"
 	    : isContractingTornado ? "BossConvergingTornado" : isTornado ? "BossTornado"
@@ -901,7 +904,7 @@ Entity* BaseScene::CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& reques
 
 	EnemyAttackEntityComponent* projectile = object->AddComponent<EnemyAttackEntityComponent>();
 	projectile->SetDirection(request.direction);
-	if (request.motionType == EnemyAttackEntityMotionType::ExpandingOrbit) {
+	if (request.motionType == EnemyAttackEntityMotionType::kExpandingOrbit) {
 		projectile->SetExpandingOrbit(
 		    request.orbitCenter,
 		    request.orbitAngle,
@@ -909,7 +912,7 @@ Entity* BaseScene::CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& reques
 		    request.orbitAngularSpeed,
 		    request.orbitRadialSpeed,
 		    request.orbitHeight);
-	} else if (request.motionType == EnemyAttackEntityMotionType::ContractingOrbit) {
+	} else if (request.motionType == EnemyAttackEntityMotionType::kContractingOrbit) {
 		projectile->SetContractingOrbit(
 		    request.orbitCenter,
 		    request.orbitAngle,
@@ -917,7 +920,7 @@ Entity* BaseScene::CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& reques
 		    request.orbitAngularSpeed,
 		    request.orbitRadialSpeed,
 		    request.orbitHeight);
-	} else if (request.motionType == EnemyAttackEntityMotionType::Homing) {
+	} else if (request.motionType == EnemyAttackEntityMotionType::kHoming) {
 		projectile->SetHomingTarget(request.homingTarget);
 	}
 	projectile->SetSpeed(request.speed);
@@ -991,7 +994,7 @@ Entity* BaseScene::CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& reques
 		ParticlePresetData tornadoPreset;
 		// 省略項目には生成直後の値を使い、旧形式のプリセットとも互換性を保つ。
 		CaptureParticlePreset(tornadoEmitter, tornadoPreset);
-		if (ParticlePresetRepository::Load("Tornado", tornadoPreset)) {
+		if (particlePresetRepository::Load("Tornado", tornadoPreset)) {
 			ApplyParticlePreset(tornadoEmitter, tornadoPreset);
 		}
 		tornadoEmitter->SetFrequency(isGiantTornado ? 0.040f : 0.055f);
@@ -1175,10 +1178,10 @@ void BaseScene::UpdateExperienceCompression() {
 
 	// 小さい単位から順に処理することで、1→10→50→100の連鎖圧縮を同じフレーム内で成立させる。
 	for (size_t denominationIndex = 0; denominationIndex + 1 < kExperienceDenominations.size(); ++denominationIndex) {
-		const int denomination = kExperienceDenominations[denominationIndex];
-		const int nextDenomination = kExperienceDenominations[denominationIndex + 1];
+		const int32_t denomination = kExperienceDenominations[denominationIndex];
+		const int32_t nextDenomination = kExperienceDenominations[denominationIndex + 1];
 		// 例: 1→10は10個、10→50は5個、50→100は2個必要になる。
-		const int requiredCount = nextDenomination / denomination;
+		const int32_t requiredCount = nextDenomination / denomination;
 
 		// 同じ単位だけを空間グリッドへ登録し、各基準点の近傍候補を全World走査せず取得する。
 		CollisionSpatialGrid experienceGrid(kExperienceCompressionDistance);
@@ -1208,10 +1211,10 @@ void BaseScene::UpdateExperienceCompression() {
 				}
 				if (Length(candidateObject->GetTransform().translate - anchorPosition) <= kExperienceCompressionDistance) {
 					nearbyObjects.push_back(candidateObject);
-					if (static_cast<int>(nearbyObjects.size()) == requiredCount) break;
+					if (static_cast<int32_t>(nearbyObjects.size()) == requiredCount) break;
 				}
 			}
-			if (static_cast<int>(nearbyObjects.size()) < requiredCount) continue;
+			if (static_cast<int32_t>(nearbyObjects.size()) < requiredCount) continue;
 
 			// まとめた経験値の中心へ残存オブジェクトを移し、次の単位の見た目と値へ更新する。
 			Vector3 mergedPosition{};
@@ -1243,7 +1246,7 @@ void BaseScene::UpdateItemDrops() {
 			continue;
 		}
 
-		if (item->GetType() == ItemDropType::CollectAllExperience) {
+		if (item->GetType() == ItemDropType::kCollectAllExperience) {
 			// ボス強化報酬や取得・圧縮済みの経験値は通常経験値ではないため対象外とする。
 			for (const auto& experienceObject : sceneObjects_) {
 				ExperienceComponent* experience = experienceObject->GetComponent<ExperienceComponent>();
@@ -1255,10 +1258,10 @@ void BaseScene::UpdateItemDrops() {
 				experience->SetAttractDistance((std::numeric_limits<float>::max)());
 				experience->SetAttractSpeed(0.22f);
 			}
-		} else if (item->GetType() == ItemDropType::Money) {
+		} else if (item->GetType() == ItemDropType::kMoney) {
 			// Gドロップを拾った瞬間に倍率を掛け、ゲームを途中終了しても獲得分が残るよう即時保存する。
-			const int baseMoney = item->GetMoneyAmount();
-			const int gainedMoney = sceneManager_ ? sceneManager_->ApplyGlobalGoldBonus(baseMoney) : baseMoney;
+			const int32_t baseMoney = item->GetMoneyAmount();
+			const int32_t gainedMoney = sceneManager_ ? sceneManager_->ApplyGlobalGoldBonus(baseMoney) : baseMoney;
 			// リザルト集計と永続所持金へ同じ補正後金額を渡し、画面表示との差を作らない。
 			gameplaySession_.AddChallengeMoney(gainedMoney);
 			if (sceneManager_) sceneManager_->AddMoney(gainedMoney);

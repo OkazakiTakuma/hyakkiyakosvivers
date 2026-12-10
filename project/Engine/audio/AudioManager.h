@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "Audio.h"
 
 #include <array>
@@ -11,8 +12,8 @@
 namespace SVEngine {
 
 enum class SoundEvent {
-	PlayerAttack, PlayerDamaged, EnemyHit, EnemyDefeated, ItemCollected,
-	LevelUp, BossAppear, BossReward, UiDecide, Count
+	kPlayerAttack, kPlayerDamaged, kEnemyHit, kEnemyDefeated, kItemCollected,
+	kLevelUp, kBossAppear, kBossReward, kUiDecide, kCount
 };
 
 class AudioManager {
@@ -29,8 +30,8 @@ public:
 private:
 	AudioManager() = default;
 
-	enum class Bus { Bgm, Se, Ui };
-	static constexpr size_t kEventCount = static_cast<size_t>(SoundEvent::Count);
+	enum class Bus { kBgm, kSe, kUi };
+	static constexpr size_t kEventCount = static_cast<size_t>(SoundEvent::kCount);
 	struct Track {
 		std::string clip;
 		float volume = 1.0f;
@@ -47,8 +48,8 @@ private:
 		float volume = 1.0f;
 		float pitchVariation = 0.0f;
 		float cooldown = 0.06f;
-		int maxVoices = 3;
-		Bus bus = Bus::Se;
+		int32_t maxVoices = 3;
+		Bus bus = Bus::kSe;
 	};
 	struct Settings {
 		float master = 1.0f;

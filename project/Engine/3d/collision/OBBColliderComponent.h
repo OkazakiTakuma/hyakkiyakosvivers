@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "../../collision/CollisionPrimitive.h"
 #include "core/EntityComponent.h"
 #include "core/Entity.h"
@@ -97,7 +98,7 @@ private:
 	/// <param name="color">色を指定します。</param>
 	static void DrawDebugOBB(const OBBColliderShape& obb, const Vector4& color) {
 		Vector3 vertices[8]{};
-		for (int i = 0; i < 8; ++i) {
+		for (int32_t i = 0; i < 8; ++i) {
 			const float xSign = (i & 1) ? 1.0f : -1.0f;
 			const float ySign = (i & 2) ? 1.0f : -1.0f;
 			const float zSign = (i & 4) ? 1.0f : -1.0f;
@@ -108,7 +109,7 @@ private:
 			    (zSign * obb.halfSize.z) * obb.orientation[2];
 		}
 
-		static constexpr int kEdges[12][2] = {
+		static constexpr int32_t kEdges[12][2] = {
 		    {0, 1}, {1, 3}, {3, 2}, {2, 0},
 		    {4, 5}, {5, 7}, {7, 6}, {6, 4},
 		    {0, 4}, {1, 5}, {2, 6}, {3, 7}

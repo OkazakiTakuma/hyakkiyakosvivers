@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "data/PlayerAttackDefinition.h"
 #include "data/PlayerStatsData.h"
 #include "data/PlayerStatusItemDefinition.h"
@@ -39,7 +40,7 @@ PlayerStatusItemDefinitions LoadPlayerStatusItemDefinitions();
 
 void SavePlayerStatusItemStats(const std::string& itemName, const PlayerStatusItemStats& stats);
 
-int PlayerStatusSlotLevelToIndex(const std::string& level);
+int32_t PlayerStatusSlotLevelToIndex(const std::string& level);
 
 PlayerStats MakeDefaultPlayerStats();
 

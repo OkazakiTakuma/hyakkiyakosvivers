@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "core/EntityComponent.h"
 #include "data/PlayerStatsData.h"
 #include "Vector.h"
@@ -36,7 +37,7 @@ public:
 	/// <summary>JSON保存用の基礎能力と、アイテム反映後の実効能力を分けて適用します。</summary>
 	void ApplyStats(const SVEngine::PlayerStats& baseStats, const SVEngine::PlayerStats& effectiveStats);
 	/// <summary>防御力と無敵時間を考慮してダメージを適用し、実際に減った整数ダメージを返します。</summary>
-	int TakeDamage(float rawDamage);
+	int32_t TakeDamage(float rawDamage);
 	void SetDemoMove(const SVEngine::Vector3& velocity) { demoControlled_ = true; demoMoveVelocity_ = velocity; }
 	float GetMaxHealth() const { return effectiveStats_.baseHealth * (effectiveStats_.health / 100.0f); }
 	/// <summary>キャラクター特性を含めた速度倍率です。100を等倍として扱います。</summary>
@@ -47,7 +48,7 @@ public:
 	const SVEngine::PlayerStats& GetStats() const { return effectiveStats_; }
 	const SVEngine::PlayerStats& GetBaseStats() const { return stats_; }
 	/// <summary>経験値補正を掛けた経験値を加算し、必要ならレベルアップ待ち回数を増やします。</summary>
-	void AddExperience(int experience);
+	void AddExperience(int32_t experience);
 	/// <summary>ショップの全体強化による獲得経験値上昇率を設定します。</summary>
 	void SetGlobalExperienceBonusPercent(float bonusPercent) { globalExperienceBonusPercent_ = bonusPercent < 0.0f ? 0.0f : bonusPercent; }
 	bool ConsumePendingLevelUp() {
@@ -57,16 +58,16 @@ public:
 		--pendingLevelUpCount_;
 		return true;
 	}
-	int GetPendingLevelUpCount() const { return pendingLevelUpCount_; }
+	int32_t GetPendingLevelUpCount() const { return pendingLevelUpCount_; }
 	/// <summary>指定レベルから次レベルへ上がるために必要な累積経験値を返します。</summary>
-	static int GetRequiredExperienceForNextLevel(int level);
-	void SetExperience(int experience) {
-		const int clampedExperience = experience < 0 ? 0 : experience;
+	static int32_t GetRequiredExperienceForNextLevel(int32_t level);
+	void SetExperience(int32_t experience) {
+		const int32_t clampedExperience = experience < 0 ? 0 : experience;
 		stats_.experience = clampedExperience;
 		effectiveStats_.experience = clampedExperience;
 	}
-	void SetLevel(int level) {
-		const int clampedLevel = level < 1 ? 1 : level;
+	void SetLevel(int32_t level) {
+		const int32_t clampedLevel = level < 1 ? 1 : level;
 		stats_.level = clampedLevel;
 		effectiveStats_.level = clampedLevel;
 	}
@@ -136,7 +137,7 @@ private:
 	std::string playerTypeName_ = "Default";
 	std::string modelFilePath_;
 	bool isAnimationModel_ = false;
-	int pendingLevelUpCount_ = 0;
+	int32_t pendingLevelUpCount_ = 0;
 	// シーンオブジェクトとは別にPlayerが所有し、右手ボーンへ追従させる刀の描画オブジェクト。
 	std::unique_ptr<SVEngine::Object3d> bladeObject_;
 };

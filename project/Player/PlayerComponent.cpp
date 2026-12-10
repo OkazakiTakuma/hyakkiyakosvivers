@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "PlayerComponent.h"
 #include "AudioManager.h"
 #include "MathConstants.h"
@@ -22,7 +23,7 @@ using namespace SVEngine;
 namespace {
 constexpr float kHealthRegenerationInterval = 6.0f;
 constexpr float kHealthRegenerationAmount = 1.0f;
-constexpr int kMikoBonusRewardLevelInterval = 5;
+constexpr int32_t kMikoBonusRewardLevelInterval = 5;
 constexpr float kCatMinimumDamageMultiplier = 0.5f;
 constexpr float kCatMaximumDamageMultiplier = 2.0f;
 // 初期爪の最遠配置約2.0 + 当たり判定半径約1.05 + 通常敵半径約0.45。
@@ -33,13 +34,13 @@ constexpr float kTenguDamageIncreasePerTenSpeed = 0.01f;
 // brade.obj はプレイヤーモデルより小さいため、装備表示用の倍率と柄の中心位置をまとめて管理する。
 constexpr float kBladeScale = 12.0f;
 constexpr float kBladeGripCenter = 0.007f * kBladeScale;
-constexpr int kLeftMouseButton = 0;
+constexpr int32_t kLeftMouseButton = 0;
 
 Vector3 MoveTowards(const Vector3& current, const Vector3& target, float maxDelta) {
 	// 現在速度を目標速度へ一定量だけ近づけ、入力の急停止・急加速を抑える。
 	const Vector3 difference = target - current;
 	const float distance = Length(difference);
-	if (distance <= maxDelta || distance <= MathConstants::kNormalizationEpsilon) {
+	if (distance <= maxDelta || distance <= mathConstants::kNormalizationEpsilon) {
 		return target;
 	}
 
@@ -88,7 +89,7 @@ bool TryGetMouseAimDirection(const Vector3& playerPosition, Vector3& outDirectio
 	const Vector3 nearPoint = Transformation({ndcX, ndcY, 0.0f}, inverseViewProjection);
 	const Vector3 farPoint = Transformation({ndcX, ndcY, 1.0f}, inverseViewProjection);
 	const Vector3 ray = farPoint - nearPoint;
-	if (std::fabs(ray.y) <= MathConstants::kNormalizationEpsilon) {
+	if (std::fabs(ray.y) <= mathConstants::kNormalizationEpsilon) {
 		return false;
 	}
 
@@ -101,7 +102,7 @@ bool TryGetMouseAimDirection(const Vector3& playerPosition, Vector3& outDirectio
 	Vector3 aimDirection = aimPoint - playerPosition;
 	aimDirection.y = 0.0f;
 	const float aimLength = Length(aimDirection);
-	if (aimLength <= MathConstants::kNormalizationEpsilon) {
+	if (aimLength <= mathConstants::kNormalizationEpsilon) {
 		return false;
 	}
 
@@ -150,7 +151,7 @@ void PlayerComponent::Update() {
 		keyboardMove.x += 1.0f;
 	}
 	const float keyboardLength = Length(keyboardMove);
-	if (keyboardLength > MathConstants::kNormalizationEpsilon) {
+	if (keyboardLength > mathConstants::kNormalizationEpsilon) {
 		keyboardMove = {keyboardMove.x / keyboardLength, 0.0f, keyboardMove.z / keyboardLength};
 	}
 
@@ -160,7 +161,7 @@ void PlayerComponent::Update() {
 	const float moveLength = Length(move);
 	Vector3 targetVelocity{0.0f, 0.0f, 0.0f};
 	const float effectiveMoveSpeed = GetEffectiveMoveSpeed();
-	if (moveLength > MathConstants::kNormalizationEpsilon) {
+	if (moveLength > mathConstants::kNormalizationEpsilon) {
 		// キーボード斜め入力とスティック入力を正規化し、斜め移動だけ速くならないようにする。
 		const Vector3 moveDirection = {move.x / moveLength, 0.0f, move.z / moveLength};
 		const float moveAmount = moveLength > 1.0f ? 1.0f : moveLength;
@@ -170,7 +171,7 @@ void PlayerComponent::Update() {
 	if (demoControlled_) {
 		targetVelocity = demoMoveVelocity_;
 	}
-	const bool hasMoveInput = Length(targetVelocity) > MathConstants::kNormalizationEpsilon;
+	const bool hasMoveInput = Length(targetVelocity) > mathConstants::kNormalizationEpsilon;
 	// 入力開始時と終了時で補間量を分け、歩き始めと停止を自然に見せる。
 	const float smoothingDelta = (hasMoveInput ? effectiveMoveSpeed * 0.18f : effectiveMoveSpeed * 0.14f) * frameScale;
 	currentMoveVelocity_ = demoControlled_ ? targetVelocity : MoveTowards(currentMoveVelocity_, targetVelocity, smoothingDelta);
@@ -192,7 +193,7 @@ void PlayerComponent::Update() {
 	if (!demoControlled_ && !hasFacingDirection) {
 		const Vector3 rightStick = input->GetGamepadRightStick();
 		const float rightStickLength = Length(rightStick);
-		if (rightStickLength > MathConstants::kNormalizationEpsilon) {
+		if (rightStickLength > mathConstants::kNormalizationEpsilon) {
 			facingDirection = {
 			    rightStick.x / rightStickLength,
 			    0.0f,
@@ -201,7 +202,7 @@ void PlayerComponent::Update() {
 			hasFacingDirection = true;
 		}
 	}
-	if (!hasFacingDirection && currentSpeed > MathConstants::kNormalizationEpsilon) {
+	if (!hasFacingDirection && currentSpeed > mathConstants::kNormalizationEpsilon) {
 		facingDirection = {
 		    currentMoveVelocity_.x / currentSpeed,
 		    0.0f,
@@ -213,7 +214,7 @@ void PlayerComponent::Update() {
 		owner->GetTransform().rotate.y = std::atan2(facingDirection.x, facingDirection.z);
 	}
 
-	if (currentSpeed <= MathConstants::kNormalizationEpsilon) {
+	if (currentSpeed <= mathConstants::kNormalizationEpsilon) {
 		return;
 	}
 
@@ -279,7 +280,7 @@ void PlayerComponent::Draw3D() {
 	// 位置は右手に追従させ、向きは歩行中の手首回転に影響されないようプレイヤーのY回転を使う。
 	const Matrix4x4 bladeWorldMatrix = MakeAffineMatrix(
 	    {kBladeScale, kBladeScale, kBladeScale},
-	    {MathConstants::kPi * 0.5f, playerYaw, 0.0f},
+	    {mathConstants::kPi * 0.5f, playerYaw, 0.0f},
 	    bladePosition);
 	bladeObject_->SetWorldMatrixOverride(bladeWorldMatrix);
 	// 刀はシーン管理外のObject3dなので、追従カメラへ毎フレーム明示的に同期する。
@@ -349,7 +350,7 @@ float PlayerComponent::GetEffectiveSpeedPercent() const {
 	}
 
 	// Lv1を基準とし、レベルアップするたびに現在の速度倍率を1%ずつ高める。
-	const int completedLevelUps = (std::max)(0, effectiveStats_.level - 1);
+	const int32_t completedLevelUps = (std::max)(0, effectiveStats_.level - 1);
 	return effectiveStats_.speed *
 	       (1.0f + static_cast<float>(completedLevelUps) * kTenguSpeedIncreasePerLevel);
 }
@@ -367,13 +368,13 @@ float PlayerComponent::GetOutgoingDamageMultiplier(float targetDistance) const {
 	}
 	if (playerTypeName_ == "烏天狗") {
 		// 特性適用後の速度10ごとに、最終与ダメージを1%増やす。
-		const int speedSteps = static_cast<int>(std::floor(GetEffectiveSpeedPercent() / 10.0f));
+		const int32_t speedSteps = static_cast<int32_t>(std::floor(GetEffectiveSpeedPercent() / 10.0f));
 		return 1.0f + static_cast<float>((std::max)(0, speedSteps)) * kTenguDamageIncreasePerTenSpeed;
 	}
 	return 1.0f;
 }
 
-int PlayerComponent::TakeDamage(float rawDamage) {
+int32_t PlayerComponent::TakeDamage(float rawDamage) {
 	if (demoControlled_ || rawDamage <= 0.0f || currentHealth_ <= 0.0f || damageInvincibilityTimer_ > 0.0f) {
 		return 0;
 	}
@@ -382,7 +383,7 @@ int PlayerComponent::TakeDamage(float rawDamage) {
 	constexpr float kDamageReductionPerDefensePoint = 0.01f;
 	const float damageRate = 1.0f - effectiveStats_.defense * kDamageReductionPerDefensePoint;
 	const float clampedRate = damageRate < 0.0f ? 0.0f : damageRate;
-	const int damage = static_cast<int>(std::ceil(rawDamage * clampedRate));
+	const int32_t damage = static_cast<int32_t>(std::ceil(rawDamage * clampedRate));
 	if (damage <= 0) {
 		return 0;
 	}
@@ -391,11 +392,11 @@ int PlayerComponent::TakeDamage(float rawDamage) {
 	damageInvincibilityTimer_ = effectiveStats_.damageInvincibilityDuration;
 	// 防御計算後に実ダメージが発生した場合だけ、被弾用ポストエフェクトを再生する。
 	PostEffect::GetInstance()->TriggerDamageVignette();
-	AudioManager::GetInstance().PlayEvent(SoundEvent::PlayerDamaged);
+	AudioManager::GetInstance().PlayEvent(SoundEvent::kPlayerDamaged);
 	return damage;
 }
 
-void PlayerComponent::AddExperience(int experience) {
+void PlayerComponent::AddExperience(int32_t experience) {
 	if (experience <= 0) {
 		return;
 	}
@@ -404,10 +405,10 @@ void PlayerComponent::AddExperience(int experience) {
 	// 例: 通常100% + 全体強化30%なら、10EXP取得時にceil(10 * 1.3) = 13EXPを加算する。
 	const float correctionRate = (effectiveStats_.experienceCorrection + globalExperienceBonusPercent_) / 100.0f;
 	const double correctedValue = std::ceil(static_cast<double>(experience) * static_cast<double>(correctionRate));
-	constexpr int kMaxExperience = (std::numeric_limits<int>::max)();
-	const int correctedExperience = correctedValue >= static_cast<double>(kMaxExperience)
+	constexpr int32_t kMaxExperience = (std::numeric_limits<int32_t>::max)();
+	const int32_t correctedExperience = correctedValue >= static_cast<double>(kMaxExperience)
 	                                    ? kMaxExperience
-	                                    : static_cast<int>(correctedValue);
+	                                    : static_cast<int32_t>(correctedValue);
 	if (correctedExperience <= 0) {
 		return;
 	}
@@ -418,46 +419,46 @@ void PlayerComponent::AddExperience(int experience) {
 	UpdateLevelFromExperience();
 }
 
-int PlayerComponent::GetRequiredExperienceForNextLevel(int level) {
+int32_t PlayerComponent::GetRequiredExperienceForNextLevel(int32_t level) {
 	// Lv1から順に必要値を増やす。int上限を超える場合は最大値で打ち止めにする。
-	const int safeLevel = level < 1 ? 1 : level;
+	const int32_t safeLevel = level < 1 ? 1 : level;
 	constexpr float kExperienceGrowthRate = 1.8f;
-	constexpr long long kMaxExperience = static_cast<long long>((std::numeric_limits<int>::max)());
-	long long requiredExperience = 0;
-	long long levelExperience = 4;
-	for (int currentLevel = 1; currentLevel <= safeLevel; ++currentLevel) {
+	constexpr int64_t kMaxExperience = static_cast<int64_t>((std::numeric_limits<int32_t>::max)());
+	int64_t requiredExperience = 0;
+	int64_t levelExperience = 4;
+	for (int32_t currentLevel = 1; currentLevel <= safeLevel; ++currentLevel) {
 		requiredExperience += levelExperience;
 		if (requiredExperience >= kMaxExperience) {
-			return static_cast<int>(kMaxExperience);
+			return static_cast<int32_t>(kMaxExperience);
 		}
 		if (currentLevel == safeLevel) {
-			return static_cast<int>(requiredExperience);
+			return static_cast<int32_t>(requiredExperience);
 		}
 		if (levelExperience > kMaxExperience / 2) {
-			return static_cast<int>(kMaxExperience);
+			return static_cast<int32_t>(kMaxExperience);
 		}
 		// 従来どおりfloatで倍率を掛け、小数部を切り捨てる。
-		levelExperience = static_cast<long long>(static_cast<float>(levelExperience) * kExperienceGrowthRate);
+		levelExperience = static_cast<int64_t>(static_cast<float>(levelExperience) * kExperienceGrowthRate);
 	}
-	return static_cast<int>(requiredExperience);
+	return static_cast<int32_t>(requiredExperience);
 }
 
 void PlayerComponent::UpdateLevelFromExperience() {
 	// 現在経験値で到達済みのレベルまで一気に上げ、後続の報酬選択処理へ回数を渡す。
-	constexpr int kMaxExperience = (std::numeric_limits<int>::max)();
-	const int previousLevel = stats_.level;
+	constexpr int32_t kMaxExperience = (std::numeric_limits<int32_t>::max)();
+	const int32_t previousLevel = stats_.level;
 	while (true) {
-		const int requiredExperience = GetRequiredExperienceForNextLevel(stats_.level);
+		const int32_t requiredExperience = GetRequiredExperienceForNextLevel(stats_.level);
 		if (requiredExperience == kMaxExperience || stats_.experience < requiredExperience) {
 			break;
 		}
 		++stats_.level;
 	}
 	effectiveStats_.level = stats_.level;
-	const int gainedLevels = stats_.level - previousLevel;
+	const int32_t gainedLevels = stats_.level - previousLevel;
 	pendingLevelUpCount_ += gainedLevels;
 	if (gainedLevels > 0) {
-		AudioManager::GetInstance().PlayEvent(SoundEvent::LevelUp);
+		AudioManager::GetInstance().PlayEvent(SoundEvent::kLevelUp);
 	}
 	if (playerTypeName_ == "巫女" && gainedLevels > 0) {
 		// Lv5、10、15…をまたいだ回数だけ、通常分とは別の報酬選択を追加する。

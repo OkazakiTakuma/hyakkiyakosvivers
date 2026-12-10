@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "StringUtility.h"
 #include "helpers/BaseSceneEditorGeometry.h"
@@ -17,6 +18,11 @@
 
 namespace SVEngine {
 
+#ifdef USE_IMGUI
+using namespace baseSceneEditorDetails;
+using namespace baseSceneResourceCatalog;
+#endif
+
 void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 #ifdef USE_IMGUI
 	if (!selectedObject) {
@@ -31,9 +37,9 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 	ImGui::Separator();
 	ImGui::Text("パーティクルエミッター");
 
-	const std::vector<std::string> particlePresets = ParticlePresetRepository::LoadNames();
+	const std::vector<std::string> particlePresets = particlePresetRepository::LoadNames();
 	if (!particlePresets.empty()) {
-		if (selectedParticlePresetIndex_ >= static_cast<int>(particlePresets.size())) {
+		if (selectedParticlePresetIndex_ >= static_cast<int32_t>(particlePresets.size())) {
 			selectedParticlePresetIndex_ = 0;
 		}
 
@@ -43,12 +49,12 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 			presetLabels.push_back(presetName.c_str());
 		}
 
-		ImGui::Combo("プリセット", &selectedParticlePresetIndex_, presetLabels.data(), static_cast<int>(presetLabels.size()));
+		ImGui::Combo("プリセット", &selectedParticlePresetIndex_, presetLabels.data(), static_cast<int32_t>(presetLabels.size()));
 		if (ImGui::Button("プリセットを適用")) {
 			ParticlePresetData preset;
 			// JSONに無い項目は現在値を維持し、旧プリセットも同じ見た目で適用する。
 			CaptureParticlePreset(emitter, preset);
-			if (ParticlePresetRepository::Load(particlePresets[selectedParticlePresetIndex_], preset)) {
+			if (particlePresetRepository::Load(particlePresets[selectedParticlePresetIndex_], preset)) {
 				ApplyParticlePreset(emitter, preset);
 			}
 		}
@@ -66,21 +72,21 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 	if (ImGui::Button("プリセットを保存")) {
 		ParticlePresetData preset;
 		if (CaptureParticlePreset(emitter, preset)) {
-			ParticlePresetRepository::Save(particlePresetNameBuffer_.data(), preset);
+			particlePresetRepository::Save(particlePresetNameBuffer_.data(), preset);
 		}
 	}
 
 	const std::vector<std::string> textures = CollectResourceTexturePaths();
 	if (!textures.empty()) {
-		int textureIndex = 0;
-		for (int index = 0; index < static_cast<int>(textures.size()); index++) {
+		int32_t textureIndex = 0;
+		for (int32_t index = 0; index < static_cast<int32_t>(textures.size()); index++) {
 			if (textures[index] == emitter->GetTextureFilePath()) {
 				textureIndex = index;
 				break;
 			}
 		}
 		std::vector<const char*> textureLabels = MakeLabelPointers(textures);
-		if (ImGui::Combo("パーティクルテクスチャ", &textureIndex, textureLabels.data(), static_cast<int>(textureLabels.size()))) {
+		if (ImGui::Combo("パーティクルテクスチャ", &textureIndex, textureLabels.data(), static_cast<int32_t>(textureLabels.size()))) {
 			emitter->SetTexture(textures[textureIndex]);
 		}
 	}
@@ -96,8 +102,8 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 	}
 
 	ParticleEmitParam param = emitter->GetParam();
-	int count = static_cast<int>(param.count);
-	if (ImGui::DragInt("放出数", &count, 1.0f, 0, static_cast<int>(ParticleManager::kMaxParticle))) {
+	int32_t count = static_cast<int32_t>(param.count);
+	if (ImGui::DragInt("放出数", &count, 1.0f, 0, static_cast<int32_t>(ParticleManager::kMaxParticle))) {
 		param.count = static_cast<uint32_t>(count);
 		emitter->SetParam(param);
 	}
@@ -163,13 +169,13 @@ void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 	}
 	emitter->SetParam(param);
 
-	int meshType = static_cast<int>(emitter->GetMeshType());
+	int32_t meshType = static_cast<int32_t>(emitter->GetMeshType());
 	const char* meshTypeLabels[] = {"四角形", "リング", "円柱"};
 	if (ImGui::Combo("メッシュの種類", &meshType, meshTypeLabels, _countof(meshTypeLabels))) {
 		emitter->SetMeshType(static_cast<ParticleMeshType>(meshType));
 	}
 
-	int blendMode = static_cast<int>(emitter->GetBlendMode());
+	int32_t blendMode = static_cast<int32_t>(emitter->GetBlendMode());
 	const char* blendModeLabels[] = {"なし", "通常", "加算", "減算", "乗算", "スクリーン"};
 	if (ImGui::Combo("合成モード", &blendMode, blendModeLabels, _countof(blendModeLabels))) {
 		emitter->SetBlendMode(static_cast<BlendMode>(blendMode));
@@ -465,21 +471,21 @@ void BaseScene::DrawCameraInspector(Entity* selectedObject) {
 		cameraComponent->SetLocalOffset({0.0f, 15.0f, 0.0f});
 		cameraComponent->SetFollowOffset({0.0f, 15.0f, 0.0f});
 		cameraComponent->SetOverrideRotationEnabled(true);
-		cameraComponent->SetOverrideRotation({MathConstants::kPi * 0.5f, 0.0f, 0.0f});
+		cameraComponent->SetOverrideRotation({mathConstants::kPi * 0.5f, 0.0f, 0.0f});
 		cameraComponent->SetFovY(0.75f);
 		cameraComponent->SetFarClip(1000.0f);
 	}
 
 	std::vector<std::string> linkLabels;
 	linkLabels.push_back("なし");
-	int currentLinkIndex = 0;
+	int32_t currentLinkIndex = 0;
 	for (const auto& object : sceneObjects_) {
 		if (object.get() == selectedObject) {
 			continue;
 		}
 		linkLabels.push_back(object->GetName());
 		if (cameraComponent->GetFollowTarget() == object.get() || cameraComponent->GetFollowTargetName() == object->GetName()) {
-			currentLinkIndex = static_cast<int>(linkLabels.size()) - 1;
+			currentLinkIndex = static_cast<int32_t>(linkLabels.size()) - 1;
 		}
 	}
 
@@ -489,13 +495,15 @@ void BaseScene::DrawCameraInspector(Entity* selectedObject) {
 		linkLabelPtrs.push_back(label.c_str());
 	}
 
-	if (ImGui::Combo("追従対象", &currentLinkIndex, linkLabelPtrs.data(), static_cast<int>(linkLabelPtrs.size()))) {
+	if (ImGui::Combo("追従対象", &currentLinkIndex, linkLabelPtrs.data(), static_cast<int32_t>(linkLabelPtrs.size()))) {
 		if (currentLinkIndex == 0) {
 			cameraComponent->SetFollowTarget(nullptr);
 		} else {
 			cameraComponent->SetFollowTarget(FindObjectByName(linkLabels[currentLinkIndex]));
 		}
 	}
+#else
+	(void)selectedObject;
 #endif
 }
 
@@ -531,9 +539,9 @@ void BaseScene::DrawEditorGizmo() {
 	Matrix4x4 objectMatrix{};
 	float translation[3] = {transform.translate.x, transform.translate.y, transform.translate.z};
 	float rotation[3] = {
-	    BaseSceneEditorGeometry::ToDegrees(transform.rotate.x),
-	    BaseSceneEditorGeometry::ToDegrees(transform.rotate.y),
-	    BaseSceneEditorGeometry::ToDegrees(transform.rotate.z)
+	    baseSceneEditorGeometry::ToDegrees(transform.rotate.x),
+	    baseSceneEditorGeometry::ToDegrees(transform.rotate.y),
+	    baseSceneEditorGeometry::ToDegrees(transform.rotate.z)
 	};
 	float scale[3] = {transform.scale.x, transform.scale.y, transform.scale.z};
 	ImGuizmo::RecomposeMatrixFromComponents(translation, rotation, scale, &objectMatrix.m[0][0]);
@@ -553,7 +561,7 @@ void BaseScene::DrawEditorGizmo() {
 	    ImGuizmo::ROTATE,
 	    ImGuizmo::SCALE
 	};
-	const int operationIndex = gizmoOperationIndex_ >= 0 && gizmoOperationIndex_ < _countof(gizmoOperations) ? gizmoOperationIndex_ : 0;
+	const int32_t operationIndex = gizmoOperationIndex_ >= 0 && gizmoOperationIndex_ < _countof(gizmoOperations) ? gizmoOperationIndex_ : 0;
 	const ImGuizmo::MODE gizmoMode = gizmoOperations[operationIndex] == ImGuizmo::SCALE ? ImGuizmo::LOCAL : ImGuizmo::WORLD;
 
 	// 操作中に更新された行列を再分解し、選択中オブジェクトの Transform へ反映します。
@@ -561,9 +569,9 @@ void BaseScene::DrawEditorGizmo() {
 		ImGuizmo::DecomposeMatrixToComponents(&objectMatrix.m[0][0], translation, rotation, scale);
 		transform.translate = {translation[0], translation[1], translation[2]};
 		transform.rotate = {
-		    BaseSceneEditorGeometry::ToRadians(rotation[0]),
-		    BaseSceneEditorGeometry::ToRadians(rotation[1]),
-		    BaseSceneEditorGeometry::ToRadians(rotation[2])
+		    baseSceneEditorGeometry::ToRadians(rotation[0]),
+		    baseSceneEditorGeometry::ToRadians(rotation[1]),
+		    baseSceneEditorGeometry::ToRadians(rotation[2])
 		};
 		transform.scale = {scale[0], scale[1], scale[2]};
 	}
@@ -657,19 +665,19 @@ void SceneEditorSkyBox::DrawControls() {
 	}
 
 	if (!textureFilePath_.empty()) {
-		for (int index = 0; index < static_cast<int>(ddsTextures.size()); ++index) {
+		for (int32_t index = 0; index < static_cast<int32_t>(ddsTextures.size()); ++index) {
 			if (ddsTextures[index] == textureFilePath_) {
 				selectedTextureIndex_ = index;
 				break;
 			}
 		}
 	}
-	if (selectedTextureIndex_ >= static_cast<int>(ddsTextures.size())) {
+	if (selectedTextureIndex_ >= static_cast<int32_t>(ddsTextures.size())) {
 		selectedTextureIndex_ = 0;
 	}
 
 	std::vector<const char*> textureLabels = MakeLabelPointers(ddsTextures);
-	ImGui::Combo("DDSテクスチャ", &selectedTextureIndex_, textureLabels.data(), static_cast<int>(textureLabels.size()));
+	ImGui::Combo("DDSテクスチャ", &selectedTextureIndex_, textureLabels.data(), static_cast<int32_t>(textureLabels.size()));
 
 	if (ImGui::Button("スカイボックスを作成")) {
 		Load(ddsTextures[selectedTextureIndex_]);

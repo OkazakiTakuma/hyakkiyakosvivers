@@ -23,18 +23,18 @@ bool IsValidStageId(const std::string& stageId) {
 }
 }
 
-namespace StageUnlockConditionsRepository {
+namespace stageUnlockConditionsRepository {
 
 StageUnlockConditionsLoadStatus Load(std::unordered_map<std::string, std::string>& conditions) {
-	std::ifstream input(StringUtility::Utf8ToPath(kFilePath));
-	if (!input) return StageUnlockConditionsLoadStatus::NotFound;
+	std::ifstream input(stringUtility::Utf8ToPath(kFilePath));
+	if (!input) return StageUnlockConditionsLoadStatus::kNotFound;
 
 	try {
 		nlohmann::json root;
 		input >> root;
 		if (!root.is_object() || !root.contains("stageUnlockPrerequisites") ||
 			!root.at("stageUnlockPrerequisites").is_object()) {
-			return StageUnlockConditionsLoadStatus::Invalid;
+			return StageUnlockConditionsLoadStatus::kInvalid;
 		}
 
 		std::unordered_map<std::string, std::string> loaded;
@@ -48,9 +48,9 @@ StageUnlockConditionsLoadStatus Load(std::unordered_map<std::string, std::string
 			}
 		}
 		conditions = std::move(loaded);
-		return StageUnlockConditionsLoadStatus::Loaded;
+		return StageUnlockConditionsLoadStatus::kLoaded;
 	} catch (...) {
-		return StageUnlockConditionsLoadStatus::Invalid;
+		return StageUnlockConditionsLoadStatus::kInvalid;
 	}
 }
 
@@ -68,11 +68,11 @@ bool Save(const std::unordered_map<std::string, std::string>& conditions) {
 		root["stageUnlockPrerequisites"][stageId] = conditions.at(stageId);
 	}
 
-	std::filesystem::create_directories(StringUtility::Utf8ToPath(kFilePath).parent_path());
-	std::ofstream output(StringUtility::Utf8ToPath(kFilePath));
+	std::filesystem::create_directories(stringUtility::Utf8ToPath(kFilePath).parent_path());
+	std::ofstream output(stringUtility::Utf8ToPath(kFilePath));
 	if (!output) return false;
 	output << std::setw(4) << root << std::endl;
 	return output.good();
 }
 
-} // namespace StageUnlockConditionsRepository
+} // namespace stageUnlockConditionsRepository

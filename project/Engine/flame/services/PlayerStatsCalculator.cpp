@@ -12,13 +12,13 @@ PlayerStats ApplyPlayerStatusItems(
 		float PlayerStats::* field;
 	};
 	static constexpr StatusTarget kStatusTargets[] = {
-		{PlayerStatusItemType::Attack, &PlayerStats::attack},
-		{PlayerStatusItemType::Health, &PlayerStats::health},
-		{PlayerStatusItemType::AttackSpeed, &PlayerStats::attackSpeed},
-		{PlayerStatusItemType::Speed, &PlayerStats::speed},
-		{PlayerStatusItemType::Defense, &PlayerStats::defense},
-		{PlayerStatusItemType::AttackSize, &PlayerStats::attackSize},
-		{PlayerStatusItemType::Experience, &PlayerStats::experienceCorrection},
+		{PlayerStatusItemType::kAttack, &PlayerStats::attack},
+		{PlayerStatusItemType::kHealth, &PlayerStats::health},
+		{PlayerStatusItemType::kAttackSpeed, &PlayerStats::attackSpeed},
+		{PlayerStatusItemType::kSpeed, &PlayerStats::speed},
+		{PlayerStatusItemType::kDefense, &PlayerStats::defense},
+		{PlayerStatusItemType::kAttackSize, &PlayerStats::attackSize},
+		{PlayerStatusItemType::kExperience, &PlayerStats::experienceCorrection},
 	};
 
 	PlayerStats effectiveStats = baseStats;

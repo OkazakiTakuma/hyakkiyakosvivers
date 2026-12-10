@@ -1,5 +1,5 @@
 #pragma once
-#include "struct.h"
+#include "RenderTypes.h"
 #include <string>
 #include <vector>
 #pragma warning(push)

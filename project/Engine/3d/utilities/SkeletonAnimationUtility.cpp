@@ -72,7 +72,7 @@ int32_t CreateJoint(
 
 } // 無名名前空間
 
-namespace SkeletonAnimationUtility {
+namespace skeletonAnimationUtility {
 
 Skeleton CreateSkeleton(const Node& rootNode) {
 	// モデルのルートノードから実行時スケルトンと名前検索表を構築する。

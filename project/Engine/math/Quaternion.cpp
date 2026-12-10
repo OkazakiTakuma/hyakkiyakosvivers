@@ -127,8 +127,8 @@ Quaternion Slerp(const Quaternion& q1, const Quaternion& q2, float t) {
 		q2Copy.y = -q2Copy.y;
 		q2Copy.z = -q2Copy.z;
 	}
-	const float DOT_THRESHOLD = 0.9995f;
-	if (dot > DOT_THRESHOLD) {
+	constexpr float kDotThreshold = 0.9995f;
+	if (dot > kDotThreshold) {
 		Quaternion result;
 		result.w = (1 - t) * q1.w + t * q2Copy.w;
 		result.x = (1 - t) * q1.x + t * q2Copy.x;
@@ -136,12 +136,12 @@ Quaternion Slerp(const Quaternion& q1, const Quaternion& q2, float t) {
 		result.z = (1 - t) * q1.z + t * q2Copy.z;
 		return Normalize(result);
 	}
-	float theta_0 = acosf(dot);
-	float theta = theta_0 * t;
-	float sin_theta = sinf(theta);
-	float sin_theta_0 = sinf(theta_0);
-	float s0 = cosf(theta) - dot * sin_theta / sin_theta_0;
-	float s1 = sin_theta / sin_theta_0;
+	float theta0 = acosf(dot);
+	float theta = theta0 * t;
+	float sinTheta = sinf(theta);
+	float sinTheta0 = sinf(theta0);
+	float s0 = cosf(theta) - dot * sinTheta / sinTheta0;
+	float s1 = sinTheta / sinTheta0;
 	Quaternion result;
 	result.w = s0 * q1.w + s1 * q2Copy.w;
 	result.x = s0 * q1.x + s1 * q2Copy.x;

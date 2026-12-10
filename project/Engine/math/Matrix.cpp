@@ -1,12 +1,10 @@
-﻿#include "Matrix.h"
+﻿#include <cstdint>
+#include "Matrix.h"
 #include <assert.h>
 #include <cmath>
 #include <math.h>
 namespace SVEngine {
 
-static const int kRowHeight = 20;
-static const int kColumnWidth = 60;
-static const float kPi = 3.1415f;
 /// <summary>
 /// 2 つの値を加算した結果を返します。
 /// </summary>
@@ -14,8 +12,8 @@ static const float kPi = 3.1415f;
 /// <param name="m2">計算に使用する行列を指定します。</param>
 Matrix4x4 Add(const Matrix4x4& m1, const Matrix4x4& m2) {
 	Matrix4x4 add{};
-	for (int i = 0; i < 4; i++) {
-		for (int j = 0; j < 4; j++) {
+	for (int32_t i = 0; i < 4; i++) {
+		for (int32_t j = 0; j < 4; j++) {
 			add.m[i][j] = m1.m[i][j] + m2.m[i][j];
 		}
 	}
@@ -29,8 +27,8 @@ Matrix4x4 operator+(const Matrix4x4& m1, const Matrix4x4& m2) { return Add(m1, m
 /// <param name="m2">計算に使用する行列を指定します。</param>
 Matrix4x4 Subtract(const Matrix4x4& m1, const Matrix4x4& m2) {
 	Matrix4x4 subtract{};
-	for (int i = 0; i < 4; i++) {
-		for (int j = 0; j < 4; j++) {
+	for (int32_t i = 0; i < 4; i++) {
+		for (int32_t j = 0; j < 4; j++) {
 			subtract.m[i][j] = m1.m[i][j] - m2.m[i][j];
 		}
 	}
@@ -45,8 +43,8 @@ Matrix4x4 operator-(const Matrix4x4& m1, const Matrix4x4& m2) { return Subtract(
 Matrix4x4 Multiply(const Matrix4x4& m1, const Matrix4x4& m2) {
 	Matrix4x4 multiply{};
 
-	for (int i = 0; i < 4; i++) {
-		for (int j = 0; j < 4; j++) {
+	for (int32_t i = 0; i < 4; i++) {
+		for (int32_t j = 0; j < 4; j++) {
 			multiply.m[i][j] = m1.m[i][0] * m2.m[0][j] + m1.m[i][1] * m2.m[1][j] + m1.m[i][2] * m2.m[2][j] + m1.m[i][3] * m2.m[3][j];
 		}
 	}
@@ -102,59 +100,59 @@ Matrix4x4 Inverse(const Matrix4x4& m) {
 	    m.m[0][2] * m.m[1][1] * m.m[2][0] * m.m[3][3] - m.m[0][1] * m.m[1][3] * m.m[2][0] * m.m[3][2] - m.m[0][1] * m.m[1][2] * m.m[2][3] * m.m[3][0] - m.m[0][2] * m.m[1][3] * m.m[2][1] * m.m[3][0] -
 	    m.m[0][3] * m.m[1][1] * m.m[2][2] * m.m[3][0] + m.m[0][3] * m.m[1][2] * m.m[2][1] * m.m[3][0] + m.m[0][2] * m.m[1][1] * m.m[2][3] * m.m[3][0] + m.m[0][1] * m.m[1][3] * m.m[2][2] * m.m[3][0];
 
-	Matrix4x4 Inverse{};
-	Inverse.m[0][0] = 1 / det *
+	Matrix4x4 inverse{};
+	inverse.m[0][0] = 1 / det *
 	                  (m.m[1][1] * m.m[2][2] * m.m[3][3] + m.m[1][2] * m.m[2][3] * m.m[3][1] + m.m[1][3] * m.m[2][1] * m.m[3][2] - m.m[1][3] * m.m[2][2] * m.m[3][1] -
 	                   m.m[1][2] * m.m[2][1] * m.m[3][3] - m.m[1][1] * m.m[2][3] * m.m[3][2]);
-	Inverse.m[0][1] = 1 / det *
+	inverse.m[0][1] = 1 / det *
 	                  (-m.m[0][1] * m.m[2][2] * m.m[3][3] - m.m[0][2] * m.m[2][3] * m.m[3][1] - m.m[0][3] * m.m[2][1] * m.m[3][2] + m.m[0][3] * m.m[2][2] * m.m[3][1] +
 	                   m.m[0][2] * m.m[2][1] * m.m[3][3] + m.m[0][1] * m.m[2][3] * m.m[3][2]);
-	Inverse.m[0][2] = 1 / det *
+	inverse.m[0][2] = 1 / det *
 	                  (m.m[0][1] * m.m[1][2] * m.m[3][3] + m.m[0][2] * m.m[1][3] * m.m[3][1] + m.m[0][3] * m.m[1][1] * m.m[3][2] - m.m[0][3] * m.m[1][2] * m.m[3][1] -
 	                   m.m[0][2] * m.m[1][1] * m.m[3][3] - m.m[0][1] * m.m[1][3] * m.m[3][2]);
-	Inverse.m[0][3] = 1 / det *
+	inverse.m[0][3] = 1 / det *
 	                  (-m.m[0][1] * m.m[1][2] * m.m[2][3] - m.m[0][2] * m.m[1][3] * m.m[2][1] - m.m[0][3] * m.m[1][1] * m.m[2][2] + m.m[0][3] * m.m[1][2] * m.m[2][1] +
 	                   m.m[0][2] * m.m[1][1] * m.m[2][3] + m.m[0][1] * m.m[1][3] * m.m[2][2]);
 
-	Inverse.m[1][0] = 1 / det *
+	inverse.m[1][0] = 1 / det *
 	                  (-m.m[1][0] * m.m[2][2] * m.m[3][3] - m.m[1][2] * m.m[2][3] * m.m[3][0] - m.m[1][3] * m.m[2][0] * m.m[3][2] + m.m[1][3] * m.m[2][2] * m.m[3][0] +
 	                   m.m[1][2] * m.m[2][0] * m.m[3][3] + m.m[1][0] * m.m[2][3] * m.m[3][2]);
-	Inverse.m[1][1] = 1 / det *
+	inverse.m[1][1] = 1 / det *
 	                  (m.m[0][0] * m.m[2][2] * m.m[3][3] + m.m[0][2] * m.m[2][3] * m.m[3][0] + m.m[0][3] * m.m[2][0] * m.m[3][2] - m.m[0][3] * m.m[2][2] * m.m[3][0] -
 	                   m.m[0][2] * m.m[2][0] * m.m[3][3] - m.m[0][0] * m.m[2][3] * m.m[3][2]);
-	Inverse.m[1][2] = 1 / det *
+	inverse.m[1][2] = 1 / det *
 	                  (-m.m[0][0] * m.m[1][2] * m.m[3][3] - m.m[0][2] * m.m[1][3] * m.m[3][0] - m.m[0][3] * m.m[1][0] * m.m[3][2] + m.m[0][3] * m.m[1][2] * m.m[3][0] +
 	                   m.m[0][2] * m.m[1][0] * m.m[3][3] + m.m[0][0] * m.m[1][3] * m.m[3][2]);
-	Inverse.m[1][3] = 1 / det *
+	inverse.m[1][3] = 1 / det *
 	                  (m.m[0][0] * m.m[1][2] * m.m[2][3] + m.m[0][2] * m.m[1][3] * m.m[2][0] + m.m[0][3] * m.m[1][0] * m.m[2][2] - m.m[0][3] * m.m[1][2] * m.m[2][0] -
 	                   m.m[0][2] * m.m[1][0] * m.m[2][3] - m.m[0][0] * m.m[1][3] * m.m[2][2]);
 
-	Inverse.m[2][0] = 1 / det *
+	inverse.m[2][0] = 1 / det *
 	                  (m.m[1][0] * m.m[2][1] * m.m[3][3] + m.m[1][1] * m.m[2][3] * m.m[3][0] + m.m[1][3] * m.m[2][0] * m.m[3][1] - m.m[1][3] * m.m[2][1] * m.m[3][0] -
 	                   m.m[1][1] * m.m[2][0] * m.m[3][3] - m.m[1][0] * m.m[2][3] * m.m[3][1]);
-	Inverse.m[2][1] = 1 / det *
+	inverse.m[2][1] = 1 / det *
 	                  (-m.m[0][0] * m.m[2][1] * m.m[3][3] - m.m[0][1] * m.m[2][3] * m.m[3][0] - m.m[0][3] * m.m[2][0] * m.m[3][1] + m.m[0][3] * m.m[2][1] * m.m[3][0] +
 	                   m.m[0][1] * m.m[2][0] * m.m[3][3] + m.m[0][0] * m.m[2][3] * m.m[3][1]);
-	Inverse.m[2][2] = 1 / det *
+	inverse.m[2][2] = 1 / det *
 	                  (m.m[0][0] * m.m[1][1] * m.m[3][3] + m.m[0][1] * m.m[1][3] * m.m[3][0] + m.m[0][3] * m.m[1][0] * m.m[3][1] - m.m[0][3] * m.m[1][1] * m.m[3][0] -
 	                   m.m[0][1] * m.m[1][0] * m.m[3][3] - m.m[0][0] * m.m[1][3] * m.m[3][1]);
-	Inverse.m[2][3] = 1 / det *
+	inverse.m[2][3] = 1 / det *
 	                  (-m.m[0][0] * m.m[1][1] * m.m[2][3] - m.m[0][1] * m.m[1][3] * m.m[2][0] - m.m[0][3] * m.m[1][0] * m.m[2][1] + m.m[0][3] * m.m[1][1] * m.m[2][0] +
 	                   m.m[0][1] * m.m[1][0] * m.m[2][3] + m.m[0][0] * m.m[1][3] * m.m[2][1]);
 
-	Inverse.m[3][0] = 1 / det *
+	inverse.m[3][0] = 1 / det *
 	                  (-m.m[1][0] * m.m[2][1] * m.m[3][2] - m.m[1][1] * m.m[2][2] * m.m[3][0] - m.m[1][2] * m.m[2][0] * m.m[3][1] + m.m[1][2] * m.m[2][1] * m.m[3][0] +
 	                   m.m[1][1] * m.m[2][0] * m.m[3][2] + m.m[1][0] * m.m[2][2] * m.m[3][1]);
-	Inverse.m[3][1] = 1 / det *
+	inverse.m[3][1] = 1 / det *
 	                  (m.m[0][0] * m.m[2][1] * m.m[3][2] + m.m[0][1] * m.m[2][2] * m.m[3][0] + m.m[0][2] * m.m[2][0] * m.m[3][1] - m.m[0][2] * m.m[2][1] * m.m[3][0] -
 	                   m.m[0][1] * m.m[2][0] * m.m[3][2] - m.m[0][0] * m.m[2][2] * m.m[3][1]);
-	Inverse.m[3][2] = 1 / det *
+	inverse.m[3][2] = 1 / det *
 	                  (-m.m[0][0] * m.m[1][1] * m.m[3][2] - m.m[0][1] * m.m[1][2] * m.m[3][0] - m.m[0][2] * m.m[1][0] * m.m[3][1] + m.m[0][2] * m.m[1][1] * m.m[3][0] +
 	                   m.m[0][1] * m.m[1][0] * m.m[3][2] + m.m[0][0] * m.m[1][2] * m.m[3][1]);
-	Inverse.m[3][3] = 1 / det *
+	inverse.m[3][3] = 1 / det *
 	                  (m.m[0][0] * m.m[1][1] * m.m[2][2] + m.m[0][1] * m.m[1][2] * m.m[2][0] + m.m[0][2] * m.m[1][0] * m.m[2][1] - m.m[0][2] * m.m[1][1] * m.m[2][0] -
 	                   m.m[0][1] * m.m[1][0] * m.m[2][2] - m.m[0][0] * m.m[1][2] * m.m[2][1]);
-	return Inverse;
+	return inverse;
 };
 /// <summary>
 /// 転置行列を計算して返します。
@@ -162,8 +160,8 @@ Matrix4x4 Inverse(const Matrix4x4& m) {
 /// <param name="m">計算に使用する行列を指定します。</param>
 Matrix4x4 Transpose(const Matrix4x4& m) {
 	Matrix4x4 transpose{};
-	for (int i = 0; i < 4; i++) {
-		for (int j = 0; j < 4; j++) {
+	for (int32_t i = 0; i < 4; i++) {
+		for (int32_t j = 0; j < 4; j++) {
 			transpose.m[i][j] = m.m[j][i];
 		}
 	}
@@ -175,7 +173,7 @@ Matrix4x4 Transpose(const Matrix4x4& m) {
 /// </summary>
 Matrix4x4 MakeIdentity4x4() {
 	Matrix4x4 identiy = {0};
-	for (int i = 0; i < 4; i++) {
+	for (int32_t i = 0; i < 4; i++) {
 		identiy.m[i][i] = 1.0f;
 	}
 
@@ -254,12 +252,10 @@ Matrix4x4 MakeRotateZMatrix(float radians) {
 /// </summary>
 /// <param name="rotate">回転量を指定します。</param>
 Matrix4x4 MakeRotateXYZMatrix(const Vector3& rotate) {
-	Matrix4x4 XMatrix = MakeRotateXMatrix(rotate.x);
-	Matrix4x4 YMatrix = MakeRotateYMatrix(rotate.y);
-	Matrix4x4 ZMatrix = MakeRotateZMatrix(rotate.z);
-	Matrix4x4 XYZMatrix = Multiply(XMatrix, Multiply(YMatrix, ZMatrix));
-
-	return XYZMatrix;
+	const Matrix4x4 xMatrix = MakeRotateXMatrix(rotate.x);
+	const Matrix4x4 yMatrix = MakeRotateYMatrix(rotate.y);
+	const Matrix4x4 zMatrix = MakeRotateZMatrix(rotate.z);
+	return Multiply(xMatrix, Multiply(yMatrix, zMatrix));
 }
 
 /// <summary>

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "sky/SkyBox.h"
 
 #include <memory>
@@ -29,7 +30,7 @@ public:
 private:
 	// 選択インデックスはエディタ表示用、パスは保存・復元用の正本として保持する。
 	bool enabled_ = false;
-	int selectedTextureIndex_ = 0;
+	int32_t selectedTextureIndex_ = 0;
 	std::string textureFilePath_;
 	std::unique_ptr<SkyBox> skyBox_;
 };

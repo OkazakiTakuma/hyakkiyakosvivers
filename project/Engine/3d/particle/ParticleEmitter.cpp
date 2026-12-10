@@ -1,7 +1,8 @@
+#include <cstdint>
 #include "ParticleEmitter.h"
 #include "LineDrawer.h"
 #include "ParticleManager.h"
-#include "algorithm.h"
+#include "MathAlgorithms.h"
 #include "StringUtility.h"
 #include <algorithm>
 #include <fstream>
@@ -11,7 +12,7 @@
 
 namespace SVEngine {
 
-using StringUtility::Utf8ToPath;
+using stringUtility::Utf8ToPath;
 
 
 namespace {
@@ -69,7 +70,7 @@ void ParticleEmitter::EmitLightning(const Vector3& targetPosition) {
 		return;
 	}
 
-	int generations = 5;
+	int32_t generations = 5;
 	float displacement = distance * 0.22f;
 	std::vector<Vector3> lightningPath = CreateLightningPath(startPos, endPos, displacement, generations);
 
@@ -164,7 +165,7 @@ void ParticleEmitter::Emit() {
 		lightningLines_.clear();
 		const Vector3 center = transform_.translate;
 		const float lineLife = 0.09f;
-		for (int i = 0; i < 14; ++i) {
+		for (int32_t i = 0; i < 14; ++i) {
 			float t = static_cast<float>(i) / 13.0f;
 			float angle = -0.9f + t * 1.8f + RandomRange(-0.16f, 0.16f);
 			Vector3 directionSource = {
@@ -212,8 +213,8 @@ void ParticleEmitter::SaveToJson(const std::string& filePath) {
 	groupJson["frequency"] = frequency_;
 	groupJson["textureFilePath"] = textureFilePath_;
 	groupJson["isActive"] = isActive_;
-	groupJson["blendMode"] = static_cast<int>(blendMode_);
-	groupJson["meshType"] = static_cast<int>(meshType_);
+	groupJson["blendMode"] = static_cast<int32_t>(blendMode_);
+	groupJson["meshType"] = static_cast<int32_t>(meshType_);
 
 	nlohmann::json param;
 	param["scale"] = { emitParam_.scale.x, emitParam_.scale.y, emitParam_.scale.z };
@@ -287,8 +288,8 @@ void ParticleEmitter::LoadFromJson(const std::string& filePath) {
 	if (groupJson.contains("frequency")) { frequency_ = groupJson["frequency"]; }
 	if (groupJson.contains("textureFilePath")) { textureFilePath_ = groupJson["textureFilePath"]; }
 	if (groupJson.contains("isActive")) { isActive_ = groupJson["isActive"]; }
-	if (groupJson.contains("blendMode")) { blendMode_ = static_cast<BlendMode>(groupJson["blendMode"].get<int>()); }
-	if (groupJson.contains("meshType")) { meshType_ = static_cast<ParticleMeshType>(groupJson["meshType"].get<int>()); }
+	if (groupJson.contains("blendMode")) { blendMode_ = static_cast<BlendMode>(groupJson["blendMode"].get<int32_t>()); }
+	if (groupJson.contains("meshType")) { meshType_ = static_cast<ParticleMeshType>(groupJson["meshType"].get<int32_t>()); }
 
 	if (groupJson.contains("emitParam")) {
 		auto& param = groupJson["emitParam"];

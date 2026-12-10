@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <Windows.h>
 #include <atomic>
 #include <chrono>
@@ -27,7 +28,7 @@ private:
 	/// <summary>PDHカウンターからGPU使用率を更新します。</summary>
 	void UpdateGpuUsage();
 	/// <summary>FILETIMEを差分計算可能な64bit整数へ変換します。</summary>
-	static unsigned long long FileTimeToUint64(const FILETIME& fileTime);
+	static uint64_t FileTimeToUint64(const FILETIME& fileTime);
 
 	// CPU使用率の差分計算に使用する前回の累積時間。
 	FILETIME previousIdleTime_{};

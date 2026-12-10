@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "Sprite.h"
 #include "core/Entity.h"
 #include "data/PlayerStatsData.h"
@@ -18,7 +19,7 @@ public:
 	/// <summary>生成済みHUDリソースと表示状態を初期化します。</summary>
 	void Reset();
 	/// <summary>プレイヤー状態と獲得Gから各HUDの表示内容を更新します。</summary>
-	void Update(PlayerComponent* player, bool showChallengeMoney, int challengeMoney);
+	void Update(PlayerComponent* player, bool showChallengeMoney, int32_t challengeMoney);
 	/// <summary>現在表示対象となっている戦闘HUDを描画します。</summary>
 	void Draw();
 	/// <summary>攻撃スロットの画像キャッシュを破棄し、次回更新時に再読込させます。</summary>
@@ -28,7 +29,7 @@ public:
 
 private:
 	void UpdatePlayerHealth(PlayerComponent* player);
-	void UpdateChallengeMoney(bool visible, int challengeMoney);
+	void UpdateChallengeMoney(bool visible, int32_t challengeMoney);
 	void UpdatePlayerExperience(PlayerComponent* player);
 	void UpdatePlayerSlots(PlayerComponent* player);
 	void DrawChallengeMoney();

@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "GamePlayScene.h"
 #include "AudioManager.h"
 #include "SceneManager.h"
@@ -22,7 +23,7 @@ constexpr float kStartPresentationDuration = 1.75f;
 constexpr float kDefeatPresentationDuration = 2.75f;
 
 void DrawPlayerFacingMarker(const EulerTransform& transform) {
-	constexpr int kRingSegments = 48;
+	constexpr int32_t kRingSegments = 48;
 	constexpr float kRingRadius = 0.85f;
 	constexpr float kFootOffset = 0.035f;
 	const Vector4 ringColor{0.88f, 0.73f, 0.50f, 0.38f};
@@ -32,8 +33,8 @@ void DrawPlayerFacingMarker(const EulerTransform& transform) {
 	LineDrawer* lines = LineDrawer::GetInstance();
 
 	Vector3 previous = center + Vector3{0.0f, 0.0f, kRingRadius};
-	for (int segment = 1; segment <= kRingSegments; ++segment) {
-		const float angle = MathConstants::kTwoPi * segment / kRingSegments;
+	for (int32_t segment = 1; segment <= kRingSegments; ++segment) {
+		const float angle = mathConstants::kTwoPi * segment / kRingSegments;
 		const Vector3 point = center + kRingRadius * Vector3{std::sin(angle), 0.0f, std::cos(angle)};
 		lines->DrawLine(previous, point, ringColor);
 		previous = point;
@@ -137,9 +138,9 @@ bool BeginEditorPanel(const char* name, const ImVec2& pos, const ImVec2& size) {
 }
 #endif
 
-using SceneUiUtility::CreateColorSprite;
-using SceneUiUtility::CreateTextObject;
-using SceneUiUtility::DrawColorSprite;
+using sceneUiUtility::CreateColorSprite;
+using sceneUiUtility::CreateTextObject;
+using sceneUiUtility::DrawColorSprite;
 }
 
 /// <summary>
@@ -186,14 +187,8 @@ void GamePlayScene::Initialize() {
 			"Resources/3d/Stage/Sand/sand.png"
 	};
 
-	availableTextures_.clear();
-
 	for (const auto& path : allTextures) {
 		TextureManager::GetInstance()->LoadTexture(path);
-
-		if (path.find(".png") != std::string::npos) {
-			availableTextures_.push_back(path);
-		}
 	}
 
 	spriteComponent_ = nullptr;
@@ -235,8 +230,8 @@ void GamePlayScene::LoadSceneModels() {
 	ModelManager::GetInstance()->LoadModel("mansion_fusuma_panel.obj", false, "/3d/Stage/Stage3Mansion");
 	ModelManager::GetInstance()->LoadModel("mansion_fusuma_frame.obj", false, "/3d/Stage/Stage3Mansion");
 	// 周期を保ちながら、見下ろしたときにも葉が重なる密度にする。
-	constexpr int kGrassSide = 833;
-	constexpr int kGrassInstanceCount = kGrassSide * kGrassSide;
+	constexpr int32_t kGrassSide = 833;
+	constexpr int32_t kGrassInstanceCount = kGrassSide * kGrassSide;
 	constexpr float kGrassLoopPeriod = 76.63f;
 	constexpr float kSpacing = kGrassLoopPeriod / kGrassSide;
 	constexpr float kJitter = kSpacing * 0.4f;
@@ -248,8 +243,8 @@ void GamePlayScene::LoadSceneModels() {
 	instancingModel_->SetLoopPeriod(kGrassLoopPeriod, kGrassLoopPeriod);
 
 	const float offset = (kGrassSide - 1) * kSpacing * 0.5f;
-	for (int z = 0; z < kGrassSide; ++z) {
-		for (int x = 0; x < kGrassSide; ++x) {
+	for (int32_t z = 0; z < kGrassSide; ++z) {
+		for (int32_t x = 0; x < kGrassSide; ++x) {
 			EulerTransform transform{};
 			// 格子を少し崩し、人工的な並びに見えないようにする。
 			const float jitterX = std::sin(x * 12.9898f + z * 78.233f) * kJitter;
@@ -279,7 +274,7 @@ void GamePlayScene::Update() {
 			startPresentationInitialized_ = true;
 			startPresentationActive_ = false;
 			UpdateStartFogFade(1.0f);
-			SetGameplayMode(GameplayMode::Playing);
+			SetGameplayMode(GameplayMode::kPlaying);
 		} else {
 			BeginStartPresentation();
 		}
@@ -296,13 +291,13 @@ void GamePlayScene::Update() {
 		return;
 	}
 	// ステージボスの登場中は共通演出だけを進め、ポーズ入力やシーン固有更新を受け付けない。
-	if (GetGameplayMode() == GameplayMode::Intro) {
+	if (GetGameplayMode() == GameplayMode::kIntro) {
 		ImGuiUpdate();
 		return;
 	}
 	// クリア時は従来どおり即座に戦績を確定する。死亡時だけ倒れ込み演出を挟む。
 	if (IsStageCleared()) {
-		SetGameplayMode(GameplayMode::Finished);
+		SetGameplayMode(GameplayMode::kFinished);
 		const StageResultData resultData = GetStageResultData();
 		// 自動デモのクリアは進行データへ記録せず、通常プレイの開放状態を変えない。
 		if (!GetSceneManager()->IsDemoPlayActive()) {
@@ -329,7 +324,7 @@ void GamePlayScene::Update() {
 		return;
 	}
 	Input* input = Input::GetInstance();
-	if (GetGameplayMode() == GameplayMode::Paused) {
+	if (GetGameplayMode() == GameplayMode::kPaused) {
 		UpdatePauseMenu();
 		ImGuiUpdate();
 		return;
@@ -394,7 +389,7 @@ void GamePlayScene::BeginDefeatPresentation() {
 	defeatTransitionRequested_ = false;
 	defeatPresentationElapsed_ = 0.0f;
 	defeatPresentationPlayer_ = nullptr;
-	SetGameplayMode(GameplayMode::Finished);
+	SetGameplayMode(GameplayMode::kFinished);
 
 	for (Entity* object : GetMutableSceneObjects()) {
 		if (!object || !object->GetComponent<PlayerComponent>()) continue;
@@ -557,7 +552,7 @@ void GamePlayScene::UpdateParticleDemo() {
 	}
 }
 
-void GamePlayScene::FireDemoMagatama(Entity& player, const Entity& boss, float damage, int colorIndex) {
+void GamePlayScene::FireDemoMagatama(Entity& player, const Entity& boss, float damage, int32_t colorIndex) {
 	PlayerAttackShotRequest shot{};
 	shot.attackName = "ArcHoming";
 	shot.level = "1";
@@ -574,7 +569,7 @@ void GamePlayScene::FireDemoMagatama(Entity& player, const Entity& boss, float d
 	shot.modelFilePath = "magatama.gltf";
 	shot.homing = true;
 	shot.homingAccuracy = 0.20f;
-	shot.motionType = PlayerAttackEntityMotionType::Magatama;
+	shot.motionType = PlayerAttackEntityMotionType::kMagatama;
 	shot.sourceOwner = &player;
 	shot.colorIndex = colorIndex;
 	CreateRuntimePlayerAttackEntity(shot);
@@ -613,7 +608,7 @@ void GamePlayScene::UpdateDefeatPresentation() {
 		GetSceneManager()->SetStageResultData(resultData);
 		// Finishedで止めたゲーム時間を戻し、SceneManagerのフェードを進める。
 		GameTime::SetPaused(false);
-		GetSceneManager()->ChangeScene("RESULT", SceneTransitionType::Fade, 0.35f, 0.35f);
+		GetSceneManager()->ChangeScene("RESULT", SceneTransitionType::kFade, 0.35f, 0.35f);
 		defeatTransitionRequested_ = true;
 	}
 }
@@ -684,7 +679,7 @@ void GamePlayScene::BeginStartPresentation() {
 	}
 
 	// SceneManagerにはエディタ用の最低限の更新だけをさせ、敵・攻撃・生存時間を進めない。
-	SetGameplayMode(GameplayMode::Intro);
+	SetGameplayMode(GameplayMode::kIntro);
 	UpdateStartFogFade(0.0f);
 }
 
@@ -748,7 +743,7 @@ void GamePlayScene::UpdateStartPresentation() {
 		}
 		startPresentationActive_ = false;
 		UpdateStartFogFade(1.0f);
-		SetGameplayMode(GameplayMode::Playing);
+		SetGameplayMode(GameplayMode::kPlaying);
 	}
 }
 
@@ -779,8 +774,8 @@ void GamePlayScene::UpdateStartFogFade(float normalizedTime) {
 }
 
 void GamePlayScene::InitializePauseMenu() {
-	SetGameplayMode(GameplayMode::Playing);
-	selectedPauseMenuItem_ = static_cast<int>(PauseMenuItem::Resume);
+	SetGameplayMode(GameplayMode::kPlaying);
+	selectedPauseMenuItem_ = static_cast<int32_t>(PauseMenuItem::kResume);
 	pauseOverlaySprite_ = CreateColorSprite();
 	pausePanelSprite_ = std::make_unique<Sprite>();
 	pausePanelSprite_->Initialize("Resources/2d/UI/World/level_up_ofuda_card.png");
@@ -799,15 +794,15 @@ void GamePlayScene::InitializePauseMenu() {
 
 void GamePlayScene::SetPauseMenuOpen(bool isOpen) {
 	if (isOpen) {
-		selectedPauseMenuItem_ = static_cast<int>(PauseMenuItem::Resume);
+		selectedPauseMenuItem_ = static_cast<int32_t>(PauseMenuItem::kResume);
 	}
 	// ポーズ状態も共通GameplayModeへ集約し、レベルアップ画面との同時成立を防ぐ。
-	SetGameplayMode(isOpen ? GameplayMode::Paused : GameplayMode::Playing);
+	SetGameplayMode(isOpen ? GameplayMode::kPaused : GameplayMode::kPlaying);
 }
 
 void GamePlayScene::UpdatePauseMenu() {
 	Input* input = Input::GetInstance();
-	const int itemCount = static_cast<int>(PauseMenuItem::Count);
+	const int32_t itemCount = static_cast<int32_t>(PauseMenuItem::kCount);
 	if (input->TriggerKey(DIK_W) || input->TriggerKey(DIK_UP) || input->TriggerGamepadUp()) {
 		selectedPauseMenuItem_ = (selectedPauseMenuItem_ + itemCount - 1) % itemCount;
 	}
@@ -824,20 +819,20 @@ void GamePlayScene::UpdatePauseMenu() {
 		return;
 	}
 
-	AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
+	AudioManager::GetInstance().PlayEvent(SoundEvent::kUiDecide);
 	switch (static_cast<PauseMenuItem>(selectedPauseMenuItem_)) {
-	case PauseMenuItem::Resume:
+	case PauseMenuItem::kResume:
 		SetPauseMenuOpen(false);
 		break;
-	case PauseMenuItem::Retry:
+	case PauseMenuItem::kRetry:
 		SetPauseMenuOpen(false);
 		if (GetSceneManager()) GetSceneManager()->ChangeScene("GAMEPLAY");
 		break;
-	case PauseMenuItem::StageSelect:
+	case PauseMenuItem::kStageSelect:
 		SetPauseMenuOpen(false);
 		if (GetSceneManager()) GetSceneManager()->ChangeScene("STAGE_SELECT");
 		break;
-	case PauseMenuItem::Count:
+	case PauseMenuItem::kCount:
 		break;
 	}
 }
@@ -888,7 +883,7 @@ void GamePlayScene::InitializeControlGuide() {
 	constexpr std::array<const char*, 3> kActionLabels = {"移動", "向き", "ポーズ"};
 	for (size_t index = 0; index < kActionLabels.size(); ++index) {
 		controlGuideActionTextObjects_[index] = CreateTextObject(
-			kActionLabels[index], 18.0f, TextComponent::Anchor::CenterLeft);
+			kActionLabels[index], 18.0f, TextComponent::Anchor::kCenterLeft);
 		controlGuideActionTextObjects_[index]->GetComponent<TextComponent>()->SetColor(
 			{0.96f, 0.94f, 0.88f, 1.0f});
 	}
@@ -900,10 +895,10 @@ void GamePlayScene::UpdateControlGuideDevice() {
 
 	bool keyboardOrMouseUsed = input->GetMouseMoveX() != 0 || input->GetMouseMoveY() != 0 ||
 		input->GetMouseWheelDelta() != 0;
-	for (int button = 0; button < 8 && !keyboardOrMouseUsed; ++button) {
+	for (int32_t button = 0; button < 8 && !keyboardOrMouseUsed; ++button) {
 		keyboardOrMouseUsed = input->PushMouseButton(button);
 	}
-	for (int key = 0; key < 256 && !keyboardOrMouseUsed; ++key) {
+	for (int32_t key = 0; key < 256 && !keyboardOrMouseUsed; ++key) {
 		keyboardOrMouseUsed = input->PushKey(static_cast<BYTE>(key));
 	}
 
@@ -932,7 +927,7 @@ void GamePlayScene::UpdateControlGuideDevice() {
 
 void GamePlayScene::DrawControlGuide() {
 	// 演出・選択・ポーズ中はそれぞれの専用UIへ視線を集めるため、通常プレイ中だけ表示する。
-	if (!controlGuideActionTextObjects_.front() || GetGameplayMode() != GameplayMode::Playing ||
+	if (!controlGuideActionTextObjects_.front() || GetGameplayMode() != GameplayMode::kPlaying ||
 	    startPresentationActive_ || defeatPresentationActive_ || IsLevelUpSelectionActive() ||
 	    (GetSceneManager() && GetSceneManager()->IsDemoPlayActive())) {
 		return;
@@ -982,7 +977,7 @@ void GamePlayScene::DrawOverlay2D() {
 		DrawDefeatPresentation();
 		return;
 	}
-	if (GetGameplayMode() != GameplayMode::Paused || !pauseOverlaySprite_ || !pausePanelSprite_ || !pauseSelectionSprite_) {
+	if (GetGameplayMode() != GameplayMode::kPaused || !pauseOverlaySprite_ || !pausePanelSprite_ || !pauseSelectionSprite_) {
 		return;
 	}
 	DirectXCommon* dxCommon = SpriteCommon::GetInstance()->GetDxCommon();
@@ -1008,7 +1003,7 @@ void GamePlayScene::DrawOverlay2D() {
 	pauseTitleTextObject_->GetTransform().translate = {screenWidth * 0.5f, panelY + 72.0f, 0.0f};
 	pauseTitleTextObject_->GetComponent<TextComponent>()->SetColor({0.52f, 0.07f, 0.035f, 1.0f});
 	pauseTitleTextObject_->Draw2D();
-	for (int index = 0; index < static_cast<int>(pauseMenuTextObjects_.size()); ++index) {
+	for (int32_t index = 0; index < static_cast<int32_t>(pauseMenuTextObjects_.size()); ++index) {
 		Entity* textObject = pauseMenuTextObjects_[index].get();
 		textObject->GetTransform().translate = {
 		    screenWidth * 0.5f, firstItemY + index * (itemHeight + itemGap) + itemHeight * 0.5f, 0.0f};
@@ -1268,10 +1263,10 @@ void GamePlayScene::ImGuiUpdate() {
 		ImGui::Text("フレームレート：%.1f FPS", ImGui::GetIO().Framerate);
 		ImGui::Text("フレーム時間：%.3f ms", 1000.0f / ImGui::GetIO().Framerate);
 
-		static bool showDemoWindow = false;
-		ImGui::Checkbox("ImGuiのデモを表示", &showDemoWindow);
-		if (showDemoWindow) {
-			ImGui::ShowDemoWindow(&showDemoWindow);
+		static bool sShowDemoWindow = false;
+		ImGui::Checkbox("ImGuiのデモを表示", &sShowDemoWindow);
+		if (sShowDemoWindow) {
+			ImGui::ShowDemoWindow(&sShowDemoWindow);
 		}
 	}
 	ImGui::End();
@@ -1295,10 +1290,10 @@ void GamePlayScene::ImGuiUpdate() {
 				emitterNames.push_back(emitter->GetGroupName().c_str());
 			}
 
-			if (currentParticleIndex_ >= static_cast<int>(emitters_.size())) {
+			if (currentParticleIndex_ >= static_cast<int32_t>(emitters_.size())) {
 				currentParticleIndex_ = 0;
 			}
-			ImGui::Combo("対象パーティクル", &currentParticleIndex_, emitterNames.data(), static_cast<int>(emitterNames.size()));
+			ImGui::Combo("対象パーティクル", &currentParticleIndex_, emitterNames.data(), static_cast<int32_t>(emitterNames.size()));
 			ImGui::Separator();
 
 			auto& targetEmitter = emitters_[currentParticleIndex_];
@@ -1320,273 +1315,6 @@ void GamePlayScene::ImGuiUpdate() {
 
 	Object3dCommon::GetInstance()->GetDefaultCamera()->SetTranslate(cameraPosition_);
 	Object3dCommon::GetInstance()->GetDefaultCamera()->SetRotate(cameraRotation_);
-	return;
-
-	spriteTransform_ = spriteComponent_->GetTransform();
-	spriteUVTransform_ = spriteComponent_->GetUVTransform();
-	spriteColor_ = spriteComponent_->GetColor();
-	spriteSize_ = spriteComponent_->GetSize();
-	spriteAnchor_ = spriteComponent_->GetAnchorPoint();
-	isFlipX_ = spriteComponent_->GetIsFlipX();
-	isFlipY_ = spriteComponent_->GetIsFlipY();
-	textureLeftTop_ = spriteComponent_->GetTextureLeftTop();
-	textureSize_ = spriteComponent_->GetTextureSize();
-
-	modelPosition_ = modelComponent_->GetTranslate();
-	modelRotation_ = modelComponent_->GetRotate();
-	modelScale_ = modelComponent_->GetScale();
-	lightColor_ = modelComponent_->GetLightColor();
-	lightDirection_ = modelComponent_->GetLightDirection();
-	lightIntensity_ = modelComponent_->GetLightIntensity();
-	float	environmentMultiplier = modelComponent_->GetEnvironmentMultiplier();
-
-	Vector3 spherePosition = sphereComponent_->GetTranslate();
-	Vector3 sphereRotation = sphereComponent_->GetRotate();
-	Vector3 sphereScale = sphereComponent_->GetScale();
-
-	Vector4 pointLightColor = modelComponent_->GetPointLightColor();
-	Vector3 pointLightPosition = modelComponent_->GetPointLightPosition();
-	float pointLightIntensity = modelComponent_->GetPointLightIntensity();
-	float pointLightRadius = modelComponent_->GetPointLightRadius();
-	float pointLightDecay = modelComponent_->GetPointLightDecay();
-	bool isPointLightSet = modelComponent_->GetIsPointLightSet();
-	const EditorLayout layout = MakeEditorLayout();
-
-	if (BeginEditorPanel("ヒエラルキー###Hierarchy", layout.hierarchyPos, layout.hierarchySize)) {
-		ImGui::Text("シーンの表示設定");
-		ImGui::Separator();
-
-		ImGui::Checkbox("スカイボックスを表示", &isShowSkyBox_);
-		ImGui::Checkbox("メインスプライトを表示", &isShowSprite_);
-		ImGui::Checkbox("追加スプライトを表示", &isShowSprites_);
-		ImGui::Checkbox("平面を表示", &isShowObject3D_);
-		ImGui::Checkbox("インスタンシングモデルを表示", &isShowInstancing_);
-		ImGui::Checkbox("球を表示", &isShowSphere_);
-		ImGui::Checkbox("円柱を表示", &isShowCylinder_);
-		ImGui::Checkbox("パーティクルを表示", &isShowParticles_);
-
-		ImGui::Spacing();
-		ImGui::Separator();
-		ImGui::Text("システム情報");
-		ImGui::Text("フレームレート：%.1f FPS", ImGui::GetIO().Framerate);
-		ImGui::Text("フレーム時間：%.3f ms", 1000.0f / ImGui::GetIO().Framerate);
-
-		static bool showDemoWindow = false;
-		ImGui::Checkbox("ImGuiのデモを表示", &showDemoWindow);
-		if (showDemoWindow) {
-			ImGui::ShowDemoWindow(&showDemoWindow);
-		}
-	}
-	ImGui::End();
-
-	if (BeginEditorPanel("インスペクター###Inspector", layout.inspectorPos, layout.inspectorSize)) {
-		if (ImGui::CollapsingHeader("カメラ設定###Camera Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::DragFloat3("camera pos", &cameraPosition_.x, 0.1f);
-			ImGui::SliderAngle("カメラのX回転", &cameraRotation_.x);
-			ImGui::SliderAngle("カメラのY回転", &cameraRotation_.y);
-			ImGui::SliderAngle("カメラのZ回転", &cameraRotation_.z);
-		}
-
-		if (ImGui::CollapsingHeader("モデル設定###Model Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::DragFloat3("model pos", &modelPosition_.x, 0.1f);
-			ImGui::SliderAngle("モデルのX回転", &modelRotation_.x);
-			ImGui::SliderAngle("モデルのY回転", &modelRotation_.y);
-			ImGui::SliderAngle("モデルのZ回転", &modelRotation_.z);
-			ImGui::DragFloat3("model scale", &modelScale_.x, 0.1f);
-			ImGui::DragFloat("環境光の倍率", &environmentMultiplier, 0.01f, 0.0f, 1.0f);
-			ImGui::DragFloat3("sphere pos", &spherePosition.x, 0.1f);
-			ImGui::DragFloat3("sphere rotate", &sphereRotation.x, 0.1f);
-			ImGui::DragFloat3("sphere scale", &sphereScale.x, 0.1f);
-		}
-
-		if (ImGui::CollapsingHeader("スプライト設定###Sprite Settings")) {
-			ImGui::DragFloat2("sprite pos", &spriteTransform_.translate.x, 0.3f);
-			ImGui::SliderAngle("スプライトの回転", &spriteTransform_.rotate.z);
-			ImGui::DragFloat2("sprite scale", &spriteSize_.x, 0.3f);
-			ImGui::ColorEdit4("sprite color", &spriteColor_.x);
-			ImGui::DragFloat2("anchor point", &spriteAnchor_.x, 0.01f, 0.0f, 1.0f);
-			ImGui::DragFloat2("texture left top", &textureLeftTop_.x, 1.0f, 0.0f, 512.0f);
-			ImGui::DragFloat2("texture size", &textureSize_.x, 1.0f, 0.0f, 512.0f);
-			ImGui::Checkbox("左右反転", &isFlipX_);
-			ImGui::Checkbox("上下反転", &isFlipY_);
-			ImGui::DragFloat2("UV translate", &spriteUVTransform_.translate.x, 0.01f, -10.0f, 10.0f);
-			ImGui::DragFloat2("UV scale", &spriteUVTransform_.scale.x, 0.01f, 0.0f, 10.0f);
-			ImGui::SliderAngle("UV回転", &spriteUVTransform_.rotate.z);
-		}
-
-		if (ImGui::CollapsingHeader("光の設定###Light Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::ColorEdit4("light color", &lightColor_.x);
-			ImGui::DragFloat3("light direction", &lightDirection_.x, 0.1f, -1.0f, 1.0f);
-			ImGui::DragFloat("光の強度", &lightIntensity_, 0.1f, 0.0f, 10.0f);
-			ImGui::Checkbox("点光源を有効化", &isPointLightSet);
-			ImGui::ColorEdit4("point light color", &pointLightColor.x);
-			ImGui::DragFloat3("point light position", &pointLightPosition.x, 0.1f);
-			ImGui::DragFloat("点光源の強度", &pointLightIntensity, 0.1f, 0.0f, 10.0f);
-			ImGui::DragFloat("点光源の半径", &pointLightRadius, 0.1f, 0.0f, 20.0f);
-			ImGui::DragFloat("点光源の減衰", &pointLightDecay, 0.1f, 0.0f, 10.0f);
-			ImGui::DragFloat("環境光の倍率", &environmentMultiplier, 0.01f, 0.0f, 1.0f);
-		}
-	}
-	ImGui::End();
-
-	BeginEditorPanel("パーティクルエディター###Particle Editor", layout.particlePos, layout.particleSize);
-
-	std::vector<const char*> emitterNames;
-	for (const auto& emitter : emitters_) {
-		emitterNames.push_back(emitter->GetGroupName().c_str());
-	}
-
-	ImGui::Combo("対象パーティクル", &currentParticleIndex_, emitterNames.data(), static_cast<int>(emitterNames.size()));
-
-	ImGui::Separator();
-
-	if (!emitters_.empty() && currentParticleIndex_ < emitters_.size()) {
-		auto& targetEmitter = emitters_[currentParticleIndex_];
-
-		ParticleEmitParam param = targetEmitter->GetParam();
-
-		ImGui::Text("編集中：%s", targetEmitter->GetGroupName().c_str());
-
-		if (ImGui::CollapsingHeader("基本設定###1. Basic Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
-			bool isActive = targetEmitter->GetIsActive();
-			if (ImGui::Checkbox("描画と更新を有効化", &isActive)) {
-				targetEmitter->SetIsActive(isActive);
-			}
-
-			int count = static_cast<int>(param.count);
-			if (ImGui::DragInt("放出数", &count, 1, 0, static_cast<int>(ParticleManager::kMaxParticle))) {
-				param.count = static_cast<uint32_t>(count);
-			}
-
-			float frequency = targetEmitter->GetFrequency();
-			if (ImGui::DragFloat("放出間隔（秒）", &frequency, 0.01f, 0.01f, 10.0f)) {
-				targetEmitter->SetFrequency(frequency);
-			}
-			ImGui::Separator();
-
-			ImGui::DragFloat("寿命（秒）", &param.lifeTime, 0.01f, 0.1f, 20.0f);
-			
-			ImGui::Checkbox("ビルボード化", &param.isBillboard);
-
-			ImGui::DragFloat3("Random Pos Range", &param.randomPositionRange.x, 0.01f);
-			ImGui::Text("テクスチャ");
-
-			std::vector<const char*> textureNames;
-			for (const auto& path : availableTextures_) {
-				textureNames.push_back(path.c_str());
-			}
-
-			int currentTexIndex = 0;
-			std::string currentPath = targetEmitter->GetTextureFilePath();
-			for (int i = 0; i < availableTextures_.size(); ++i) {
-				if (availableTextures_[i] == currentPath) {
-					currentTexIndex = i;
-					break;
-				}
-			}
-
-			if (ImGui::Combo("パーティクルテクスチャ", &currentTexIndex, textureNames.data(), static_cast<int>(textureNames.size()))) {
-				targetEmitter->SetTexture(availableTextures_[currentTexIndex]);
-			}
-
-			ImGui::Separator();
-			ImGui::Text("合成モード");
-			const char* blendModeNames[] = { "なし", "通常", "加算", "減算", "乗算", "スクリーン" };
-
-			int currentBlendMode = static_cast<int>(targetEmitter->GetBlendMode());
-
-			if (ImGui::Combo("##BlendMode", &currentBlendMode, blendModeNames, IM_ARRAYSIZE(blendModeNames))) {
-				BlendMode newMode = static_cast<BlendMode>(currentBlendMode);
-				targetEmitter->SetBlendMode(newMode);
-
-				ParticleManager::GetInstance()->SetGroupBlendMode(targetEmitter->GetGroupName(), newMode);
-			}
-			ImGui::Text("メッシュの種類");
-			const char* meshTypeNames[] = { "四角形", "リング" };
-
-			int currentMeshType = static_cast<int>(targetEmitter->GetMeshType());
-
-			if (ImGui::Combo("##MeshType", &currentMeshType, meshTypeNames, IM_ARRAYSIZE(meshTypeNames))) {
-				ParticleMeshType newType = static_cast<ParticleMeshType>(currentMeshType);
-				targetEmitter->SetMeshType(newType);
-
-			}
-			ImGui::Separator();
-		}
-
-		if (ImGui::CollapsingHeader("移動と物理###2. Movement & Physics", ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::DragFloat3("Base Velocity", &param.baseVelocity.x, 0.01f);
-			ImGui::DragFloat3("Random Vel Range", &param.randomVelocityRange.x, 0.01f);
-
-			ImGui::DragFloat3("Acceleration", &param.acceleration.x, 0.001f);
-		}
-
-		if (ImGui::CollapsingHeader("大きさと色###3. Scale & Color", ImGuiTreeNodeFlags_DefaultOpen)) {
-			ImGui::Text("大きさ");
-			ImGui::DragFloat3("Start Scale", &param.scale.x, 0.01f);
-			ImGui::DragFloat3("End Scale", &param.endScale.x, 0.01f);
-			ImGui::DragFloat3("Random Scale Range", &param.randomScaleRange.x, 0.01f);
-
-			ImGui::Spacing();
-
-			ImGui::Text("色");
-			ImGui::ColorEdit4("Start Color", &param.color.x);
-			ImGui::ColorEdit4("End Color", &param.endColor.x);
-		}
-
-		if (ImGui::CollapsingHeader("回転###4. Rotation")) {
-			ImGui::DragFloat3("Base Rotate", &param.baseRotate.x, 0.01f);
-			ImGui::Checkbox("ランダム回転を有効化", &param.isRandomRotate);
-			if (param.isRandomRotate) {
-				ImGui::DragFloat3("Random Rot Range", &param.randomRotateRange.x, 0.01f);
-			}
-		}
-
-		targetEmitter->SetParam(param);
-
-		ImGui::Separator();
-
-		if (ImGui::Button("試しに放出", ImVec2(120, 30))) {
-			targetEmitter->Emit();
-		}
-	}
-
-	ImGui::Separator();
-
-	if (ImGui::Button("すべてJSONに保存", ImVec2(150, 40))) {
-		for (auto& emitter : emitters_) {
-			emitter->SaveToJson("Resources/Data/emit_status.json");
-		}
-	}
-
-	ImGui::End();
-
-	sphereComponent_->SetTranslate(spherePosition);
-	sphereComponent_->SetRotate(sphereRotation);
-	sphereComponent_->SetScale(sphereScale);
-	modelComponent_->IsPointLightSet(isPointLightSet);
-	sphereComponent_->IsPointLightSet(isPointLightSet);
-
-	modelComponent_->SetPointLight(pointLightColor, pointLightPosition, pointLightIntensity, pointLightRadius, pointLightDecay);
-	sphereComponent_->SetPointLight(pointLightColor, pointLightPosition, pointLightIntensity, pointLightRadius, pointLightDecay);
-	modelComponent_->SetEnvironmentMultiplier(environmentMultiplier);
-
-	Object3dCommon::GetInstance()->GetDefaultCamera()->SetTranslate(cameraPosition_);
-	Object3dCommon::GetInstance()->GetDefaultCamera()->SetRotate(cameraRotation_);
-	modelComponent_->SetTranslate(modelPosition_);
-	modelComponent_->SetRotate(modelRotation_);
-	modelComponent_->SetScale(modelScale_);
-	spriteComponent_->SetIsFlipX(isFlipX_);
-	spriteComponent_->SetIsFlipY(isFlipY_);
-	spriteComponent_->SetAnchorPoint(spriteAnchor_);
-	spriteComponent_->SetTransform(spriteTransform_);
-	spriteComponent_->SetUVTransform(spriteUVTransform_);
-	spriteComponent_->SetColor(spriteColor_);
-	spriteComponent_->SetSize(spriteSize_);
-	spriteComponent_->SetTextureLeftTop(textureLeftTop_);
-	spriteComponent_->SetTextureSize(textureSize_);
-	modelComponent_->SetDirectionalLight(lightColor_, lightDirection_, lightIntensity_);
-	sphereComponent_->SetDirectionalLight(lightColor_, lightDirection_, lightIntensity_);
 #endif
 }
 

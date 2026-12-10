@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "base_scene/runtime/SceneWorld.h"
 
 namespace SVEngine {
@@ -79,7 +80,7 @@ std::string SceneWorld::MakeUniqueName(const std::string& baseName) const {
 		return resolvedBaseName;
 	}
 	// 元の名前を1個目として扱い、重複時は _2 から順に空きを探す。
-	for (int suffix = 2;; ++suffix) {
+	for (int32_t suffix = 2;; ++suffix) {
 		const std::string candidate = resolvedBaseName + "_" + std::to_string(suffix);
 		if (!FindByName(candidate)) {
 			return candidate;

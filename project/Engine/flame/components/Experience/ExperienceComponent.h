@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "core/EntityComponent.h"
 #include "core/Entity.h"
 #include "../../../../Player/PlayerComponent.h"
@@ -55,7 +56,7 @@ public:
 		const float chaseSpeed = (std::max)(attractSpeed_, playerSpeed + kPlayerSpeedMargin);
 		const float maxMoveDistance = chaseSpeed * frameScale;
 		const float targetDistance = Length(toTarget);
-		if (targetDistance <= maxMoveDistance || targetDistance <= MathConstants::kNormalizationEpsilon) {
+		if (targetDistance <= maxMoveDistance || targetDistance <= mathConstants::kNormalizationEpsilon) {
 			owner->GetTransform().translate = target_->GetTransform().translate;
 			return;
 		}
@@ -64,8 +65,8 @@ public:
 		    owner->GetTransform().translate + (maxMoveDistance / targetDistance) * toTarget;
 	}
 
-	void SetExperience(int experience) { experience_ = experience < 0 ? 0 : experience; }
-	int GetExperience() const { return experience_; }
+	void SetExperience(int32_t experience) { experience_ = experience < 0 ? 0 : experience; }
+	int32_t GetExperience() const { return experience_; }
 	void SetModelFilePath(const std::string& modelFilePath) { modelFilePath_ = modelFilePath; }
 	const std::string& GetModelFilePath() const { return modelFilePath_; }
 	void SetTarget(Entity* target) {
@@ -86,8 +87,8 @@ public:
 	/// <summary>ボス撃破アニメーション終了まで報酬の接触回収を待機させます。</summary>
 	void SetCollectionEnabled(bool enabled) { collectionEnabled_ = enabled; }
 	/// <summary>1個の報酬を拾った際に行う強化抽選回数を設定します。</summary>
-	void SetBossUpgradeCount(int count) { bossUpgradeCount_ = count < 1 ? 1 : count; }
-	int GetBossUpgradeCount() const { return bossUpgradeCount_; }
+	void SetBossUpgradeCount(int32_t count) { bossUpgradeCount_ = count < 1 ? 1 : count; }
+	int32_t GetBossUpgradeCount() const { return bossUpgradeCount_; }
 	void MarkBossUpgradeApplied() { bossUpgradeApplied_ = true; }
 	bool IsBossUpgradeApplied() const { return bossUpgradeApplied_; }
 	/// <summary>別の経験値へ集約済みとして、回収対象から除外し削除処理へ渡します。</summary>
@@ -96,7 +97,7 @@ public:
 
 private:
 	/// <summary>回収時にプレイヤーへ与える経験値です。</summary>
-	int experience_ = 1;
+	int32_t experience_ = 1;
 	/// <summary>プレイヤーへの吸着を開始する距離です。</summary>
 	float attractDistance_ = 5.0f;
 	/// <summary>回収完了と判定する距離です。</summary>
@@ -116,7 +117,7 @@ private:
 	bool bossUpgradeReward_ = false;
 	bool collectionEnabled_ = true;
 	/// <summary>報酬オブジェクトの個数ではなく、この1個に内包される強化回数です。</summary>
-	int bossUpgradeCount_ = 1;
+	int32_t bossUpgradeCount_ = 1;
 	/// <summary>回収後に同じ報酬を複数フレーム適用しないための完了フラグです。</summary>
 	bool bossUpgradeApplied_ = false;
 	/// <summary>圧縮処理によって消費され、通常回収から除外されたかを表します。</summary>

@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "AudioManager.h"
 #include "helpers/BaseSceneCollisionHelpers.h"
@@ -25,6 +26,8 @@
 
 namespace SVEngine {
 
+using namespace baseSceneRuntimeDetails;
+
 namespace {
 constexpr const char* kPlayerHitSparkGroup = "RuntimePlayerHitSpark";
 constexpr const char* kPlayerHitSparkTexture = "Resources/2d/Sprite/circle.png";
@@ -35,14 +38,14 @@ Vector4 GetPlayerHitSparkColor(PlayerAttackEntityMotionType motionType) {
 		Vector4 value;
 	};
 	static const Entry kValues[] = {
-		{PlayerAttackEntityMotionType::Magatama, {1.0f, 0.72f, 0.24f, 0.96f}},
-		{PlayerAttackEntityMotionType::Orbit, {0.24f, 0.72f, 1.0f, 0.96f}},
-		{PlayerAttackEntityMotionType::PoisonCloud, {0.45f, 1.0f, 0.18f, 0.90f}},
-		{PlayerAttackEntityMotionType::FlameField, {1.0f, 0.24f, 0.03f, 0.96f}},
-		{PlayerAttackEntityMotionType::SkyLaser, {0.58f, 0.88f, 1.0f, 1.0f}},
-		{PlayerAttackEntityMotionType::Boomerang, {1.0f, 0.92f, 0.62f, 0.96f}},
-		{PlayerAttackEntityMotionType::Ricochet, {0.74f, 1.0f, 0.18f, 0.96f}},
-		{PlayerAttackEntityMotionType::ClawSlash, {1.0f, 0.30f, 0.72f, 0.96f}},
+		{PlayerAttackEntityMotionType::kMagatama, {1.0f, 0.72f, 0.24f, 0.96f}},
+		{PlayerAttackEntityMotionType::kOrbit, {0.24f, 0.72f, 1.0f, 0.96f}},
+		{PlayerAttackEntityMotionType::kPoisonCloud, {0.45f, 1.0f, 0.18f, 0.90f}},
+		{PlayerAttackEntityMotionType::kFlameField, {1.0f, 0.24f, 0.03f, 0.96f}},
+		{PlayerAttackEntityMotionType::kSkyLaser, {0.58f, 0.88f, 1.0f, 1.0f}},
+		{PlayerAttackEntityMotionType::kBoomerang, {1.0f, 0.92f, 0.62f, 0.96f}},
+		{PlayerAttackEntityMotionType::kRicochet, {0.74f, 1.0f, 0.18f, 0.96f}},
+		{PlayerAttackEntityMotionType::kClawSlash, {1.0f, 0.30f, 0.72f, 0.96f}},
 	};
 	for (const auto& entry : kValues) {
 		if (entry.type == motionType) return entry.value;
@@ -67,11 +70,11 @@ void EmitPlayerHitSpark(Entity* projectileObject, Entity* enemyObject, bool enem
 	}
 
 	Vector3 attackDirection = projectile->GetDirection();
-	if (Length(attackDirection) <= MathConstants::kDirectionEpsilon) {
+	if (Length(attackDirection) <= mathConstants::kDirectionEpsilon) {
 		attackDirection = enemyObject->GetTransform().translate - projectileObject->GetTransform().translate;
 	}
 	attackDirection.y = 0.0f;
-	if (Length(attackDirection) > MathConstants::kDirectionEpsilon) {
+	if (Length(attackDirection) > mathConstants::kDirectionEpsilon) {
 		attackDirection = Normalize(attackDirection);
 	} else {
 		attackDirection = {0.0f, 0.0f, 1.0f};
@@ -81,8 +84,8 @@ void EmitPlayerHitSpark(Entity* projectileObject, Entity* enemyObject, bool enem
 	const float sparkLength = (std::clamp)(0.10f + projectile->GetSize() * 0.07f, 0.11f, 0.24f);
 	const PlayerAttackEntityMotionType motionType = projectile->GetMotionType();
 	const bool isSustainedArea =
-		motionType == PlayerAttackEntityMotionType::PoisonCloud ||
-		motionType == PlayerAttackEntityMotionType::FlameField;
+		motionType == PlayerAttackEntityMotionType::kPoisonCloud ||
+		motionType == PlayerAttackEntityMotionType::kFlameField;
 
 	ParticleEmitParam param{};
 	// 横長のQuadをランダム回転し、丸い発光ではなく放射状の火花として見せる。
@@ -93,7 +96,7 @@ void EmitPlayerHitSpark(Entity* projectileObject, Entity* enemyObject, bool enem
 	param.randomVelocityRange = {0.035f, 0.022f, 0.035f};
 	param.randomPositionRange = {0.07f * enemyScale, 0.10f * enemyScale, 0.07f * enemyScale};
 	param.lifeTime = isSustainedArea ? 0.16f : 0.22f;
-	param.randomRotateRange = {0.0f, 0.0f, MathConstants::kPi};
+	param.randomRotateRange = {0.0f, 0.0f, mathConstants::kPi};
 	param.isRandomRotate = true;
 	param.color = GetPlayerHitSparkColor(motionType);
 	param.endColor = {param.color.x, param.color.y * 0.55f, param.color.z * 0.35f, 0.0f};
@@ -143,7 +146,7 @@ void BaseScene::CreateDamageNumber(
 	std::ostringstream damageText;
 	const float roundedDamage = std::round(damage);
 	if (std::fabs(damage - roundedDamage) < 0.05f) {
-		damageText << static_cast<int>(roundedDamage);
+		damageText << static_cast<int32_t>(roundedDamage);
 	} else {
 		damageText << std::fixed << std::setprecision(1) << damage;
 	}
@@ -153,7 +156,7 @@ void BaseScene::CreateDamageNumber(
 	TextComponent* text = textObject->AddComponent<TextComponent>();
 	text->SetText(damageText.str());
 	text->SetFontSize(30.0f);
-	text->SetAnchor(TextComponent::Anchor::BottomCenter);
+	text->SetAnchor(TextComponent::Anchor::kBottomCenter);
 	text->SetColor({1.0f, 0.82f, 0.18f, 1.0f});
 
 	DamageNumberPopup popup;
@@ -161,7 +164,7 @@ void BaseScene::CreateDamageNumber(
 	// sizeScaleに合わせて通常敵・大型ボスのどちらでもモデル上端付近から表示する。
 	popup.worldPosition = enemyPosition +
 		Vector3{0.0f, (std::max)(0.9f, enemySizeScale * 1.15f), 0.0f};
-	const int offsetStep = static_cast<int>(nextDamageNumberIndex_++ % 5) - 2;
+	const int32_t offsetStep = static_cast<int32_t>(nextDamageNumberIndex_++ % 5) - 2;
 	popup.horizontalOffset = static_cast<float>(offsetStep) * 9.0f;
 	damageNumberPopups_.push_back(std::move(popup));
 }
@@ -218,13 +221,13 @@ void BaseScene::DrawDamageNumbers() {
 }
 
 Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest& request) {
-	if (request.motionType == PlayerAttackEntityMotionType::PoisonCloud) {
+	if (request.motionType == PlayerAttackEntityMotionType::kPoisonCloud) {
 		// 五行結界はプレイヤーへ追従する持続型フィールドなので、攻撃間隔ごとに新規生成すると
 		// 生存中の五芒星が同じ場所へ重なり続ける。既存の結界が消えるまでは1個だけ維持する。
 		for (const auto& sceneObject : sceneObjects_) {
 			PlayerAttackEntityComponent* existingProjectile = sceneObject->GetComponent<PlayerAttackEntityComponent>();
 			if (existingProjectile && existingProjectile->IsEnabled() && !existingProjectile->IsExpired() &&
-			    existingProjectile->GetMotionType() == PlayerAttackEntityMotionType::PoisonCloud) {
+			    existingProjectile->GetMotionType() == PlayerAttackEntityMotionType::kPoisonCloud) {
 				return sceneObject.get();
 			}
 		}
@@ -232,7 +235,7 @@ Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest
 
 	auto object = std::make_unique<Entity>();
 	object->SetName(MakeUniqueObjectName(request.attackName.empty() ? "PlayerAttack" : request.attackName));
-	AudioManager::GetInstance().PlayEvent(SoundEvent::PlayerAttack);
+	AudioManager::GetInstance().PlayEvent(SoundEvent::kPlayerAttack);
 	object->SetEditorType("PlayerAttackEntity");
 	object->GetTransform().translate = request.position;
 	object->GetTransform().scale = {request.size, request.size, request.size};
@@ -273,13 +276,13 @@ Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest
 		if (Entity* target = FindNearestEnemy(request.position)) {
 			Vector3 toTarget = target->GetTransform().translate - request.position;
 			toTarget.y = 0.0f;
-			if (Length(toTarget) > MathConstants::kDirectionEpsilon) {
+			if (Length(toTarget) > mathConstants::kDirectionEpsilon) {
 				projectile->SetDirection(toTarget);
 			}
 		}
 	}
 
-	if (request.visualId == "straight_slash" && request.motionType == PlayerAttackEntityMotionType::Linear) {
+	if (request.visualId == "straight_slash" && request.motionType == PlayerAttackEntityMotionType::kLinear) {
 		// 共通の弾パラメーター設定後に描画だけを差し替え、他の攻撃のモデル・軌跡には影響させない。
 		// 球モデルと直線のトレイルを使わず、初フレームから完成した斬撃を表示する。
 		object->AddComponent<StraightSlashVisualComponent>(request.lifeTime);
@@ -310,7 +313,7 @@ Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest
 		// 専用エフェクトへ差し替えた非表示モデルは、別の影描画経路からも影を残さない。
 		object3d->SetShadowEnabled(false);
 	}
-	if (request.motionType == PlayerAttackEntityMotionType::Boomerang) {
+	if (request.motionType == PlayerAttackEntityMotionType::kBoomerang) {
 		// 大幣は一枚のテクスチャで無理に色分けせず、柄・紙垂・結び目を同じTransformの
 		// 別モデルとして重ねる。これにより紙垂を白く保ったまま柄を木色にできる。
 		object3d->SetColor({0.43f, 0.18f, 0.055f, 1.0f});
@@ -330,7 +333,7 @@ Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest
 		tie->SetModel(kTieModel);
 		tie->SetColor({0.72f, 0.035f, 0.025f, 1.0f});
 	}
-	if (request.motionType == PlayerAttackEntityMotionType::Ricochet) {
+	if (request.motionType == PlayerAttackEntityMotionType::kRicochet) {
 		// 生成りのお札本体へ朱色の印面モデルを少し浮かせて重ね、反射中も球ではなく
 		// 一枚の護符として読めるようにする。黄緑色は軌跡へ残して攻撃の識別色を維持する。
 		object3d->SetColor({1.00f, 0.92f, 0.68f, 1.0f});
@@ -344,7 +347,7 @@ Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest
 		ofudaMark->SetColor({0.82f, 0.035f, 0.018f, 1.0f});
 		ofudaMark->SetShadowEnabled(false);
 	}
-	if (request.motionType == PlayerAttackEntityMotionType::Orbit) {
+	if (request.motionType == PlayerAttackEntityMotionType::kOrbit) {
 		// アイコンと同じ白地と朱色の陰陽模様にし、青は水の霊気、赤は炎として軌跡へ使う。
 		object3d->SetColor({1.00f, 0.96f, 0.82f, 1.0f});
 		object3d->SetShadowEnabled(false);
@@ -365,8 +368,8 @@ Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest
 			    request.level == "super");
 		}
 	}
-	if (request.motionType == PlayerAttackEntityMotionType::PoisonCloud ||
-	    request.motionType == PlayerAttackEntityMotionType::FlameField) {
+	if (request.motionType == PlayerAttackEntityMotionType::kPoisonCloud ||
+	    request.motionType == PlayerAttackEntityMotionType::kFlameField) {
 		// 持続フィールドは球モデルではなく加算合成の専用演出だけを表示するため、
 		// 非表示モデルがシャドウマップへ描かれて円形の黒い影を残さないようにする。
 		object3d->SetShadowEnabled(false);
@@ -381,10 +384,10 @@ Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest
 		// 球を引き伸ばした旧表示は隠し、加算合成の専用エフェクトでレーザーを描画する。
 		object->AddComponent<SkyLaserVisualComponent>(request.lifeTime, request.size);
 	}
-	if (request.motionType == PlayerAttackEntityMotionType::PoisonCloud) {
+	if (request.motionType == PlayerAttackEntityMotionType::kPoisonCloud) {
 		object->AddComponent<PoisonBarrierVisualComponent>(request.lifeTime, request.orbitHeight);
 	}
-	if (request.motionType == PlayerAttackEntityMotionType::FlameField) {
+	if (request.motionType == PlayerAttackEntityMotionType::kFlameField) {
 		object->AddComponent<FlameFieldVisualComponent>(request.lifeTime, request.size, request.orbitHeight);
 	}
 	if (presentation.addTrail) {
@@ -401,7 +404,7 @@ Entity* BaseScene::CreateRuntimePlayerAttackEntity(const PlayerAttackShotRequest
 			trail->SetHeadColor(headColor);
 			trail->SetTailColor(GetMagatamaTrailTailColor(request.colorIndex));
 		} else if (presentation.overrideTrailColors) {
-			if (request.motionType == PlayerAttackEntityMotionType::Orbit) {
+			if (request.motionType == PlayerAttackEntityMotionType::kOrbit) {
 				// 隣り合う陰陽玉で炎と水を交互にし、通常アイコンの赤青の輪郭へ合わせる。
 				const bool fireTrail = (request.colorIndex % 2) == 0;
 				trail->SetHeadColor(fireTrail
@@ -520,7 +523,7 @@ PlayerProjectileHitResult CombatSystem::ResolvePlayerProjectileHit(
 		Vector3 knockbackDirection =
 			enemyObject->GetTransform().translate - projectileObject->GetTransform().translate;
 		knockbackDirection.y = 0.0f;
-		if (Length(knockbackDirection) <= MathConstants::kDirectionEpsilon) {
+		if (Length(knockbackDirection) <= mathConstants::kDirectionEpsilon) {
 			knockbackDirection = projectile->GetDirection();
 			knockbackDirection.y = 0.0f;
 		}
@@ -600,13 +603,13 @@ void BaseScene::UpdatePlayerAttackEntityHits() {
 			bool collided = false;
 			if (OBBColliderComponent* obstacle = obstacleObject->GetComponent<OBBColliderComponent>();
 			    obstacle && obstacle->IsEnabled()) {
-				collided = BaseSceneCollisionHelpers::CalculateOBBSpherePushBack(obstacle->GetWorldOBB(), projectileSphere, surfaceNormal, penetration);
+				collided = baseSceneCollisionHelpers::CalculateOBBSpherePushBack(obstacle->GetWorldOBB(), projectileSphere, surfaceNormal, penetration);
 			}
 			if (!collided) {
 				if (SphereColliderComponent* obstacle = obstacleObject->GetComponent<SphereColliderComponent>();
 				    obstacle && obstacle->IsEnabled()) {
 					Vector3 projectileToObstacle{};
-					collided = BaseSceneCollisionHelpers::CalculateSphereSpherePushBack(projectileSphere, obstacle->GetWorldSphere(), projectileToObstacle, penetration);
+					collided = baseSceneCollisionHelpers::CalculateSphereSpherePushBack(projectileSphere, obstacle->GetWorldSphere(), projectileToObstacle, penetration);
 					surfaceNormal = -1.0f * projectileToObstacle;
 				}
 			}
@@ -615,7 +618,7 @@ void BaseScene::UpdatePlayerAttackEntityHits() {
 			}
 
 			surfaceNormal.y = 0.0f;
-			if (Length(surfaceNormal) <= MathConstants::kDirectionEpsilon) {
+			if (Length(surfaceNormal) <= mathConstants::kDirectionEpsilon) {
 				continue;
 			}
 			surfaceNormal = Normalize(surfaceNormal);
@@ -727,13 +730,13 @@ void BaseScene::CleanupExpiredPlayerAttackEntities() {
 		    ExperienceComponent* experience = object->GetComponent<ExperienceComponent>();
 		    if (experience && (experience->IsCollected() || experience->IsConsumedByCompression())) {
 			    if (experience->IsCollected() && !experience->IsBossUpgradeReward()) {
-				    AudioManager::GetInstance().PlayEvent(SoundEvent::ItemCollected);
+				    AudioManager::GetInstance().PlayEvent(SoundEvent::kItemCollected);
 			    }
 			    return true;
 		    }
 		    ItemDropComponent* item = object->GetComponent<ItemDropComponent>();
 		    if (item && item->IsCollected() && item->IsEffectApplied()) {
-			    AudioManager::GetInstance().PlayEvent(SoundEvent::ItemCollected);
+			    AudioManager::GetInstance().PlayEvent(SoundEvent::kItemCollected);
 			    return true;
 		    }
 		    return false;

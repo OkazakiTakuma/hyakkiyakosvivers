@@ -8,8 +8,8 @@ namespace SVEngine {
 /// 共有インスタンスを取得します。
 /// </summary>
 LineDrawer* LineDrawer::GetInstance() {
-    static LineDrawer instance;
-    return &instance;
+    static LineDrawer sInstance;
+    return &sInstance;
 }
 
 /// <summary>

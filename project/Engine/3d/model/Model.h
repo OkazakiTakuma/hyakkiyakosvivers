@@ -1,6 +1,6 @@
 #pragma once
 #include "Matrix.h"
-#include "struct.h"
+#include "RenderTypes.h"
 #include <Windows.h>
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>

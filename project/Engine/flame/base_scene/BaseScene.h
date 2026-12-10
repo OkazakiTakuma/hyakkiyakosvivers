@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "camera/Camera.h"
 #include "camera/CameraComponent.h"
 #include "components/Enemy/EnemyComponent.h"
@@ -23,7 +24,7 @@
 #include "SpriteCommon.h"
 #include "SrvManager.h"
 #include "Vector.h"
-#include "struct.h"
+#include "RenderTypes.h"
 #include <object/Object3d.h>
 #include "object/Object3dComponent.h"
 #include "object/PointLightComponent.h"
@@ -72,20 +73,20 @@ public:
 	using GameplayMode = GameplaySession::Mode;
 
 	enum class EditorCreateType {
-		Empty,
-		Object3dSphere,
-		Object3dCylinder,
-		Object3dCylinderOpen,
-		Sprite,
-		Text,
-		LoadedModel,
-		AnimatedModel,
-		Camera,
-		PointLight,
-		ParticleEmitter,
-		Player,
-		EnemySpawnPoint,
-		Enemy
+		kEmpty,
+		kObject3dSphere,
+		kObject3dCylinder,
+		kObject3dCylinderOpen,
+		kSprite,
+		kText,
+		kLoadedModel,
+		kAnimatedModel,
+		kCamera,
+		kPointLight,
+		kParticleEmitter,
+		kPlayer,
+		kEnemySpawnPoint,
+		kEnemy
 	};
 
 /// <summary>
@@ -190,8 +191,8 @@ private:
 	/// <summary>シーン内オブジェクトの2D描画を行います。</summary>
 	void DrawSceneObjects2D();
 	/// <summary>シーン内オブジェクトの3D描画を行います。</summary>
-	enum class SceneDrawLayer { All, Environment, Combat };
-	void DrawSceneObjects3D(SceneDrawLayer layer = SceneDrawLayer::All);
+	enum class SceneDrawLayer { kAll, kEnvironment, kCombat };
+	void DrawSceneObjects3D(SceneDrawLayer layer = SceneDrawLayer::kAll);
 	/// <summary>影を有効にした3Dオブジェクトを影生成パスへ描画します。</summary>
 	void DrawSceneObjectShadowMaps();
 	/// <summary>エディタ用ImGuiウィンドウを描画します。</summary>
@@ -199,7 +200,7 @@ private:
 	void OpenEnemyWaveEditor();
 	struct WavePlaytestCamera {
 		Vector3 offset{0.0f, 15.0f, 0.0f};
-		Vector3 rotation{MathConstants::kPi * 0.5f, 0.0f, 0.0f};
+		Vector3 rotation{mathConstants::kPi * 0.5f, 0.0f, 0.0f};
 		float fovY = 0.75f;
 		float nearClip = 0.1f;
 		float farClip = 1000.0f;
@@ -215,19 +216,19 @@ private:
 	void LoadEditorObjects();
 
 	enum class LevelUpChoiceType {
-		AttackLevelUp,
-		AttackSuper,
-		NewAttack,
-		StatusLevelUp,
-		NewStatus,
-		Decline
+		kAttackLevelUp,
+		kAttackSuper,
+		kNewAttack,
+		kStatusLevelUp,
+		kNewStatus,
+		kDecline
 	};
 	struct LevelUpChoice {
-		LevelUpChoiceType type = LevelUpChoiceType::AttackLevelUp;
+		LevelUpChoiceType type = LevelUpChoiceType::kAttackLevelUp;
 		std::string name;
 		std::string title;
 		std::string description;
-		int slotIndex = -1;
+		int32_t slotIndex = -1;
 		std::string textureFilePath;
 		/// <summary>この候補と進化条件で対応し、現在所持している武器・アイテムの画像です。</summary>
 		std::vector<std::string> correspondingOwnedTextureFilePaths;
@@ -359,7 +360,7 @@ private:
 	void PopulateCorrespondingOwnedIcons(LevelUpChoice& choice, const PlayerStats& stats) const;
 	/// <summary>購入済みの場合、通常レベルアップ候補を1回だけ再抽選します。</summary>
 	void RerollLevelUpChoices();
-	void ApplyLevelUpChoice(int choiceIndex);
+	void ApplyLevelUpChoice(int32_t choiceIndex);
 	static void UpgradeOwnedEquipment(PlayerStats& stats, const LevelUpChoice& choice, bool enableSlot);
 	static void ApplyEquipmentStats(PlayerComponent& player, const PlayerStats& stats);
 	void EnsureLevelUpSelectionSprites();
@@ -388,11 +389,11 @@ bool TrySetObjectParent(Entity* child, const std::string& parentName);
 	Entity* CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& request);
 	Entity* CreateRuntimeBossShadow(const EnemyShotRequest& request);
 	Entity* CreateRuntimeExperience(const EnemyStats& enemyStats, const Vector3& position, Entity* target);
-	Entity* CreateRuntimeItemDrop(ItemDropType type, const Vector3& position, Entity* target, float healAmount = 0.0f, int moneyAmount = 0);
+	Entity* CreateRuntimeItemDrop(ItemDropType type, const Vector3& position, Entity* target, float healAmount = 0.0f, int32_t moneyAmount = 0);
 	/// <summary>指定回数の強化を内包したボス報酬を1個だけ生成します。</summary>
-	void CreateRuntimeBossUpgradeDrop(const Vector3& position, Entity* target, int upgradeCount);
+	void CreateRuntimeBossUpgradeDrop(const Vector3& position, Entity* target, int32_t upgradeCount);
 	/// <summary>設定された3テーブルから指定数を抽選し、所持品強化と未所持品候補を作成します。</summary>
-	void RollBossRewards(PlayerComponent* player, int rewardCount);
+	void RollBossRewards(PlayerComponent* player, int32_t rewardCount);
 	/// <summary>予約された取得候補を1件ずつ確認画面へ表示します。</summary>
 	bool ShowNextBossAcquisitionOffer();
 	Entity* FindNearestEnemy(const Vector3& position) const;
@@ -414,7 +415,7 @@ bool TrySetObjectParent(Entity* child, const std::string& parentName);
 	};
 	std::vector<WavePlacementEnemy> wavePlacementEnemies_;
 	std::optional<Camera> wavePlacementCamera_;
-	int wavePlacementDraggedIndex_ = -1;
+	int32_t wavePlacementDraggedIndex_ = -1;
 	Vector3 wavePlacementDragOffset_{};
 	bool wavePlacementDragRecorded_ = false;
 	/// <summary>空間分割を用いた衝突候補抽出と戦闘命中処理を担当します。</summary>
@@ -446,18 +447,18 @@ bool TrySetObjectParent(Entity* child, const std::string& parentName);
 	};
 	std::vector<DamageNumberPopup> damageNumberPopups_;
 	uint32_t nextDamageNumberIndex_ = 0;
-	int nextObjectId_ = 1;
-	EditorCreateType createType_ = EditorCreateType::Object3dSphere;
-	int selectedLoadedModelIndex_ = 0;
-	int selectedAnimatedModelIndex_ = 0;
-	int selectedTextureIndex_ = 0;
-	int selectedParticlePresetIndex_ = 0;
-	int selectedEnemyTypeIndex_ = 0;
-	int selectedPlayerModelIndex_ = 0;
-	int selectedPlayerTypeIndex_ = 0;
-	int selectedPlayerAttackTypeIndex_ = 0;
-	int selectedPlayerAttackLevelIndex_ = 0;
-	int selectedInspectorComponentIndex_ = 0;
+	int32_t nextObjectId_ = 1;
+	EditorCreateType createType_ = EditorCreateType::kObject3dSphere;
+	int32_t selectedLoadedModelIndex_ = 0;
+	int32_t selectedAnimatedModelIndex_ = 0;
+	int32_t selectedTextureIndex_ = 0;
+	int32_t selectedParticlePresetIndex_ = 0;
+	int32_t selectedEnemyTypeIndex_ = 0;
+	int32_t selectedPlayerModelIndex_ = 0;
+	int32_t selectedPlayerTypeIndex_ = 0;
+	int32_t selectedPlayerAttackTypeIndex_ = 0;
+	int32_t selectedPlayerAttackLevelIndex_ = 0;
+	int32_t selectedInspectorComponentIndex_ = 0;
 	std::array<char, 64> particlePresetNameBuffer_ = {};
 	std::array<char, 64> enemyTypeNameBuffer_ = {};
 	std::string enemyInspectorObjectName_;
@@ -469,7 +470,7 @@ bool TrySetObjectParent(Entity* child, const std::string& parentName);
 	std::vector<PlayerAttackStats> cachedPlayerAttackStats_;
 	bool isPlayerAttackCacheLoaded_ = false;
 	bool isGizmoEnabled_ = true;
-	int gizmoOperationIndex_ = 0;
+	int32_t gizmoOperationIndex_ = 0;
 	/// <summary>Stageモデルをドラッグ中、確定前の見た目と配置位置を示す一時オブジェクトです。</summary>
 	std::unique_ptr<Entity> stageAssetPreview_;
 	std::string stageAssetPreviewPath_;
@@ -481,7 +482,7 @@ bool TrySetObjectParent(Entity* child, const std::string& parentName);
 	/// <summary>戦闘HUDの表示状態と描画リソースを管理します。</summary>
 	GameplayHud gameplayHud_;
 	PlayerComponent* levelUpPlayer_ = nullptr;
-	int selectedLevelUpChoiceIndex_ = 0;
+	int32_t selectedLevelUpChoiceIndex_ = 0;
 	std::vector<LevelUpChoice> levelUpChoices_;
 	/// <summary>現在の通常レベルアップ選択でリロールを消費したかを示します。</summary>
 	bool levelUpRerollUsed_ = false;
@@ -504,7 +505,7 @@ bool TrySetObjectParent(Entity* child, const std::string& parentName);
 	std::vector<LevelUpChoice> bossRewardResults_;
 	float bossRewardPresentationTimer_ = 0.0f;
 	bool bossRewardPresentationReady_ = false;
-	int bossRewardPresentationMoney_ = 0;
+	int32_t bossRewardPresentationMoney_ = 0;
 	std::unique_ptr<Sprite> bossRewardOverlaySprite_;
 	std::unique_ptr<Sprite> bossRewardFlashSprite_;
 	std::unique_ptr<Sprite> bossRewardChestBackSprite_;

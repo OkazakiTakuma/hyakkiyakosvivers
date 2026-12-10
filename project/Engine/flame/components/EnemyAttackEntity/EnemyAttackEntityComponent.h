@@ -12,23 +12,23 @@ namespace SVEngine {
 /// <summary>敵弾が使用する移動軌道です。</summary>
 enum class EnemyAttackEntityMotionType {
 	/// <summary>生成時に決めた方向へ直進します。</summary>
-	Linear,
+	kLinear,
 	/// <summary>固定中心の周囲を回りながら半径を広げます。</summary>
-	ExpandingOrbit,
+	kExpandingOrbit,
 	/// <summary>固定中心の周囲を回りながら半径を狭めます。</summary>
-	ContractingOrbit,
+	kContractingOrbit,
 	/// <summary>対象の現在位置へ向きを更新しながら追跡します。</summary>
-	Homing
+	kHoming
 };
 
 enum class EnemyAttackAppearance {
-	Default,
-	SkyLaser,
-	SplitSeed,
-	SplitFragment,
-	CatShadow,
-	TenguShadow,
-	PurpleMagatama
+	kDefault,
+	kSkyLaser,
+	kSplitSeed,
+	kSplitFragment,
+	kCatShadow,
+	kTenguShadow,
+	kPurpleMagatama
 };
 
 /// <summary>敵弾の移動、攻撃力、寿命、命中状態を管理します。</summary>
@@ -71,7 +71,7 @@ private:
 	/// <summary>高速移動時のすり抜けを防ぐ連続判定に使用する直前座標です。</summary>
 	Vector3 previousPosition_{};
 	/// <summary>通常弾と3種類の竜巻軌道を切り替える移動方式です。</summary>
-	EnemyAttackEntityMotionType motionType_ = EnemyAttackEntityMotionType::Linear;
+	EnemyAttackEntityMotionType motionType_ = EnemyAttackEntityMotionType::kLinear;
 	/// <summary>螺旋軌道の生成時に固定するワールド座標中心です。</summary>
 	Vector3 orbitCenter_{};
 	float orbitAngle_ = 0.0f;
@@ -91,7 +91,7 @@ private:
 	float lifeTime_ = 6.0f;
 	/// <summary>生成後の経過秒数です。</summary>
 	float elapsedTime_ = 0.0f;
-	EnemyAttackAppearance appearance_ = EnemyAttackAppearance::Default;
+	EnemyAttackAppearance appearance_ = EnemyAttackAppearance::kDefault;
 	float windup_ = 0.0f;
 	float homingTurnRate_ = 0.0f;
 	/// <summary>衝突処理済みかを表します。</summary>

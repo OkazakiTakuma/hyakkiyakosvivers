@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "../../math/MathConstants.h"
 
@@ -12,7 +13,7 @@ namespace SVEngine {
 /// <summary>
 /// BaseSceneのエディター操作に必要な幾何計算を提供します。
 /// </summary>
-namespace BaseSceneEditorGeometry {
+namespace baseSceneEditorGeometry {
 
 struct EditorCreateTypeEntry {
 	BaseScene::EditorCreateType type;
@@ -21,19 +22,19 @@ struct EditorCreateTypeEntry {
 };
 
 inline constexpr EditorCreateTypeEntry kEditorCreateTypes[] = {
-	{BaseScene::EditorCreateType::Object3dSphere, "Object3dSphere"},
-	{BaseScene::EditorCreateType::Object3dCylinder, "Object3dCylinder"},
-	{BaseScene::EditorCreateType::Object3dCylinderOpen, "Object3dCylinderOpen"},
-	{BaseScene::EditorCreateType::Sprite, "Sprite"},
-	{BaseScene::EditorCreateType::Text, "Text"},
-	{BaseScene::EditorCreateType::LoadedModel, "LoadedModel", "LoadedModel:"},
-	{BaseScene::EditorCreateType::AnimatedModel, "AnimatedModel", "AnimatedModel:"},
-	{BaseScene::EditorCreateType::Camera, "Camera"},
-	{BaseScene::EditorCreateType::PointLight, "PointLight"},
-	{BaseScene::EditorCreateType::ParticleEmitter, "ParticleEmitter"},
-	{BaseScene::EditorCreateType::Player, "Player"},
-	{BaseScene::EditorCreateType::EnemySpawnPoint, "EnemySpawnPoint"},
-	{BaseScene::EditorCreateType::Enemy, "Enemy"},
+	{BaseScene::EditorCreateType::kObject3dSphere, "Object3dSphere"},
+	{BaseScene::EditorCreateType::kObject3dCylinder, "Object3dCylinder"},
+	{BaseScene::EditorCreateType::kObject3dCylinderOpen, "Object3dCylinderOpen"},
+	{BaseScene::EditorCreateType::kSprite, "Sprite"},
+	{BaseScene::EditorCreateType::kText, "Text"},
+	{BaseScene::EditorCreateType::kLoadedModel, "LoadedModel", "LoadedModel:"},
+	{BaseScene::EditorCreateType::kAnimatedModel, "AnimatedModel", "AnimatedModel:"},
+	{BaseScene::EditorCreateType::kCamera, "Camera"},
+	{BaseScene::EditorCreateType::kPointLight, "PointLight"},
+	{BaseScene::EditorCreateType::kParticleEmitter, "ParticleEmitter"},
+	{BaseScene::EditorCreateType::kPlayer, "Player"},
+	{BaseScene::EditorCreateType::kEnemySpawnPoint, "EnemySpawnPoint"},
+	{BaseScene::EditorCreateType::kEnemy, "Enemy"},
 };
 
 inline const char* EditorCreateTypeName(BaseScene::EditorCreateType type) {
@@ -44,16 +45,16 @@ inline const char* EditorCreateTypeName(BaseScene::EditorCreateType type) {
 }
 
 inline float ToDegrees(float radians) {
-	return radians * 180.0f / MathConstants::kPi;
+	return radians * 180.0f / mathConstants::kPi;
 }
 
 inline float ToRadians(float degrees) {
-	return degrees * MathConstants::kPi / 180.0f;
+	return degrees * mathConstants::kPi / 180.0f;
 }
 
 inline Vector3 RotateAroundAxis(const Vector3& value, const Vector3& axis, float radians) {
 	const Vector3 normalizedAxis = Normalize(axis);
-	if (Length(normalizedAxis) <= MathConstants::kNormalizationEpsilon) {
+	if (Length(normalizedAxis) <= mathConstants::kNormalizationEpsilon) {
 		return value;
 	}
 
@@ -84,13 +85,13 @@ inline bool IntersectRayToOBB(const Vector3& rayOrigin, const Vector3& rayDirect
 	float tMax = 100000.0f;
 	const Vector3 centerToRay = rayOrigin - obb.center;
 
-	for (int axisIndex = 0; axisIndex < 3; ++axisIndex) {
+	for (int32_t axisIndex = 0; axisIndex < 3; ++axisIndex) {
 		const float origin = Dot(centerToRay, obb.orientation[axisIndex]);
 		const float direction = Dot(rayDirection, obb.orientation[axisIndex]);
 		const float minValue = -((&obb.halfSize.x)[axisIndex]);
 		const float maxValue = (&obb.halfSize.x)[axisIndex];
 
-		if (std::fabs(direction) < MathConstants::kNormalizationEpsilon) {
+		if (std::fabs(direction) < mathConstants::kNormalizationEpsilon) {
 			if (origin < minValue || origin > maxValue) {
 				return false;
 			}

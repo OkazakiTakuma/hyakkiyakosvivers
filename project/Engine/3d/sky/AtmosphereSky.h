@@ -26,7 +26,7 @@ private:
 	};
 
 	struct TransformForGPU {
-		Matrix4x4 WVP;
+		Matrix4x4 wvp;
 	};
 
 	// HLSL側も16バイト単位で同じ並びにし、ConstantBufferのずれを防ぎます。

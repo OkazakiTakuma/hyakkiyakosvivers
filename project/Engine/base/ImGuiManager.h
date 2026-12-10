@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "DirectXCommon.h"
 #include "PerformanceMonitor.h"
 #include "SrvManager.h"
@@ -35,11 +36,11 @@ class ImGuiManager {
 public:
 	struct DroppedAssetPayload {
 		enum class Type {
-			None,
-			StageModel
+			kNone,
+			kStageModel
 		};
 
-		Type type = Type::None;
+		Type type = Type::kNone;
 		std::string path;
 		float normalizedX = 0.5f;
 		float normalizedY = 0.5f;
@@ -145,7 +146,7 @@ private:
 	bool autoReloadCpp_ = false;
 	bool cppBuildRunning_ = false;
 	bool restartRequested_ = false;
-	std::future<int> cppBuildFuture_;
+	std::future<int32_t> cppBuildFuture_;
 	std::filesystem::path rebuiltExecutablePath_;
 	std::string hotReloadStatus_ = "待機中";
 	std::string hotReloadError_;

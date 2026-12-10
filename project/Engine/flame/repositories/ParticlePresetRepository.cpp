@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "repositories/ParticlePresetRepository.h"
 
 #include "helpers/ParticleEmitParamJson.h"
@@ -12,7 +13,7 @@ namespace SVEngine {
 namespace {
 // 保存ファイルがまだ無い場合も、呼び出し側が空の一覧として扱えるようにする。
 nlohmann::json LoadRoot() {
-	std::ifstream input(StringUtility::Utf8ToPath(ParticlePresetRepository::kFilePath));
+	std::ifstream input(stringUtility::Utf8ToPath(particlePresetRepository::kFilePath));
 	if (!input) return nlohmann::json::object();
 	nlohmann::json root;
 	input >> root;
@@ -26,11 +27,11 @@ ParticlePresetData JsonToPreset(const nlohmann::json& json, const ParticlePreset
 	preset.textureFilePath = json.value("textureFilePath", preset.textureFilePath);
 	preset.isActive = json.value("isActive", preset.isActive);
 	preset.frequency = json.value("frequency", preset.frequency);
-	preset.blendMode = static_cast<BlendMode>(json.value("blendMode", static_cast<int>(preset.blendMode)));
-	preset.meshType = static_cast<ParticleMeshType>(json.value("meshType", static_cast<int>(preset.meshType)));
+	preset.blendMode = static_cast<BlendMode>(json.value("blendMode", static_cast<int32_t>(preset.blendMode)));
+	preset.meshType = static_cast<ParticleMeshType>(json.value("meshType", static_cast<int32_t>(preset.meshType)));
 
 	// シーン保存と同じCodecを使い、ParticleEmitParamの項目一覧を一か所に限定する。
-	preset.emitParam = ParticleEmitParamJson::FromJson(
+	preset.emitParam = particleEmitParamJson::FromJson(
 		json.value("emitParam", nlohmann::json::object()), preset.emitParam);
 	return preset;
 }
@@ -38,18 +39,18 @@ ParticlePresetData JsonToPreset(const nlohmann::json& json, const ParticlePreset
 // コンポーネントに依存しない値オブジェクトを、保存用JSONへ変換する。
 nlohmann::json PresetToJson(const ParticlePresetData& preset) {
 	nlohmann::json json;
-	json["blendMode"] = static_cast<int>(preset.blendMode);
+	json["blendMode"] = static_cast<int32_t>(preset.blendMode);
 	json["count"] = preset.emitParam.count;
 	json["frequency"] = preset.frequency;
 	json["isActive"] = preset.isActive;
-	json["meshType"] = static_cast<int>(preset.meshType);
+	json["meshType"] = static_cast<int32_t>(preset.meshType);
 	json["textureFilePath"] = preset.textureFilePath;
-	json["emitParam"] = ParticleEmitParamJson::ToJson(preset.emitParam);
+	json["emitParam"] = particleEmitParamJson::ToJson(preset.emitParam);
 	return json;
 }
 }
 
-namespace ParticlePresetRepository {
+namespace particlePresetRepository {
 
 // プリセット名だけを列挙し、エディターの選択肢として利用できる形で返す。
 std::vector<std::string> LoadNames() {
@@ -72,13 +73,13 @@ bool Save(const std::string& presetName, const ParticlePresetData& preset) {
 	if (presetName.empty()) return false;
 	nlohmann::json root = LoadRoot();
 	root[presetName] = PresetToJson(preset);
-	std::filesystem::create_directories(StringUtility::Utf8ToPath(kFilePath).parent_path());
-	std::ofstream output(StringUtility::Utf8ToPath(kFilePath));
+	std::filesystem::create_directories(stringUtility::Utf8ToPath(kFilePath).parent_path());
+	std::ofstream output(stringUtility::Utf8ToPath(kFilePath));
 	if (!output) return false;
 	output << std::setw(4) << root << std::endl;
 	return output.good();
 }
 
-} // namespace ParticlePresetRepository
+} // namespace particlePresetRepository
 
 } // namespace SVEngine

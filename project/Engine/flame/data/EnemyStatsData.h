@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "Vector.h"
 
 #include <string>
@@ -8,15 +9,15 @@ namespace SVEngine {
 
 /// <summary>敵が使用する移動・攻撃パターンです。</summary>
 enum class EnemyBehaviorType {
-	Chase,
-	Shooter,
-	Charger,
-	NightSlashBoss,
-	SelfDestruct,
-	TornadoBoss,
-	BurstShooter,
-	BarrierBoss,
-	DoppelgangerBoss
+	kChase,
+	kShooter,
+	kCharger,
+	kNightSlashBoss,
+	kSelfDestruct,
+	kTornadoBoss,
+	kBurstShooter,
+	kBarrierBoss,
+	kDoppelgangerBoss
 };
 
 /// <summary>敵タイプごとにJSONから読み込む、Component非依存の能力・行動設定です。</summary>
@@ -25,10 +26,10 @@ struct EnemyStats {
 	float attack = 1.0f;
 	float speed = 0.05f;
 	/// <summary>武器のノックバック段階を相殺する0～3の耐性です。</summary>
-	int knockbackResistance = 0;
+	int32_t knockbackResistance = 0;
 	float shootingInterval = 1.0f;
 	float spawnsPerMinute = 12.0f;
-	int experience = 1;
+	int32_t experience = 1;
 	std::string experienceModelFilePath = "enemy_drop.obj";
 	/// <summary>空の場合は行動Strategyが提供する標準モデルを使用します。</summary>
 	std::string modelFilePath;
@@ -48,7 +49,7 @@ struct EnemyStats {
 	float healthItemHealAmount = 25.0f;
 	/// <summary>撃破時に通常アイテムとは別のボス強化報酬を生成するかを表します。</summary>
 	bool dropsBossUpgrade = false;
-	EnemyBehaviorType behavior = EnemyBehaviorType::Chase;
+	EnemyBehaviorType behavior = EnemyBehaviorType::kChase;
 	// Shooter専用: preferredDistanceを中心とした許容帯の中で停止し、近すぎる場合は後退する。
 	float preferredDistance = 7.0f;
 	float distanceTolerance = 1.5f;
@@ -56,7 +57,7 @@ struct EnemyStats {
 	float projectileSpeed = 0.12f;
 	float projectileSize = 0.22f;
 	float projectileLifeTime = 6.0f;
-	int burstShotCount = 5;
+	int32_t burstShotCount = 5;
 	float burstSpreadAngle = 0.18f;
 	// Charger専用: 接近、予兆、方向固定済みの突進、硬直を構成する調整値。
 	float chargeTriggerDistance = 7.0f;
@@ -72,19 +73,19 @@ struct EnemyStats {
 	float comboSlashPause = 0.16f;
 	float comboRecovery = 1.8f;
 	float comboSideOffset = 1.8f;
-	int comboDashCount = 4;
+	int32_t comboDashCount = 4;
 	// 最終ダッシュだけに掛ける速度倍率。接触ダメージ倍率は実行側で管理する。
 	float finisherSpeedMultiplier = 1.35f;
 	// NightSlashBoss専用: 連続斬りの間に挟む全方位弾幕・扇状弾幕の共通調整値。
 	float bossRangedWindup = 0.75f;
 	float bossRangedInterval = 0.32f;
-	int bossRangedWaves = 3;
-	int bossRadialShotCount = 12;
-	int bossAimedShotCount = 5;
+	int32_t bossRangedWaves = 3;
+	int32_t bossRadialShotCount = 12;
+	int32_t bossAimedShotCount = 5;
 	float bossAimedSpreadAngle = 0.22f;
 	float bossProjectileAttackMultiplier = 0.65f;
 	// TornadoBoss専用: ボス中心から外側へ広がる4方向竜巻。
-	int bossTornadoCount = 4;
+	int32_t bossTornadoCount = 4;
 	float bossTornadoInitialRadius = 1.4f;
 	float bossTornadoAngularSpeed = 2.4f;
 	float bossTornadoRadialSpeed = 0.035f;
@@ -95,7 +96,7 @@ struct EnemyStats {
 	float bossTornadoWindup = 1.0f;
 	float bossTornadoRecovery = 2.0f;
 	// TornadoBoss専用: プレイヤーを囲んで中心へ狭まる包囲竜巻。
-	int bossConvergingTornadoCount = 8;
+	int32_t bossConvergingTornadoCount = 8;
 	float bossConvergingTornadoInitialRadius = 9.0f;
 	float bossConvergingTornadoAngularSpeed = -2.0f;
 	float bossConvergingTornadoRadialSpeed = 0.035f;

@@ -135,7 +135,7 @@ void BaseScene::Finalize() {
 	gameplayHud_.Reset();
 	damageNumberPopups_.clear();
 	nextDamageNumberIndex_ = 0;
-	SetGameplayMode(GameplayMode::Playing);
+	SetGameplayMode(GameplayMode::kPlaying);
 	levelUpPlayer_ = nullptr;
 	levelUpChoices_.clear();
 	levelUpRerollUsed_ = false;
@@ -313,7 +313,7 @@ void BaseScene::DrawSceneObjects2D() {
 	// ワールド上の敵位置へ追従させつつ、3Dオブジェクトより手前へ数値を重ねる。
 	DrawDamageNumbers();
 	// 開始演出中は戦闘HUDを隠し、霧が晴れて操作可能になる瞬間にまとめて表示する。
-	if (gameplaySession_.GetMode() == GameplayMode::Intro) {
+	if (gameplaySession_.GetMode() == GameplayMode::kIntro) {
 		DrawBossEntrancePresentation2D();
 		return;
 	}
@@ -336,31 +336,31 @@ void BaseScene::DrawSceneObjects3D(SceneDrawLayer layer) {
 		const bool enemySide = object->GetComponent<EnemyComponent>() ||
 			object->GetComponent<EnemyAttackEntityComponent>();
 		const bool combat = playerSide || enemySide;
-		if (layer != SceneDrawLayer::All && combat != (layer == SceneDrawLayer::Combat)) {
+		if (layer != SceneDrawLayer::kAll && combat != (layer == SceneDrawLayer::kCombat)) {
 			continue;
 		}
 
-		OutlineGroup group = OutlineGroup::Default;
+		OutlineGroup group = OutlineGroup::kDefault;
 		if (playerSide) {
-			group = OutlineGroup::Player;
+			group = OutlineGroup::kPlayer;
 		} else if (enemySide) {
-			group = OutlineGroup::Enemy;
+			group = OutlineGroup::kEnemy;
 		} else if (object->GetComponent<ItemDropComponent>() ||
 			object->GetComponent<ExperienceComponent>()) {
-			group = OutlineGroup::Drop;
+			group = OutlineGroup::kDrop;
 		}
 		common->SetOutlineGroup(group);
 		trails->SetOutlineGroup(combat ? static_cast<uint32_t>(group) : 0);
 		object->Draw3D();
 	}
-	if (stageAssetPreviewVisible_ && layer != SceneDrawLayer::Environment) {
-		common->SetOutlineGroup(OutlineGroup::Default);
+	if (stageAssetPreviewVisible_ && layer != SceneDrawLayer::kEnvironment) {
+		common->SetOutlineGroup(OutlineGroup::kDefault);
 		common->SetDraw(true);
 		stageAssetPreview_->GetComponent<Object3dComponent>()->GetObject3d()->Draw();
 	}
 	trails->SetOutlineGroup(0);
-	common->SetOutlineGroup(OutlineGroup::Default);
-	if (layer != SceneDrawLayer::Environment) {
+	common->SetOutlineGroup(OutlineGroup::kDefault);
+	if (layer != SceneDrawLayer::kEnvironment) {
 		DrawBossEntranceWorldEffect();
 	}
 }

@@ -312,6 +312,9 @@
     <ClCompile Include="Engine\flame\repositories\PlayerStatusRepository.cpp">
       <Filter>Engine\flame\repositories</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\flame\repositories\EnemyStatusRepository.cpp">
+      <Filter>Engine\flame\repositories</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\flame\repositories\EnemyWaveRepository.cpp">
       <Filter>Engine\flame\repositories</Filter>
     </ClCompile>
@@ -339,7 +342,7 @@
     <ClCompile Include="Engine\math\Vector.cpp">
       <Filter>Engine\math</Filter>
     </ClCompile>
-    <ClCompile Include="main.cpp">
+    <ClCompile Include="EntryPoint.cpp">
       <Filter>App</Filter>
     </ClCompile>
     <ClCompile Include="Player\PlayerComponent.cpp">
@@ -536,7 +539,7 @@
     <ClInclude Include="Engine\base\StringUtility.h">
       <Filter>Engine\base</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\base\struct.h">
+    <ClInclude Include="Engine\base\RenderTypes.h">
       <Filter>Engine\base</Filter>
     </ClInclude>
     <ClInclude Include="Engine\base\WinApp.h">
@@ -692,7 +695,7 @@
     <ClInclude Include="Engine\flame\core\Entity.h">
       <Filter>Engine\flame\core</Filter>
     </ClInclude>
-    <ClInclude Include="Engine\math\algorithm.h">
+    <ClInclude Include="Engine\math\MathAlgorithms.h">
       <Filter>Engine\math</Filter>
     </ClInclude>
     <ClInclude Include="Engine\math\Matrix.h">

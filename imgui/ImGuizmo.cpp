@@ -657,6 +657,8 @@ namespace IMGUIZMO_NAMESPACE
       Colors[TEXT_SHADOW]           = ImVec4(0.000f, 0.000f, 0.000f, 1.000f);
    }
 
+   static constexpr ImGuiID kInvalidId = static_cast<ImGuiID>(-1);
+
    struct Context
    {
       Context() : mbUsing(false), mbUsingViewManipulate(false), mbEnable(true), mIsViewManipulatorHovered(false), mbUsingBounds(false)
@@ -756,7 +758,7 @@ namespace IMGUIZMO_NAMESPACE
 
       ImGuiWindow* mAlternativeWindow = nullptr;
       ImVector<ImGuiID> mIDStack;
-      ImGuiID mEditingID = -1;
+      ImGuiID mEditingID = kInvalidId;
       OPERATION mOperation = OPERATION(0);
 
       bool mAllowAxisFlip = true;
@@ -766,7 +768,7 @@ namespace IMGUIZMO_NAMESPACE
       {
          if (mIDStack.empty())
          {
-            mIDStack.push_back(-1);
+            mIDStack.push_back(kInvalidId);
          }
          return mIDStack.back();
       }
@@ -1998,7 +2000,7 @@ namespace IMGUIZMO_NAMESPACE
 
          if (!io.MouseDown[0]) {
             gContext.mbUsingBounds = false;
-            gContext.mEditingID = -1;
+            gContext.mEditingID = kInvalidId;
          }
          if (gContext.mbUsingBounds)
          {
@@ -2583,7 +2585,7 @@ namespace IMGUIZMO_NAMESPACE
          if (!io.MouseDown[0])
          {
             gContext.mbUsing = false;
-            gContext.mEditingID = -1;
+            gContext.mEditingID = kInvalidId;
          }
          type = gContext.mCurrentHandleType;
       }
@@ -2648,7 +2650,7 @@ namespace IMGUIZMO_NAMESPACE
    {
       if (gContext.mIDStack.empty())
       {
-         gContext.mIDStack.push_back(-1);
+         gContext.mIDStack.push_back(kInvalidId);
       }
       gContext.mIDStack.back() = id;
    }

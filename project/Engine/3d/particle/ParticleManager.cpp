@@ -1,14 +1,15 @@
+#include <cstdint>
 #include "ParticleManager.h"
 #include "PipelineStateUtility.h"
 #include "../camera/Camera.h"
 #include "../../base/GameTime.h"
-#include "../../math/algorithm.h"
+#include "../../math/MathAlgorithms.h"
 #include <algorithm>
 #include <cassert>
 
 namespace SVEngine {
 
-using namespace Logger;
+using namespace logger;
 
 // 1グループあたりに保持・描画できるパーティクルの最大数です。
 const uint32_t ParticleManager::kMaxParticle = 10000;
@@ -17,8 +18,8 @@ const uint32_t ParticleManager::kMaxParticle = 10000;
 /// 共有インスタンスを取得します。
 /// </summary>
 ParticleManager* ParticleManager::GetInstance() {
-	static ParticleManager instance;
-	return &instance;
+	static ParticleManager sInstance;
+	return &sInstance;
 }
 
 /// <summary>
@@ -255,7 +256,7 @@ void ParticleManager::CreateRootSignature() {
 	descriptionRootSignature.pStaticSamplers = staticSamplers;
 	descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
-	rootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
+	rootSignature_ = pipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
 }
 
 // ==========================================
@@ -275,9 +276,9 @@ void ParticleManager::CreatePipelineState() {
 	inputLayoutDesc.pInputElementDescs = inputElementDescs;
 	inputLayoutDesc.NumElements = _countof(inputElementDescs);
 
-	const D3D12_BLEND_DESC blendDesc = PipelineStateUtility::MakeBlendDesc(
+	const D3D12_BLEND_DESC blendDesc = pipelineStateUtility::MakeBlendDesc(
 	    TRUE, D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_INV_SRC_ALPHA);
-	const D3D12_RASTERIZER_DESC rasterizerDesc = PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_BACK);
+	const D3D12_RASTERIZER_DESC rasterizerDesc = pipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_BACK);
 
 	// シェーダーをコンパイル
 	Microsoft::WRL::ComPtr<IDxcBlob> vertexShaderBlob = dxCommon_->CompileShader(L"Resources/Shader/Particle.VS.hlsl", L"vs_6_0");
@@ -294,7 +295,7 @@ void ParticleManager::CreatePipelineState() {
 	psoDesc.PS = { pixelShaderBlob->GetBufferPointer(), pixelShaderBlob->GetBufferSize() };
 
 	const D3D12_DEPTH_STENCIL_DESC depthStencilDesc =
-	    PipelineStateUtility::MakeDepthStencilDesc(TRUE, D3D12_DEPTH_WRITE_MASK_ZERO);
+	    pipelineStateUtility::MakeDepthStencilDesc(TRUE, D3D12_DEPTH_WRITE_MASK_ZERO);
 	psoDesc.DepthStencilState = depthStencilDesc;
 
 	psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
@@ -305,11 +306,11 @@ void ParticleManager::CreatePipelineState() {
 	psoDesc.SampleDesc.Count = 1;
 	psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 
-	for (int i = 0; i < kBlendModeCount; ++i) {
+	for (int32_t i = 0; i < kBlendModeCount; ++i) {
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC localDesc = psoDesc;
 
 		const auto mode = static_cast<BlendMode>(i);
-		localDesc.BlendState = PipelineStateUtility::MakeBlendDesc(mode);
+		localDesc.BlendState = pipelineStateUtility::MakeBlendDesc(mode);
 		auto& target = localDesc.BlendState.RenderTarget[0];
 		if (mode == kBlendModeNone) {
 			target = psoDesc.BlendState.RenderTarget[0];

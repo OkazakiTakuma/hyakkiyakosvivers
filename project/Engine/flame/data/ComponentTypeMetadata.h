@@ -9,7 +9,7 @@ struct ComponentTypeMetadata {
 	const char* jsonKey;
 };
 
-namespace ComponentTypes {
+namespace componentTypes {
 inline constexpr ComponentTypeMetadata kObject3d{"object3d", "3Dオブジェクト", "object3d"};
 inline constexpr ComponentTypeMetadata kPointLight{"point_light", "点光源", "pointLightComponent"};
 inline constexpr ComponentTypeMetadata kGlowBillboard{"glow_billboard", "発光ビルボード", "glowBillboard"};
@@ -23,6 +23,6 @@ inline constexpr ComponentTypeMetadata kEnemySpawnPoint{"enemy_spawn_point", "�
 inline constexpr ComponentTypeMetadata kEnemy{"enemy", "敵", "enemy"};
 inline constexpr ComponentTypeMetadata kOBBCollider{"obb_collider", "OBBコライダー", "obbCollider"};
 inline constexpr ComponentTypeMetadata kSphereCollider{"sphere_collider", "球コライダー", "sphereCollider"};
-} // namespace ComponentTypes
+} // namespace componentTypes
 
 } // namespace SVEngine

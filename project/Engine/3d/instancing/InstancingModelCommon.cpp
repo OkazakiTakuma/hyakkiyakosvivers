@@ -4,14 +4,14 @@
 
 namespace SVEngine {
 
-using namespace Logger;
+using namespace logger;
 
 /// <summary>
 /// 共有インスタンスを取得します。
 /// </summary>
 InstancingModelCommon* InstancingModelCommon::GetInstance() {
-    static InstancingModelCommon instance;
-    return &instance;
+    static InstancingModelCommon sInstance;
+    return &sInstance;
 }
 
 /// <summary>
@@ -70,7 +70,7 @@ void InstancingModelCommon::CreateRootSignature() {
     rootSignatureDesc.pParameters = rootParameters;
     rootSignatureDesc.NumParameters = _countof(rootParameters);
 
-    rootSignature_ = PipelineStateUtility::CreateRootSignature(
+    rootSignature_ = pipelineStateUtility::CreateRootSignature(
         dxCommon_->GetDevice().Get(), rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1_0);
 }
 
@@ -86,11 +86,11 @@ void InstancingModelCommon::CreatePipelineState() {
     assert(vertexShaderBlob != nullptr);
     assert(pixelShaderBlob != nullptr);
 
-    const D3D12_BLEND_DESC blendDesc = PipelineStateUtility::MakeBlendDesc();
+    const D3D12_BLEND_DESC blendDesc = pipelineStateUtility::MakeBlendDesc();
 	// 薄い葉は裏側からも見えるようにする。
-	const D3D12_RASTERIZER_DESC rasterizerDesc = PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
+	const D3D12_RASTERIZER_DESC rasterizerDesc = pipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
     D3D12_DEPTH_STENCIL_DESC depthStencilDesc =
-        PipelineStateUtility::MakeDepthStencilDesc(TRUE, D3D12_DEPTH_WRITE_MASK_ALL);
+        pipelineStateUtility::MakeDepthStencilDesc(TRUE, D3D12_DEPTH_WRITE_MASK_ALL);
     depthStencilDesc.StencilEnable = TRUE;
     depthStencilDesc.StencilReadMask = D3D12_DEFAULT_STENCIL_READ_MASK;
     depthStencilDesc.StencilWriteMask = D3D12_DEFAULT_STENCIL_WRITE_MASK;

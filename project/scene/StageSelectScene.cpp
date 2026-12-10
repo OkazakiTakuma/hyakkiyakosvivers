@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "StageSelectScene.h"
 #include "AudioManager.h"
 
@@ -12,14 +13,14 @@
 using namespace SVEngine;
 
 namespace {
-constexpr int kCardsPerRow = 3;
-constexpr int kRowsPerPage = 2;
-constexpr int kCardsPerPage = kCardsPerRow * kRowsPerPage;
+constexpr int32_t kCardsPerRow = 3;
+constexpr int32_t kRowsPerPage = 2;
+constexpr int32_t kCardsPerPage = kCardsPerRow * kRowsPerPage;
 constexpr float kReturnToTitleTransitionSeconds = 1.65f;
 constexpr const char* kStageCardTexturePath = "Resources/2d/UI/World/stage_ema_card.png";
-using SceneUiUtility::CreateColorSprite;
-using SceneUiUtility::CreateTextObject;
-using SceneUiUtility::DrawColorSprite;
+using sceneUiUtility::CreateColorSprite;
+using sceneUiUtility::CreateTextObject;
+using sceneUiUtility::DrawColorSprite;
 }
 
 void StageSelectScene::Initialize() {
@@ -30,7 +31,7 @@ void StageSelectScene::Initialize() {
 		stageIds_ = sceneManager_->GetSelectableGameplayStageIds();
 		const auto found = std::find(stageIds_.begin(), stageIds_.end(), sceneManager_->GetSelectedGameplayStageId());
 		if (found != stageIds_.end()) {
-			selectedStageIndex_ = static_cast<int>(std::distance(stageIds_.begin(), found));
+			selectedStageIndex_ = static_cast<int32_t>(std::distance(stageIds_.begin(), found));
 		}
 		// 前回選択したステージが現在ロック中なら、安全な初期選択であるdefaultへ戻す。
 		if (!stageIds_.empty() && !sceneManager_->IsGameplayStageUnlocked(stageIds_[selectedStageIndex_])) {
@@ -47,7 +48,7 @@ void StageSelectScene::CreateUi() {
 	cardSprites_.clear();
 	cardAccentSprites_.clear();
 	stageTextObjects_.clear();
-	titleTextObject_ = SceneUiUtility::CreateHeadingText("御境選び", 46.0f, {0.98f, 0.84f, 0.53f, 1.0f}, DWRITE_FONT_WEIGHT_EXTRA_BOLD);
+	titleTextObject_ = sceneUiUtility::CreateHeadingText("御境選び", 46.0f, {0.98f, 0.84f, 0.53f, 1.0f}, DWRITE_FONT_WEIGHT_EXTRA_BOLD);
 	selectedStageTextObject_ = CreateTextObject("", 22.0f);
 	instructionTextObject_ = CreateTextObject(
 	    "A / D・左右キー: 境を巡る    Space / Enter・Pad A: 出立    Q・Pad B: 戻る", 18.0f);
@@ -100,7 +101,7 @@ void StageSelectScene::Update() {
 		return;
 	}
 	Input* input = Input::GetInstance();
-	const int stageCount = static_cast<int>(stageIds_.size());
+	const int32_t stageCount = static_cast<int32_t>(stageIds_.size());
 	if (input->TriggerKey(DIK_A) || input->TriggerKey(DIK_LEFT) || input->TriggerGamepadLeft()) {
 		selectedStageIndex_ = (selectedStageIndex_ + stageCount - 1) % stageCount;
 	}
@@ -111,7 +112,7 @@ void StageSelectScene::Update() {
 		const std::string& selectedStageId = stageIds_[selectedStageIndex_];
 		// ロック中カードも内容確認のため選択はできるが、次のキャラクター選択への決定だけを拒否する。
 		if (sceneManager_->IsGameplayStageUnlocked(selectedStageId)) {
-			AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
+			AudioManager::GetInstance().PlayEvent(SoundEvent::kUiDecide);
 			sceneManager_->SetSelectedGameplayStageId(selectedStageId);
 			sceneManager_->ChangeScene("PLAYER_SELECT");
 		}
@@ -119,7 +120,7 @@ void StageSelectScene::Update() {
 	}
 	if (input->TriggerKey(DIK_Q) || input->TriggerGamepadButton(XINPUT_GAMEPAD_B)) {
 		sceneManager_->ChangeScene(
-			"TITLE", SceneTransitionType::FadeWhite,
+			"TITLE", SceneTransitionType::kFadeWhite,
 			kReturnToTitleTransitionSeconds, kReturnToTitleTransitionSeconds);
 	}
 }
@@ -131,11 +132,11 @@ void StageSelectScene::Draw2D() {
 	}
 	const float screenWidth = static_cast<float>(dxCommon->GetRenderWidth());
 	const float screenHeight = static_cast<float>(dxCommon->GetRenderHeight());
-	const int stageCount = static_cast<int>(stageIds_.size());
-	const int pageCount = (std::max)(1, (stageCount + kCardsPerPage - 1) / kCardsPerPage);
-	const int currentPage = selectedStageIndex_ / kCardsPerPage;
-	const int pageStart = currentPage * kCardsPerPage;
-	const int pageEnd = (std::min)(pageStart + kCardsPerPage, stageCount);
+	const int32_t stageCount = static_cast<int32_t>(stageIds_.size());
+	const int32_t pageCount = (std::max)(1, (stageCount + kCardsPerPage - 1) / kCardsPerPage);
+	const int32_t currentPage = selectedStageIndex_ / kCardsPerPage;
+	const int32_t pageStart = currentPage * kCardsPerPage;
+	const int32_t pageEnd = (std::min)(pageStart + kCardsPerPage, stageCount);
 	const float sideMargin = 70.0f;
 	const float horizontalGap = 22.0f;
 	const float verticalGap = 18.0f;
@@ -166,18 +167,18 @@ void StageSelectScene::Draw2D() {
 	DrawColorSprite(frameAccentSprites_[1].get(), 0.0f, screenHeight - 5.0f, screenWidth, 5.0f, {0.68f, 0.07f, 0.035f, 1.0f});
 	DrawColorSprite(frameAccentSprites_[2].get(), screenWidth * 0.5f - 150.0f, 91.0f, 300.0f, 2.0f,
 		{0.92f, 0.68f, 0.24f, 0.9f});
-	for (int row = 0; row < kRowsPerPage; ++row) {
-		const int rowStart = pageStart + row * kCardsPerRow;
-		const int rowEnd = (std::min)(rowStart + kCardsPerRow, pageEnd);
-		const int rowCount = rowEnd - rowStart;
+	for (int32_t row = 0; row < kRowsPerPage; ++row) {
+		const int32_t rowStart = pageStart + row * kCardsPerRow;
+		const int32_t rowEnd = (std::min)(rowStart + kCardsPerRow, pageEnd);
+		const int32_t rowCount = rowEnd - rowStart;
 		if (rowCount <= 0) {
 			continue;
 		}
 		const float rowWidth = cardWidth * rowCount + horizontalGap * (rowCount - 1);
 		const float startX = (screenWidth - rowWidth) * 0.5f;
 		const float cardY = firstRowY + row * (cardHeight + verticalGap);
-		for (int column = 0; column < rowCount; ++column) {
-			const int index = rowStart + column;
+		for (int32_t column = 0; column < rowCount; ++column) {
+			const int32_t index = rowStart + column;
 			const float cardX = startX + column * (cardWidth + horizontalGap);
 			const bool selected = index == selectedStageIndex_;
 			const bool unlocked = !sceneManager_ || sceneManager_->IsGameplayStageUnlocked(stageIds_[index]);

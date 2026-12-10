@@ -5,7 +5,7 @@
 #include <Windows.h>
 namespace SVEngine {
 
-namespace StringUtility {
+namespace stringUtility {
 std::string ConvertString(const std::wstring& wstr);
 std::wstring ConvertString(const std::string& str);
 

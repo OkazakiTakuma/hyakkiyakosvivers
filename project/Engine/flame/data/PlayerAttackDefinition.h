@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "Vector.h"
 
 #include <string>
@@ -22,7 +23,7 @@ struct PlayerAttackLevelStats {
 	/// <summary>100を等倍とする弾の表示・判定サイズです。</summary>
 	float size = 100.0f;
 	/// <summary>1回の発射で生成する弾数と、弾ごとの角度・ローカル生成位置です。</summary>
-	int shotCount = 1;
+	int32_t shotCount = 1;
 	std::vector<float> angles = {0.0f};
 	std::vector<Vector3> spawnOffsets = {{0.0f, 0.5f, 1.2f}};
 	/// <summary>弾の表示モデルと追尾設定です。</summary>
@@ -35,8 +36,8 @@ struct PlayerAttackLevelStats {
 	float lifeTime = 3.0f;
 	/// <summary>特殊軌道の距離と、命中後に弾を残すための設定です。</summary>
 	float travelDistance = 6.0f;
-	int pierceCount = 0;
-	int knockback = 0;
+	int32_t pierceCount = 0;
+	int32_t knockback = 0;
 	bool infinitePierce = false;
 };
 

@@ -16,7 +16,7 @@ namespace SVEngine {
 /// <summary>
 /// BaseSceneエディターで選択可能なリソース一覧を構築します。
 /// </summary>
-namespace {
+namespace baseSceneResourceCatalog {
 
 struct StageModelAsset {
 	std::string resourcePath;
@@ -25,7 +25,7 @@ struct StageModelAsset {
 };
 
 inline std::string NormalizeResourcePath(const std::filesystem::path& path) {
-	std::string result = StringUtility::PathToUtf8(path.lexically_normal());
+	std::string result = stringUtility::PathToUtf8(path.lexically_normal());
 	std::replace(result.begin(), result.end(), '\\', '/');
 	return result;
 }
@@ -33,7 +33,7 @@ inline std::string NormalizeResourcePath(const std::filesystem::path& path) {
 /// <summary>Resources/3d/Stage 配下にある、配置可能な3Dモデルだけを列挙します。</summary>
 inline std::vector<StageModelAsset> CollectStageModelAssets() {
 	std::vector<StageModelAsset> assets;
-	const std::filesystem::path resourceRoot = StringUtility::Utf8ToPath("Resources");
+	const std::filesystem::path resourceRoot = stringUtility::Utf8ToPath("Resources");
 	const std::filesystem::path stageRoot = resourceRoot / "3d" / "Stage";
 	std::error_code error;
 	if (!std::filesystem::exists(stageRoot, error)) {
@@ -50,7 +50,7 @@ inline std::vector<StageModelAsset> CollectStageModelAssets() {
 		if (!it->is_regular_file(error)) {
 			continue;
 		}
-		std::string extension = StringUtility::PathToUtf8(it->path().extension());
+		std::string extension = stringUtility::PathToUtf8(it->path().extension());
 		std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char value) {
 			return static_cast<char>(std::tolower(value));
 		});
@@ -61,7 +61,7 @@ inline std::vector<StageModelAsset> CollectStageModelAssets() {
 		const std::filesystem::path relativeDirectory = it->path().parent_path().lexically_relative(resourceRoot);
 		StageModelAsset asset;
 		asset.resourcePath = NormalizeResourcePath(it->path());
-		asset.modelName = StringUtility::PathToUtf8(it->path().filename());
+		asset.modelName = stringUtility::PathToUtf8(it->path().filename());
 		asset.modelDirectory = "/" + NormalizeResourcePath(relativeDirectory);
 		assets.push_back(std::move(asset));
 	}
@@ -88,17 +88,17 @@ inline bool LoadStageModelAsset(const StageModelAsset& asset) {
 
 inline std::vector<std::string> CollectResourceTexturePaths() {
 	std::vector<std::string> paths = TextureManager::GetInstance()->GetLoadedTextureNames();
-	const std::filesystem::path resourceRoot = StringUtility::Utf8ToPath("Resources");
+	const std::filesystem::path resourceRoot = stringUtility::Utf8ToPath("Resources");
 	if (std::filesystem::exists(resourceRoot)) {
 		for (const auto& entry : std::filesystem::recursive_directory_iterator(resourceRoot)) {
 			if (!entry.is_regular_file()) {
 				continue;
 			}
-			const std::string extension = StringUtility::PathToUtf8(entry.path().extension());
+			const std::string extension = stringUtility::PathToUtf8(entry.path().extension());
 			if (extension != ".png" && extension != ".jpg" && extension != ".jpeg" && extension != ".dds") {
 				continue;
 			}
-			std::string path = StringUtility::PathToUtf8(entry.path());
+			std::string path = stringUtility::PathToUtf8(entry.path());
 			if (std::find(paths.begin(), paths.end(), path) == paths.end()) {
 				paths.push_back(path);
 			}
@@ -111,7 +111,7 @@ inline std::vector<std::string> CollectResourceTexturePaths() {
 inline std::vector<std::string> CollectResourceDdsTexturePaths() {
 	std::vector<std::string> paths;
 	for (const std::string& path : CollectResourceTexturePaths()) {
-		if (StringUtility::Utf8ToPath(path).extension() == L".dds") {
+		if (stringUtility::Utf8ToPath(path).extension() == L".dds") {
 			paths.push_back(path);
 		}
 	}
@@ -145,6 +145,6 @@ inline std::vector<const char*> MakeLabelPointers(const std::vector<std::string>
 	return result;
 }
 
-}
+} // namespace baseSceneResourceCatalog
 
 } // namespace SVEngine

@@ -78,8 +78,8 @@ private:
 		constexpr uint32_t kSegmentCount = 16;
 
 		for (uint32_t index = 0; index < kSegmentCount; ++index) {
-			const float currentAngle = MathConstants::kTwoPi * static_cast<float>(index) / static_cast<float>(kSegmentCount);
-			const float nextAngle = MathConstants::kTwoPi * static_cast<float>(index + 1) / static_cast<float>(kSegmentCount);
+			const float currentAngle = mathConstants::kTwoPi * static_cast<float>(index) / static_cast<float>(kSegmentCount);
+			const float nextAngle = mathConstants::kTwoPi * static_cast<float>(index + 1) / static_cast<float>(kSegmentCount);
 
 			const float currentCos = std::cos(currentAngle) * sphere.radius;
 			const float currentSin = std::sin(currentAngle) * sphere.radius;

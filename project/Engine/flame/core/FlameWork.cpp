@@ -33,8 +33,8 @@
 #include "GameTime.h"
 namespace SVEngine {
 
-using namespace Logger;
-using namespace StringUtility;
+using namespace logger;
+using namespace stringUtility;
 
 // unique_ptrの前方宣言型が完全型になる翻訳単位で生成・破棄処理を定義する。
 FlameWork::FlameWork() = default;
@@ -71,7 +71,7 @@ void FlameWork::Initialize() {
 #pragma region Setup
 	SetUnhandledExceptionFilter(ExportDump);
 
-	HRESULT hr = CoInitializeEx(0, COINIT_MULTITHREADED);
+	CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 	winApp_ = std::make_unique<WinApp>();
 	winApp_->Initialize();
 	// シーンやTextComponentを生成する前に、DirectWriteから参照できるよう

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "components/Gravity/GravityComponent.h"
 #include "../../math/MathConstants.h"
@@ -11,7 +12,7 @@ namespace SVEngine {
 /// <summary>
 /// BaseSceneの衝突押し戻し計算を提供します。
 /// </summary>
-namespace BaseSceneCollisionHelpers {
+namespace baseSceneCollisionHelpers {
 
 inline void ApplyGravityCollisionResponse(Entity* entity, const Vector3& collisionNormal) {
 	GravityComponent* gravity = entity ? entity->GetComponent<GravityComponent>() : nullptr;
@@ -45,7 +46,7 @@ inline float ClampFloat(float value, float minValue, float maxValue) {
 /// <returns>押し戻し計算に使える単位方向ベクトルを返します。</returns>
 inline Vector3 NormalizeOrFallback(const Vector3& direction, const Vector3& fallback) {
 	const float length = Length(direction);
-	if (length <= MathConstants::kNormalizationEpsilon) {
+	if (length <= mathConstants::kNormalizationEpsilon) {
 		return Normalize(fallback);
 	}
 	return Normalize(direction);
@@ -74,7 +75,7 @@ inline Vector3 ClosestPointOnOBB(const OBBColliderShape& obb, const Vector3& poi
 	const Vector3 diff = point - obb.center;
 	Vector3 result = obb.center;
 	const float halfSizes[3] = {obb.halfSize.x, obb.halfSize.y, obb.halfSize.z};
-	for (int axisIndex = 0; axisIndex < 3; ++axisIndex) {
+	for (int32_t axisIndex = 0; axisIndex < 3; ++axisIndex) {
 		const float distance = ClampFloat(Dot(diff, obb.orientation[axisIndex]), -halfSizes[axisIndex], halfSizes[axisIndex]);
 		result = result + distance * obb.orientation[axisIndex];
 	}
@@ -113,7 +114,7 @@ inline bool CalculateOBBSpherePushBack(const OBBColliderShape& obb, const Sphere
 	const Vector3 closestPoint = ClosestPointOnOBB(obb, sphere.center);
 	const Vector3 diff = sphere.center - closestPoint;
 	const float distance = Length(diff);
-	if (distance > MathConstants::kNormalizationEpsilon) {
+	if (distance > mathConstants::kNormalizationEpsilon) {
 		penetration = sphere.radius - distance;
 		if (penetration <= 0.0f) {
 			return false;
@@ -129,9 +130,9 @@ inline bool CalculateOBBSpherePushBack(const OBBColliderShape& obb, const Sphere
 	    Dot(localDiff, obb.orientation[2])
 	};
 	const float halfSizes[3] = {obb.halfSize.x, obb.halfSize.y, obb.halfSize.z};
-	int nearestAxis = 0;
+	int32_t nearestAxis = 0;
 	float nearestFaceDistance = halfSizes[0] - std::fabs(localPosition[0]);
-	for (int axisIndex = 1; axisIndex < 3; ++axisIndex) {
+	for (int32_t axisIndex = 1; axisIndex < 3; ++axisIndex) {
 		const float faceDistance = halfSizes[axisIndex] - std::fabs(localPosition[axisIndex]);
 		if (faceDistance < nearestFaceDistance) {
 			nearestFaceDistance = faceDistance;
@@ -167,7 +168,7 @@ inline bool CalculateOBBOBBPushBack(const OBBColliderShape& a, const OBBCollider
 	float minimumOverlap = 0.0f;
 	Vector3 minimumAxis{1.0f, 0.0f, 0.0f};
 	for (const Vector3& rawAxis : axes) {
-		if (Length(rawAxis) <= MathConstants::kNormalizationEpsilon) {
+		if (Length(rawAxis) <= mathConstants::kNormalizationEpsilon) {
 			continue;
 		}
 		Vector3 axis = Normalize(rawAxis);
