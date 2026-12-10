@@ -6,14 +6,14 @@
 
 namespace SVEngine {
 
-using namespace Logger;
+using namespace logger;
 
 /// <summary>
 /// 共有インスタンスを取得します。
 /// </summary>
 Object3dCommon* Object3dCommon::GetInstance() {
-	static Object3dCommon instance;
-	return &instance;
+	static Object3dCommon sInstance;
+	return &sInstance;
 }
 
 /// <summary>
@@ -156,7 +156,7 @@ void Object3dCommon::CreateShadowMapResource() {
 	D3D12_CLEAR_VALUE clearValue{};
 	clearValue.Format = DXGI_FORMAT_R32_FLOAT;
 	clearValue.Color[0] = 1.0f;
-	const HRESULT result = dxCommon_->GetDevice()->CreateCommittedResource(
+	[[maybe_unused]] const HRESULT result = dxCommon_->GetDevice()->CreateCommittedResource(
 	    &heapProperties, D3D12_HEAP_FLAG_NONE, &description,
 	    D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, &clearValue,
 	    IID_PPV_ARGS(&shadowMapResource_));
@@ -175,7 +175,7 @@ void Object3dCommon::CreateShadowMapResource() {
 	D3D12_CLEAR_VALUE depthClear{};
 	depthClear.Format = DXGI_FORMAT_D32_FLOAT;
 	depthClear.DepthStencil.Depth = 1.0f;
-	const HRESULT depthResult = dxCommon_->GetDevice()->CreateCommittedResource(
+	[[maybe_unused]] const HRESULT depthResult = dxCommon_->GetDevice()->CreateCommittedResource(
 	    &heapProperties, D3D12_HEAP_FLAG_NONE, &depthDescription,
 	    D3D12_RESOURCE_STATE_DEPTH_WRITE, &depthClear, IID_PPV_ARGS(&shadowDepthResource_));
 	assert(SUCCEEDED(depthResult));
@@ -277,7 +277,7 @@ void Object3dCommon::CreateRootSignature() {
 	descriptionRootSignature.pStaticSamplers = staticSamplers;
 	descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
-	rootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
+	rootSignature_ = pipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
 }
 /// <summary>
 /// PipelineState を作成し、利用できる状態にします。
@@ -311,10 +311,10 @@ void Object3dCommon::CreatePipelineState() {
 	inputLayoutDesc.pInputElementDescs = inputElementDescs;
 	inputLayoutDesc.NumElements = _countof(inputElementDescs);
 
-	const D3D12_BLEND_DESC blendDesc = PipelineStateUtility::MakeBlendDesc();
-	const D3D12_BLEND_DESC shadowBlendDesc = PipelineStateUtility::MakeBlendDesc(
+	const D3D12_BLEND_DESC blendDesc = pipelineStateUtility::MakeBlendDesc();
+	const D3D12_BLEND_DESC shadowBlendDesc = pipelineStateUtility::MakeBlendDesc(
 	    TRUE, D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_INV_SRC_ALPHA);
-	const D3D12_RASTERIZER_DESC rasterizerDesc = PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
+	const D3D12_RASTERIZER_DESC rasterizerDesc = pipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
 
 	auto vertexShaderBlob = dxCommon_->CompileShader(L"Resources/Shader/Object3d.VS.hlsl", L"vs_6_0");
 	auto pixelShaderBlob = dxCommon_->CompileShader(L"Resources/Shader/Object3d.PS.hlsl", L"ps_6_0");
@@ -329,7 +329,7 @@ void Object3dCommon::CreatePipelineState() {
 
 	// 深度ステンシルステート
 	const D3D12_DEPTH_STENCIL_DESC depthStencilDesc =
-	    PipelineStateUtility::MakeDepthStencilDesc(TRUE, D3D12_DEPTH_WRITE_MASK_ALL);
+	    pipelineStateUtility::MakeDepthStencilDesc(TRUE, D3D12_DEPTH_WRITE_MASK_ALL);
 
 	// パイプラインステート
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
@@ -375,13 +375,13 @@ void Object3dCommon::CreatePipelineState() {
 
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC shadowMapPsoDesc = psoDesc;
 	shadowMapPsoDesc.DepthStencilState = depthStencilDesc;
-	D3D12_RASTERIZER_DESC shadowMapRasterizer = PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE, TRUE);
+	D3D12_RASTERIZER_DESC shadowMapRasterizer = pipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE, TRUE);
 	// ライトに対して斜めの面で起きる自己シャドウを、深度バイアスで抑えます。
 	shadowMapRasterizer.DepthBias = 1000;
 	shadowMapRasterizer.SlopeScaledDepthBias = 1.0f;
 	shadowMapRasterizer.DepthBiasClamp = 0.01f;
 	shadowMapPsoDesc.RasterizerState = shadowMapRasterizer;
-	shadowMapPsoDesc.BlendState = PipelineStateUtility::MakeBlendDesc();
+	shadowMapPsoDesc.BlendState = pipelineStateUtility::MakeBlendDesc();
 	shadowMapPsoDesc.VS = {shadowMapVertexShaderBlob->GetBufferPointer(), shadowMapVertexShaderBlob->GetBufferSize()};
 	shadowMapPsoDesc.PS = {shadowMapPixelShaderBlob->GetBufferPointer(), shadowMapPixelShaderBlob->GetBufferSize()};
 	shadowMapPsoDesc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
@@ -392,7 +392,7 @@ void Object3dCommon::CreatePipelineState() {
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC receiverPsoDesc = psoDesc;
 	receiverPsoDesc.PS = {shadowReceiverPixelShaderBlob->GetBufferPointer(), shadowReceiverPixelShaderBlob->GetBufferSize()};
 	receiverPsoDesc.BlendState = shadowBlendDesc;
-	receiverPsoDesc.DepthStencilState = PipelineStateUtility::MakeDepthStencilDesc(
+	receiverPsoDesc.DepthStencilState = pipelineStateUtility::MakeDepthStencilDesc(
 	    TRUE, D3D12_DEPTH_WRITE_MASK_ZERO, D3D12_COMPARISON_FUNC_LESS_EQUAL);
 	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&receiverPsoDesc, IID_PPV_ARGS(&shadowReceiverPipelineState_));
 	assert(SUCCEEDED(hr));

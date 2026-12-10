@@ -1,10 +1,10 @@
 #pragma once
-#include "../../base/struct.h"
+#include "../../base/RenderTypes.h"
 #include "../camera/Camera.h"
 #include "../sky/AtmosphereSystem.h"
 #include "Matrix.h"
 #include "Vector.h"
-#include "struct.h"
+#include "RenderTypes.h"
 #include <Windows.h>
 #include <cassert>
 #include <cstddef>

@@ -4,8 +4,8 @@
 
 namespace SVEngine {
 
-using namespace Logger;
-using namespace StringUtility;
+using namespace logger;
+using namespace stringUtility;
 
 
 
@@ -19,7 +19,7 @@ Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> DirectXCommon::CreateDescriptorHeap
 	heapDesc.Type = type;
 	heapDesc.NumDescriptors = numDescriptors;
 	heapDesc.Flags = shaderVisible ? D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE : D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-	HRESULT hr = device_->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&descriptorHeap));
+	[[maybe_unused]] HRESULT hr = device_->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&descriptorHeap));
 	assert(SUCCEEDED(hr));
 	return descriptorHeap;
 }
@@ -207,7 +207,7 @@ void DirectXCommon::WaitForFenceValue(uint64_t waitValue) {
 		return;
 	}
 
-	HRESULT hr = fence_->SetEventOnCompletion(waitValue, fenceEvent_);
+	[[maybe_unused]] HRESULT hr = fence_->SetEventOnCompletion(waitValue, fenceEvent_);
 	assert(SUCCEEDED(hr));
 	WaitForSingleObject(fenceEvent_, INFINITE);
 }
@@ -253,7 +253,7 @@ void DirectXCommon::ResizeBackBuffers(int32_t width, int32_t height) {
 	}
 	depthStencilResource_.Reset();
 
-	HRESULT hr = swapChain_->ResizeBuffers(
+	[[maybe_unused]] HRESULT hr = swapChain_->ResizeBuffers(
 	    static_cast<UINT>(_countof(swapChainResources_)),
 	    static_cast<UINT>(width),
 	    static_cast<UINT>(height),
@@ -398,7 +398,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateTextureResource(cons
 	heapProperties.MemoryPoolPreference = D3D12_MEMORY_POOL_L0;
 
 	Microsoft::WRL::ComPtr<ID3D12Resource> resource = nullptr;
-	HRESULT hr = device_->CreateCommittedResource(
+	[[maybe_unused]] HRESULT hr = device_->CreateCommittedResource(
 	    &heapProperties,
 	    D3D12_HEAP_FLAG_NONE,
 	    &resourceDesc,
@@ -422,7 +422,7 @@ void DirectXCommon::UploadTextureData(Microsoft::WRL::ComPtr<ID3D12Resource> tex
 
 			UINT subresourceIndex = static_cast<UINT>(mipLevel + (arrayIndex * metadata.mipLevels));
 
-			HRESULT hr = texture->WriteToSubresource(
+			[[maybe_unused]] HRESULT hr = texture->WriteToSubresource(
 			    subresourceIndex,
 			    nullptr,
 			    img->pixels,
@@ -562,7 +562,7 @@ void DirectXCommon::CreateDepthBuffer() {
 	depthClearValue.DepthStencil.Depth = 1.0f;
 	depthClearValue.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
 
-	HRESULT hr = device_->CreateCommittedResource(
+	[[maybe_unused]] HRESULT hr = device_->CreateCommittedResource(
 	    &heapProperties,
 	    D3D12_HEAP_FLAG_NONE,
 	    &resourceDesc,
@@ -689,7 +689,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCommon::CreateRenderTextureResourc
 	clearValue.Color[3] = color.w;
 
 	Microsoft::WRL::ComPtr<ID3D12Resource> renderTexture;
-	HRESULT hr = device->CreateCommittedResource(
+	[[maybe_unused]] HRESULT hr = device->CreateCommittedResource(
 	    &heapProperties,
 	    D3D12_HEAP_FLAG_NONE,
 	    &resourceDesc,

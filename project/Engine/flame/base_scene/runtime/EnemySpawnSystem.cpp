@@ -77,7 +77,7 @@ EnemySpawnUpdateResult EnemySpawnSystem::Update(
 		}
 
 		for (const auto& name : spawnPoint->ConsumeWaveRequests()) {
-			const auto& waves = EnemyWaveRepository::CachedLibrary().waves;
+			const auto& waves = enemyWaveRepository::CachedLibrary().waves;
 			const auto wave = waves.find(name);
 			if (wave == waves.end()) {
 				continue;

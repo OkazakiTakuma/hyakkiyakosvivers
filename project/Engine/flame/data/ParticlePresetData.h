@@ -1,6 +1,6 @@
 #pragma once
 
-#include "struct.h"
+#include "RenderTypes.h"
 
 #include <string>
 

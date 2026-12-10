@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "PostEffect.h"
 #include "PipelineStateUtility.h"
 #include "Input.h"
@@ -18,8 +19,8 @@ namespace SVEngine {
 /// 共有インスタンスを取得します。
 /// </summary>
 PostEffect* PostEffect::GetInstance() {
-	static PostEffect instance;
-	return &instance;
+	static PostEffect sInstance;
+	return &sInstance;
 }
 
 /// <summary>
@@ -73,7 +74,7 @@ void PostEffect::CreateTextureResource() {
 	clearValue.Color[2] = 0.5f;
 	clearValue.Color[3] = 1.0f;
 
-	HRESULT hr = dxCommon_->GetDevice()->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &textureDesc, D3D12_RESOURCE_STATE_RENDER_TARGET, &clearValue, IID_PPV_ARGS(&textureResource_));
+	[[maybe_unused]] HRESULT hr = dxCommon_->GetDevice()->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &textureDesc, D3D12_RESOURCE_STATE_RENDER_TARGET, &clearValue, IID_PPV_ARGS(&textureResource_));
 	assert(SUCCEEDED(hr));
 }
 
@@ -111,7 +112,7 @@ void PostEffect::CreateDsv() {
 	clearValue.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
 	clearValue.DepthStencil.Depth = 1.0f;
 
-	HRESULT hr = dxCommon_->GetDevice()->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &depthDesc, D3D12_RESOURCE_STATE_DEPTH_WRITE, &clearValue, IID_PPV_ARGS(&depthBuffer_));
+	[[maybe_unused]] HRESULT hr = dxCommon_->GetDevice()->CreateCommittedResource(&heapProps, D3D12_HEAP_FLAG_NONE, &depthDesc, D3D12_RESOURCE_STATE_DEPTH_WRITE, &clearValue, IID_PPV_ARGS(&depthBuffer_));
 	assert(SUCCEEDED(hr));
 
 	dsvHeap_ = dxCommon_->CreateDescriptorHeap(D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1, false);
@@ -185,7 +186,7 @@ void PostEffect::CreateBloomResources() {
 		heapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
 		D3D12_CLEAR_VALUE clearValue{};
 		clearValue.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
-		const HRESULT result = dxCommon_->GetDevice()->CreateCommittedResource(
+		[[maybe_unused]] const HRESULT result = dxCommon_->GetDevice()->CreateCommittedResource(
 		    &heapProperties, D3D12_HEAP_FLAG_NONE, &description,
 		    D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, &clearValue,
 		    IID_PPV_ARGS(&bloomResources_[index]));
@@ -300,7 +301,7 @@ void PostEffect::CreateFogResources() {
 	heapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
 	D3D12_CLEAR_VALUE clearValue{};
 	clearValue.Format = DXGI_FORMAT_R8_UNORM;
-	const HRESULT result = dxCommon_->GetDevice()->CreateCommittedResource(
+	[[maybe_unused]] const HRESULT result = dxCommon_->GetDevice()->CreateCommittedResource(
 		&heapProperties, D3D12_HEAP_FLAG_NONE, &description,
 		D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, &clearValue,
 		IID_PPV_ARGS(&fogResource_));
@@ -391,7 +392,7 @@ void PostEffect::CreateRootSignature() {
 	descriptionSignature.NumStaticSamplers = _countof(staticSamplers);
 	descriptionSignature.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
 
-	rootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionSignature);
+	rootSignature_ = pipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionSignature);
 }
 
 /// <summary>
@@ -406,10 +407,10 @@ void PostEffect::CreatePipelineState() {
 	inputLayoutDesc.pInputElementDescs = nullptr;
 	inputLayoutDesc.NumElements = 0;
 
-	const D3D12_BLEND_DESC blendDesc = PipelineStateUtility::MakeBlendDesc();
-	const D3D12_RASTERIZER_DESC rasterizerDesc = PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
+	const D3D12_BLEND_DESC blendDesc = pipelineStateUtility::MakeBlendDesc();
+	const D3D12_RASTERIZER_DESC rasterizerDesc = pipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
 	const D3D12_DEPTH_STENCIL_DESC depthStencilDesc =
-	    PipelineStateUtility::MakeDepthStencilDesc(FALSE, D3D12_DEPTH_WRITE_MASK_ZERO, D3D12_COMPARISON_FUNC_NEVER);
+	    pipelineStateUtility::MakeDepthStencilDesc(FALSE, D3D12_DEPTH_WRITE_MASK_ZERO, D3D12_COMPARISON_FUNC_NEVER);
 
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
 	psoDesc.pRootSignature = rootSignature_.Get();
@@ -426,7 +427,7 @@ void PostEffect::CreatePipelineState() {
 	psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 	psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 
-	HRESULT hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&graphicsPipelineState_));
+	[[maybe_unused]] HRESULT hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&graphicsPipelineState_));
 	assert(SUCCEEDED(hr));
 }
 
@@ -461,7 +462,7 @@ void PostEffect::CreateBloomPipelineState() {
 	rootDescription.NumParameters = _countof(parameters);
 	rootDescription.pStaticSamplers = &sampler;
 	rootDescription.NumStaticSamplers = 1;
-	bloomRootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), rootDescription);
+	bloomRootSignature_ = pipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), rootDescription);
 
 	auto vertexShader = dxCommon_->CompileShader(L"Resources/Shader/CopyImage.VS.hlsl", L"vs_6_0");
 	auto pixelShader = dxCommon_->CompileShader(L"Resources/Shader/Bloom.PS.hlsl", L"ps_6_0");
@@ -471,16 +472,16 @@ void PostEffect::CreateBloomPipelineState() {
 	pipelineDescription.pRootSignature = bloomRootSignature_.Get();
 	pipelineDescription.VS = {vertexShader->GetBufferPointer(), vertexShader->GetBufferSize()};
 	pipelineDescription.PS = {pixelShader->GetBufferPointer(), pixelShader->GetBufferSize()};
-	pipelineDescription.BlendState = PipelineStateUtility::MakeBlendDesc();
-	pipelineDescription.RasterizerState = PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
-	pipelineDescription.DepthStencilState = PipelineStateUtility::MakeDepthStencilDesc(
+	pipelineDescription.BlendState = pipelineStateUtility::MakeBlendDesc();
+	pipelineDescription.RasterizerState = pipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
+	pipelineDescription.DepthStencilState = pipelineStateUtility::MakeDepthStencilDesc(
 	    FALSE, D3D12_DEPTH_WRITE_MASK_ZERO, D3D12_COMPARISON_FUNC_NEVER);
 	pipelineDescription.NumRenderTargets = 1;
 	pipelineDescription.RTVFormats[0] = DXGI_FORMAT_R16G16B16A16_FLOAT;
 	pipelineDescription.SampleDesc.Count = 1;
 	pipelineDescription.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 	pipelineDescription.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-	const HRESULT result = dxCommon_->GetDevice()->CreateGraphicsPipelineState(
+	[[maybe_unused]] const HRESULT result = dxCommon_->GetDevice()->CreateGraphicsPipelineState(
 	    &pipelineDescription, IID_PPV_ARGS(&bloomPipelineState_));
 	assert(SUCCEEDED(result));
 }
@@ -525,7 +526,7 @@ void PostEffect::CreateFogPipelineState() {
 	rootDescription.NumParameters = _countof(parameters);
 	rootDescription.pStaticSamplers = samplers;
 	rootDescription.NumStaticSamplers = _countof(samplers);
-	fogRootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), rootDescription);
+	fogRootSignature_ = pipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), rootDescription);
 
 	auto vertexShader = dxCommon_->CompileShader(L"Resources/Shader/CopyImage.VS.hlsl", L"vs_6_0");
 	auto pixelShader = dxCommon_->CompileShader(L"Resources/Shader/FogMask.PS.hlsl", L"ps_6_0");
@@ -534,16 +535,16 @@ void PostEffect::CreateFogPipelineState() {
 	description.pRootSignature = fogRootSignature_.Get();
 	description.VS = {vertexShader->GetBufferPointer(), vertexShader->GetBufferSize()};
 	description.PS = {pixelShader->GetBufferPointer(), pixelShader->GetBufferSize()};
-	description.BlendState = PipelineStateUtility::MakeBlendDesc();
-	description.RasterizerState = PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
-	description.DepthStencilState = PipelineStateUtility::MakeDepthStencilDesc(
+	description.BlendState = pipelineStateUtility::MakeBlendDesc();
+	description.RasterizerState = pipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
+	description.DepthStencilState = pipelineStateUtility::MakeDepthStencilDesc(
 		FALSE, D3D12_DEPTH_WRITE_MASK_ZERO, D3D12_COMPARISON_FUNC_NEVER);
 	description.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 	description.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 	description.NumRenderTargets = 1;
 	description.RTVFormats[0] = DXGI_FORMAT_R8_UNORM;
 	description.SampleDesc.Count = 1;
-	const HRESULT result = dxCommon_->GetDevice()->CreateGraphicsPipelineState(
+	[[maybe_unused]] const HRESULT result = dxCommon_->GetDevice()->CreateGraphicsPipelineState(
 		&description, IID_PPV_ARGS(&fogPipelineState_));
 	assert(SUCCEEDED(result));
 }
@@ -1042,12 +1043,12 @@ void PostEffect::DrawImGui() {
 		return changed;
 	};
 
-	const int enabledEffectCount =
-		static_cast<int>(enableGrayscale_) + static_cast<int>(enableSmoothing_) +
-		static_cast<int>(enableGaussianFilter_) + static_cast<int>(enableRadialBlur_) +
-		static_cast<int>(enableRandom_) + static_cast<int>(enableOutline_) +
-		static_cast<int>(enableDissolve_) + static_cast<int>(enableVignetting_) +
-		static_cast<int>(enableFog_);
+	const int32_t enabledEffectCount =
+		static_cast<int32_t>(enableGrayscale_) + static_cast<int32_t>(enableSmoothing_) +
+		static_cast<int32_t>(enableGaussianFilter_) + static_cast<int32_t>(enableRadialBlur_) +
+		static_cast<int32_t>(enableRandom_) + static_cast<int32_t>(enableOutline_) +
+		static_cast<int32_t>(enableDissolve_) + static_cast<int32_t>(enableVignetting_) +
+		static_cast<int32_t>(enableFog_);
 
 	drawEffectToggle("ポストエフェクトを有効化", &isActive_);
 	ImGui::TextColored(

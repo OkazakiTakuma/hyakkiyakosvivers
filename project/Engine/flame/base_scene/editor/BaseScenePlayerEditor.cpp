@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "data/PlayerAttackLevel.h"
 #include "StringUtility.h"
@@ -17,6 +18,11 @@
 #include "base_scene/details/BaseSceneEditorDetails.h"
 
 namespace SVEngine {
+
+#ifdef USE_IMGUI
+using namespace baseSceneEditorDetails;
+using namespace baseSceneResourceCatalog;
+#endif
 
 void BaseScene::DrawPlayerInspector() {
 #ifdef USE_IMGUI
@@ -47,8 +53,8 @@ void BaseScene::DrawPlayerInspector() {
 	ImGui::Separator();
 
 	std::vector<std::string> playerTypes = LoadPlayerTypeNames();
-	int currentPlayerTypeIndex = 0;
-	for (int index = 0; index < static_cast<int>(playerTypes.size()); ++index) {
+	int32_t currentPlayerTypeIndex = 0;
+	for (int32_t index = 0; index < static_cast<int32_t>(playerTypes.size()); ++index) {
 		if (playerTypes[index] == player->GetPlayerTypeName()) {
 			currentPlayerTypeIndex = index;
 			break;
@@ -56,7 +62,7 @@ void BaseScene::DrawPlayerInspector() {
 	}
 	if (!playerTypes.empty()) {
 		std::vector<const char*> playerTypeLabels = MakeLabelPointers(playerTypes);
-		if (ImGui::Combo("プレイヤータイプ", &currentPlayerTypeIndex, playerTypeLabels.data(), static_cast<int>(playerTypeLabels.size()))) {
+		if (ImGui::Combo("プレイヤータイプ", &currentPlayerTypeIndex, playerTypeLabels.data(), static_cast<int32_t>(playerTypeLabels.size()))) {
 			const std::string& selectedTypeName = playerTypes[currentPlayerTypeIndex];
 			player->SetPlayerTypeName(selectedTypeName);
 			std::fill(playerTypeNameBuffer_.begin(), playerTypeNameBuffer_.end(), '\0');
@@ -125,8 +131,8 @@ void BaseScene::DrawPlayerStatsInspector(Entity* selectedObject, PlayerComponent
 	statsChanged |= ImGui::DragFloat("被ダメージ後の無敵時間（秒）", &stats.damageInvincibilityDuration, 0.05f, 0.0f, 60.0f);
 	statsChanged |= ImGui::DragInt("レベル", &stats.level, 1.0f, 1, 100000);
 	statsChanged |= ImGui::DragInt("経験値", &stats.experience, 1.0f, 0, 100000000);
-	const int nextLevelExperience = PlayerComponent::GetRequiredExperienceForNextLevel(stats.level);
-	if (nextLevelExperience == (std::numeric_limits<int>::max)()) {
+	const int32_t nextLevelExperience = PlayerComponent::GetRequiredExperienceForNextLevel(stats.level);
+	if (nextLevelExperience == (std::numeric_limits<int32_t>::max)()) {
 		ImGui::Text("経験値：最大レベル");
 	} else {
 		ImGui::Text("次のレベルまでの経験値：%d / %d", stats.experience, nextLevelExperience);
@@ -151,7 +157,7 @@ void BaseScene::DrawPlayerStatsInspector(Entity* selectedObject, PlayerComponent
 		std::vector<const char*> attackLabels = MakeLabelPointers(attackSlotLabels);
 		std::vector<const char*> attackLevelLabels = MakeLabelPointers(attackLevels);
 		if (ImGui::CollapsingHeader("攻撃スロット###Attack Slots", ImGuiTreeNodeFlags_DefaultOpen)) {
-			for (int slotIndex = 0; slotIndex < static_cast<int>(stats.attackSlots.size()); ++slotIndex) {
+			for (int32_t slotIndex = 0; slotIndex < static_cast<int32_t>(stats.attackSlots.size()); ++slotIndex) {
 				ImGui::PushID(slotIndex);
 				PlayerAttackSlot& slot = stats.attackSlots[slotIndex];
 				ImGui::Separator();
@@ -159,28 +165,28 @@ void BaseScene::DrawPlayerStatsInspector(Entity* selectedObject, PlayerComponent
 				if (ImGui::Checkbox("有効", &slot.enabled)) {
 					statsChanged = true;
 				}
-				int attackIndex = 0;
-				for (int index = 0; index < static_cast<int>(attackNames.size()); ++index) {
+				int32_t attackIndex = 0;
+				for (int32_t index = 0; index < static_cast<int32_t>(attackNames.size()); ++index) {
 					if (attackNames[index] == slot.attackName) {
 						attackIndex = index + 1;
 						break;
 					}
 				}
-				if (ImGui::Combo("攻撃力", &attackIndex, attackLabels.data(), static_cast<int>(attackLabels.size()))) {
+				if (ImGui::Combo("攻撃力", &attackIndex, attackLabels.data(), static_cast<int32_t>(attackLabels.size()))) {
 					slot.attackName = attackIndex <= 0 ? "" : attackNames[attackIndex - 1];
 					if (slot.attackName.empty()) {
 						slot.enabled = false;
 					}
 					statsChanged = true;
 				}
-				int attackLevelIndex = 0;
-				for (int index = 0; index < static_cast<int>(attackLevels.size()); ++index) {
+				int32_t attackLevelIndex = 0;
+				for (int32_t index = 0; index < static_cast<int32_t>(attackLevels.size()); ++index) {
 					if (attackLevels[index] == slot.attackLevel) {
 						attackLevelIndex = index;
 						break;
 					}
 				}
-				if (ImGui::Combo("レベル", &attackLevelIndex, attackLevelLabels.data(), static_cast<int>(attackLevelLabels.size()))) {
+				if (ImGui::Combo("レベル", &attackLevelIndex, attackLevelLabels.data(), static_cast<int32_t>(attackLevelLabels.size()))) {
 					slot.attackLevel = attackLevels[attackLevelIndex];
 					statsChanged = true;
 				}
@@ -198,7 +204,7 @@ void BaseScene::DrawPlayerStatsInspector(Entity* selectedObject, PlayerComponent
 		std::vector<const char*> statusLabels = MakeLabelPointers(statusSlotLabels);
 		std::vector<std::string> statusLevels = GetPlayerStatusItemLevels();
 		std::vector<const char*> statusLevelLabels = MakeLabelPointers(statusLevels);
-		for (int slotIndex = 0; slotIndex < static_cast<int>(stats.statusSlots.size()); ++slotIndex) {
+		for (int32_t slotIndex = 0; slotIndex < static_cast<int32_t>(stats.statusSlots.size()); ++slotIndex) {
 			ImGui::PushID(1000 + slotIndex);
 			PlayerStatusSlot& slot = stats.statusSlots[slotIndex];
 			ImGui::Separator();
@@ -211,14 +217,14 @@ void BaseScene::DrawPlayerStatsInspector(Entity* selectedObject, PlayerComponent
 				statusSlotsChanged = true;
 			}
 
-			int statusIndex = 0;
-			for (int index = 0; index < static_cast<int>(statusItemNames.size()); ++index) {
+			int32_t statusIndex = 0;
+			for (int32_t index = 0; index < static_cast<int32_t>(statusItemNames.size()); ++index) {
 				if (statusItemNames[index] == slot.statusName) {
 					statusIndex = index + 1;
 					break;
 				}
 			}
-			if (ImGui::Combo("能力強化アイテム", &statusIndex, statusLabels.data(), static_cast<int>(statusLabels.size()))) {
+			if (ImGui::Combo("能力強化アイテム", &statusIndex, statusLabels.data(), static_cast<int32_t>(statusLabels.size()))) {
 				slot.statusName = statusIndex <= 0 ? "" : statusItemNames[statusIndex - 1];
 				if (slot.statusName.empty()) {
 					slot.enabled = false;
@@ -228,14 +234,14 @@ void BaseScene::DrawPlayerStatsInspector(Entity* selectedObject, PlayerComponent
 				statsChanged = true;
 				statusSlotsChanged = true;
 			}
-			int statusLevelIndex = 0;
-			for (int index = 0; index < static_cast<int>(statusLevels.size()); ++index) {
+			int32_t statusLevelIndex = 0;
+			for (int32_t index = 0; index < static_cast<int32_t>(statusLevels.size()); ++index) {
 				if (statusLevels[index] == slot.level) {
 					statusLevelIndex = index;
 					break;
 				}
 			}
-			if (ImGui::Combo("レベル", &statusLevelIndex, statusLevelLabels.data(), static_cast<int>(statusLevelLabels.size()))) {
+			if (ImGui::Combo("レベル", &statusLevelIndex, statusLevelLabels.data(), static_cast<int32_t>(statusLevelLabels.size()))) {
 				slot.level = statusLevels[statusLevelIndex];
 				if (!slot.statusName.empty()) {
 					slot.enabled = true;
@@ -274,64 +280,64 @@ void BaseScene::DrawPlayerStatsInspector(Entity* selectedObject, PlayerComponent
 void BaseScene::DrawPlayerPersistenceInspector(Entity* selectedObject, PlayerComponent* player, PlayerStats& stats, bool& statsChanged, bool statusSlotsChanged) {
 #ifdef USE_IMGUI
 	if (ImGui::CollapsingHeader("能力強化アイテム設定###Status Item Settings")) {
-		static int selectedStatusItemIndex = 0;
-		static std::array<char, 128> statusItemNameBuffer{};
-		static PlayerStatusItemStats editingStatusItemStats{};
-		static std::string editingStatusItemName;
-		static bool isEditingStatusItemLoaded = false;
+		static int32_t sSelectedStatusItemIndex = 0;
+		static std::array<char, 128> sStatusItemNameBuffer{};
+		static PlayerStatusItemStats sEditingStatusItemStats{};
+		static std::string sEditingStatusItemName;
+		static bool sIsEditingStatusItemLoaded = false;
 		std::vector<std::string> statusItemNames = LoadPlayerStatusItemNames();
-		if (selectedStatusItemIndex >= static_cast<int>(statusItemNames.size())) {
-			selectedStatusItemIndex = 0;
+		if (sSelectedStatusItemIndex >= static_cast<int32_t>(statusItemNames.size())) {
+			sSelectedStatusItemIndex = 0;
 		}
 		std::vector<const char*> statusItemLabels = MakeLabelPointers(statusItemNames);
-		if (!statusItemLabels.empty() && ImGui::Combo("アイテム", &selectedStatusItemIndex, statusItemLabels.data(), static_cast<int>(statusItemLabels.size()))) {
-			std::fill(statusItemNameBuffer.begin(), statusItemNameBuffer.end(), '\0');
-			isEditingStatusItemLoaded = false;
+		if (!statusItemLabels.empty() && ImGui::Combo("アイテム", &sSelectedStatusItemIndex, statusItemLabels.data(), static_cast<int32_t>(statusItemLabels.size()))) {
+			std::fill(sStatusItemNameBuffer.begin(), sStatusItemNameBuffer.end(), '\0');
+			sIsEditingStatusItemLoaded = false;
 		}
 
-		const std::string selectedItemName = statusItemNames.empty() ? "AttackUp" : statusItemNames[selectedStatusItemIndex];
-		if (!isEditingStatusItemLoaded || editingStatusItemName != selectedItemName) {
-			editingStatusItemStats = LoadPlayerStatusItemStats(selectedItemName);
-			editingStatusItemName = selectedItemName;
-			isEditingStatusItemLoaded = true;
+		const std::string selectedItemName = statusItemNames.empty() ? "AttackUp" : statusItemNames[sSelectedStatusItemIndex];
+		if (!sIsEditingStatusItemLoaded || sEditingStatusItemName != selectedItemName) {
+			sEditingStatusItemStats = LoadPlayerStatusItemStats(selectedItemName);
+			sEditingStatusItemName = selectedItemName;
+			sIsEditingStatusItemLoaded = true;
 		}
-		if (statusItemNameBuffer[0] == '\0') {
-			const size_t copyLength = (std::min)(editingStatusItemStats.name.size(), statusItemNameBuffer.size() - 1);
-			std::memcpy(statusItemNameBuffer.data(), editingStatusItemStats.name.data(), copyLength);
-			statusItemNameBuffer[copyLength] = '\0';
+		if (sStatusItemNameBuffer[0] == '\0') {
+			const size_t copyLength = (std::min)(sEditingStatusItemStats.name.size(), sStatusItemNameBuffer.size() - 1);
+			std::memcpy(sStatusItemNameBuffer.data(), sEditingStatusItemStats.name.data(), copyLength);
+			sStatusItemNameBuffer[copyLength] = '\0';
 		}
-		ImGui::InputText("アイテム名", statusItemNameBuffer.data(), statusItemNameBuffer.size());
+		ImGui::InputText("アイテム名", sStatusItemNameBuffer.data(), sStatusItemNameBuffer.size());
 
 		const char* typeLabels[] = {"攻撃力", "HP", "攻撃速度", "移動速度", "防御力", "攻撃範囲", "経験値"};
-		int typeIndex = static_cast<int>(editingStatusItemStats.type);
+		int32_t typeIndex = static_cast<int32_t>(sEditingStatusItemStats.type);
 		if (ImGui::Combo("種類", &typeIndex, typeLabels, _countof(typeLabels))) {
-			editingStatusItemStats.type = static_cast<PlayerStatusItemType>(typeIndex);
+			sEditingStatusItemStats.type = static_cast<PlayerStatusItemType>(typeIndex);
 		}
-		for (int levelIndex = 0; levelIndex < static_cast<int>(editingStatusItemStats.levelAmounts.size()); ++levelIndex) {
+		for (int32_t levelIndex = 0; levelIndex < static_cast<int32_t>(sEditingStatusItemStats.levelAmounts.size()); ++levelIndex) {
 			// 効果量と同じレベル単位で、選択カードの文章・画像も編集する。
 			ImGui::PushID(2000 + levelIndex);
-			ImGui::DragFloat(("Lv" + std::to_string(levelIndex + 1) + "の補正量").c_str(), &editingStatusItemStats.levelAmounts[levelIndex], 1.0f, 0.0f, 100000.0f);
-			InputTextMultilineString(("Lv" + std::to_string(levelIndex + 1) + "の選択時の説明").c_str(), editingStatusItemStats.levelDescriptions[levelIndex]);
-			SelectionTextureCombo(("Lv" + std::to_string(levelIndex + 1) + "の選択画像").c_str(), editingStatusItemStats.levelTextureFilePaths[levelIndex]);
+			ImGui::DragFloat(("Lv" + std::to_string(levelIndex + 1) + "の補正量").c_str(), &sEditingStatusItemStats.levelAmounts[levelIndex], 1.0f, 0.0f, 100000.0f);
+			InputTextMultilineString(("Lv" + std::to_string(levelIndex + 1) + "の選択時の説明").c_str(), sEditingStatusItemStats.levelDescriptions[levelIndex]);
+			SelectionTextureCombo(("Lv" + std::to_string(levelIndex + 1) + "の選択画像").c_str(), sEditingStatusItemStats.levelTextureFilePaths[levelIndex]);
 			ImGui::PopID();
 		}
 		if (ImGui::Button("能力強化アイテムを保存")) {
-			const std::string saveItemName = statusItemNameBuffer.data();
-			editingStatusItemStats.name = saveItemName.empty() ? selectedItemName : saveItemName;
-			SavePlayerStatusItemStats(editingStatusItemStats.name, editingStatusItemStats);
+			const std::string saveItemName = sStatusItemNameBuffer.data();
+			sEditingStatusItemStats.name = saveItemName.empty() ? selectedItemName : saveItemName;
+			SavePlayerStatusItemStats(sEditingStatusItemStats.name, sEditingStatusItemStats);
 			// 保存直後の画像を右上HUDへ反映するため、ステータス画像キャッシュを破棄する。
 			gameplayHud_.InvalidateStatusTextures();
 			player->ApplyStats(stats, ApplyPlayerStatusItems(stats, LoadPlayerStatusItemDefinitions()));
-			std::fill(statusItemNameBuffer.begin(), statusItemNameBuffer.end(), '\0');
-			isEditingStatusItemLoaded = false;
+			std::fill(sStatusItemNameBuffer.begin(), sStatusItemNameBuffer.end(), '\0');
+			sIsEditingStatusItemLoaded = false;
 		}
 	}
 
 	const std::vector<std::string> loadedModels = CollectAllLoadedModelNames();
 	if (!loadedModels.empty()) {
 		// 登録済みモデルから選択し、設定値とシーン上の表示モデルを同時に更新する。
-		int modelIndex = 0;
-		for (int index = 0; index < static_cast<int>(loadedModels.size()); index++) {
+		int32_t modelIndex = 0;
+		for (int32_t index = 0; index < static_cast<int32_t>(loadedModels.size()); index++) {
 			if (loadedModels[index] == stats.modelFilePath) {
 				modelIndex = index;
 				break;
@@ -345,7 +351,7 @@ void BaseScene::DrawPlayerPersistenceInspector(Entity* selectedObject, PlayerCom
 			modelLabels.push_back(model && model->GetIsAnimation() ? "［アニメーション］" + modelName : "［モデル］" + modelName);
 		}
 		std::vector<const char*> loadedModelLabels = MakeLabelPointers(modelLabels);
-		if (ImGui::Combo("プレイヤーモデル", &modelIndex, loadedModelLabels.data(), static_cast<int>(loadedModelLabels.size()))) {
+		if (ImGui::Combo("プレイヤーモデル", &modelIndex, loadedModelLabels.data(), static_cast<int32_t>(loadedModelLabels.size()))) {
 			const std::string& modelFilePath = loadedModels[modelIndex];
 			Model* model = ModelManager::GetInstance()->FindModel(modelFilePath);
 			const bool isAnimationModel = model && model->GetIsAnimation();
@@ -484,7 +490,7 @@ void BaseScene::ReloadPlayerAttackInspectorCache() {
 	for (const std::string& attackName : cachedPlayerAttackNames_) {
 		cachedPlayerAttackStats_.push_back(LoadPlayerAttackStats(attackName));
 	}
-	if (selectedPlayerAttackTypeIndex_ >= static_cast<int>(cachedPlayerAttackNames_.size())) {
+	if (selectedPlayerAttackTypeIndex_ >= static_cast<int32_t>(cachedPlayerAttackNames_.size())) {
 		selectedPlayerAttackTypeIndex_ = 0;
 	}
 	std::fill(playerAttackNameBuffer_.begin(), playerAttackNameBuffer_.end(), '\0');
@@ -520,15 +526,15 @@ void BaseScene::DrawPlayerAttackInspector() {
 	ImGui::SameLine();
 	ImGui::Text("参照元：%s", kPlayerAttackStatusFilePath);
 
-	if (selectedPlayerAttackTypeIndex_ >= static_cast<int>(cachedPlayerAttackNames_.size())) {
+	if (selectedPlayerAttackTypeIndex_ >= static_cast<int32_t>(cachedPlayerAttackNames_.size())) {
 		selectedPlayerAttackTypeIndex_ = 0;
 	}
 
 	std::vector<const char*> attackLabels = MakeLabelPointers(cachedPlayerAttackNames_);
-	if (ImGui::Combo("攻撃タイプ", &selectedPlayerAttackTypeIndex_, attackLabels.data(), static_cast<int>(attackLabels.size()))) {
+	if (ImGui::Combo("攻撃タイプ", &selectedPlayerAttackTypeIndex_, attackLabels.data(), static_cast<int32_t>(attackLabels.size()))) {
 		std::fill(playerAttackNameBuffer_.begin(), playerAttackNameBuffer_.end(), '\0');
 	}
-	PlayerAttackStats* attackStats = selectedPlayerAttackTypeIndex_ < static_cast<int>(cachedPlayerAttackStats_.size()) ? &cachedPlayerAttackStats_[selectedPlayerAttackTypeIndex_] : nullptr;
+	PlayerAttackStats* attackStats = selectedPlayerAttackTypeIndex_ < static_cast<int32_t>(cachedPlayerAttackStats_.size()) ? &cachedPlayerAttackStats_[selectedPlayerAttackTypeIndex_] : nullptr;
 	if (!attackStats) {
 		ImGui::Text("攻撃データがありません。");
 		ImGui::End();
@@ -543,11 +549,11 @@ void BaseScene::DrawPlayerAttackInspector() {
 	ImGui::InputText("攻撃名", playerAttackNameBuffer_.data(), playerAttackNameBuffer_.size());
 
 	std::vector<std::string> levelNames = GetPlayerAttackLevels();
-	if (selectedPlayerAttackLevelIndex_ >= static_cast<int>(levelNames.size())) {
+	if (selectedPlayerAttackLevelIndex_ >= static_cast<int32_t>(levelNames.size())) {
 		selectedPlayerAttackLevelIndex_ = 0;
 	}
 	std::vector<const char*> levelLabels = MakeLabelPointers(levelNames);
-	ImGui::Combo("レベル", &selectedPlayerAttackLevelIndex_, levelLabels.data(), static_cast<int>(levelLabels.size()));
+	ImGui::Combo("レベル", &selectedPlayerAttackLevelIndex_, levelLabels.data(), static_cast<int32_t>(levelLabels.size()));
 
 	PlayerAttackLevelStats* selectedLevel = nullptr;
 	for (PlayerAttackLevelStats& levelStats : attackStats->levels) {
@@ -569,15 +575,15 @@ void BaseScene::DrawPlayerAttackInspector() {
 	static constexpr std::array<const char*, kAttackPatternIds.size()> kAttackPatternLabels = {
 		"標準", "勾玉", "周回", "毒雲", "炎の範囲攻撃",
 		"空からのレーザー", "ブーメラン", "跳弾", "爪の斬撃"};
-	int patternIndex = 0;
-	for (int index = 0; index < static_cast<int>(kAttackPatternIds.size()); ++index) {
+	int32_t patternIndex = 0;
+	for (int32_t index = 0; index < static_cast<int32_t>(kAttackPatternIds.size()); ++index) {
 		if (attackStats->patternId == kAttackPatternIds[index]) {
 			patternIndex = index;
 			break;
 		}
 	}
 	if (ImGui::Combo("攻撃パターン", &patternIndex, kAttackPatternLabels.data(),
-		static_cast<int>(kAttackPatternLabels.size()))) {
+		static_cast<int32_t>(kAttackPatternLabels.size()))) {
 		attackStats->patternId = kAttackPatternIds[patternIndex];
 		changed = true;
 	}
@@ -587,29 +593,29 @@ void BaseScene::DrawPlayerAttackInspector() {
 		statusItemLabels.reserve(statusItemNames.size() + 1);
 		statusItemLabels.push_back("なし");
 		statusItemLabels.insert(statusItemLabels.end(), statusItemNames.begin(), statusItemNames.end());
-		int statusItemIndex = 0;
-		for (int index = 0; index < static_cast<int>(statusItemNames.size()); ++index) {
+		int32_t statusItemIndex = 0;
+		for (int32_t index = 0; index < static_cast<int32_t>(statusItemNames.size()); ++index) {
 			if (statusItemNames[index] == attackStats->superConditionStatusName) {
 				statusItemIndex = index + 1;
 				break;
 			}
 		}
 		std::vector<const char*> statusItemLabelPointers = MakeLabelPointers(statusItemLabels);
-		if (ImGui::Combo("必要な能力強化アイテム", &statusItemIndex, statusItemLabelPointers.data(), static_cast<int>(statusItemLabelPointers.size()))) {
+		if (ImGui::Combo("必要な能力強化アイテム", &statusItemIndex, statusItemLabelPointers.data(), static_cast<int32_t>(statusItemLabelPointers.size()))) {
 			attackStats->superConditionStatusName = statusItemIndex == 0 ? "" : statusItemNames[statusItemIndex - 1];
 			changed = true;
 		}
 
 		std::vector<std::string> statusLevels = GetPlayerStatusItemLevels();
-		int statusLevelIndex = 0;
-		for (int index = 0; index < static_cast<int>(statusLevels.size()); ++index) {
+		int32_t statusLevelIndex = 0;
+		for (int32_t index = 0; index < static_cast<int32_t>(statusLevels.size()); ++index) {
 			if (statusLevels[index] == attackStats->superConditionStatusLevel) {
 				statusLevelIndex = index;
 				break;
 			}
 		}
 		std::vector<const char*> statusLevelLabels = MakeLabelPointers(statusLevels);
-		if (ImGui::Combo("必要な強化レベル", &statusLevelIndex, statusLevelLabels.data(), static_cast<int>(statusLevelLabels.size()))) {
+		if (ImGui::Combo("必要な強化レベル", &statusLevelIndex, statusLevelLabels.data(), static_cast<int32_t>(statusLevelLabels.size()))) {
 			attackStats->superConditionStatusLevel = statusLevels[statusLevelIndex];
 			changed = true;
 		}
@@ -621,7 +627,7 @@ void BaseScene::DrawPlayerAttackInspector() {
 	}
 	ImGui::Separator();
 	changed |= InputTextMultilineString("選択時の説明", selectedLevel->choiceDescription);
-	if (PlayerAttackLevel::IsSuper(selectedLevel->level)) {
+	if (playerAttackLevel::IsSuper(selectedLevel->level)) {
 		// Superは見た目を区別できるよう、通常レベルとは別の画像を保持する。
 		changed |= SelectionTextureCombo("上位進化の選択画像", selectedLevel->choiceTextureFilePath);
 	} else {
@@ -634,20 +640,20 @@ void BaseScene::DrawPlayerAttackInspector() {
 	changed |= ImGui::DragFloat("大きさ（%）", &selectedLevel->size, 1.0f, 0.0f, 100000.0f);
 	changed |= ImGui::DragInt("発射数", &selectedLevel->shotCount, 1.0f, 1, 32);
 	// 弾数を変更した直後も、角度と発射位置を同じ弾番号で編集できるよう配列数を同期する。
-	while (static_cast<int>(selectedLevel->angles.size()) < selectedLevel->shotCount) {
+	while (static_cast<int32_t>(selectedLevel->angles.size()) < selectedLevel->shotCount) {
 		selectedLevel->angles.push_back(0.0f);
 	}
-	while (static_cast<int>(selectedLevel->angles.size()) > selectedLevel->shotCount) {
+	while (static_cast<int32_t>(selectedLevel->angles.size()) > selectedLevel->shotCount) {
 		selectedLevel->angles.pop_back();
 	}
-	while (static_cast<int>(selectedLevel->spawnOffsets.size()) < selectedLevel->shotCount) {
+	while (static_cast<int32_t>(selectedLevel->spawnOffsets.size()) < selectedLevel->shotCount) {
 		selectedLevel->spawnOffsets.push_back(
 		    selectedLevel->spawnOffsets.empty() ? Vector3{0.0f, 0.5f, 1.2f} : selectedLevel->spawnOffsets.back());
 	}
-	while (static_cast<int>(selectedLevel->spawnOffsets.size()) > selectedLevel->shotCount) {
+	while (static_cast<int32_t>(selectedLevel->spawnOffsets.size()) > selectedLevel->shotCount) {
 		selectedLevel->spawnOffsets.pop_back();
 	}
-	for (int index = 0; index < selectedLevel->shotCount; ++index) {
+	for (int32_t index = 0; index < selectedLevel->shotCount; ++index) {
 		// 角度と位置を弾ごとに隣接表示し、同じ番号の設定であることを分かりやすくする。
 		std::string label = "Shot Angle " + std::to_string(index + 1);
 		changed |= ImGui::DragFloat(label.c_str(), &selectedLevel->angles[index], 1.0f, -180.0f, 180.0f);
@@ -658,15 +664,15 @@ void BaseScene::DrawPlayerAttackInspector() {
 
 	const std::vector<std::string> loadedModels = CollectAllLoadedModelNames();
 	if (!loadedModels.empty()) {
-		int modelIndex = 0;
-		for (int index = 0; index < static_cast<int>(loadedModels.size()); ++index) {
+		int32_t modelIndex = 0;
+		for (int32_t index = 0; index < static_cast<int32_t>(loadedModels.size()); ++index) {
 			if (loadedModels[index] == selectedLevel->modelFilePath) {
 				modelIndex = index;
 				break;
 			}
 		}
 		std::vector<const char*> modelLabels = MakeLabelPointers(loadedModels);
-		if (ImGui::Combo("攻撃モデル", &modelIndex, modelLabels.data(), static_cast<int>(modelLabels.size()))) {
+		if (ImGui::Combo("攻撃モデル", &modelIndex, modelLabels.data(), static_cast<int32_t>(modelLabels.size()))) {
 			selectedLevel->modelFilePath = loadedModels[modelIndex];
 			changed = true;
 		}

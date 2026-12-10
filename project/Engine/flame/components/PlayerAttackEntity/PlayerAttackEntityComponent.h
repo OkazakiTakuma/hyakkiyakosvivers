@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "core/EntityComponent.h"
 #include "Vector.h"
 #include "components/PlayerAttack/PlayerAttackComponent.h"
@@ -67,17 +68,17 @@ public:
 	void SetOrbitAngularSpeed(float speed);
 	void SetTravelDistance(float distance);
 	void SetTravelOrigin(const Vector3& origin);
-	void SetClawSlashIndex(int index);
-	void SetClawSlashCount(int count);
+	void SetClawSlashIndex(int32_t index);
+	void SetClawSlashCount(int32_t count);
 	void SetHomingTarget(Entity* target);
 	Entity* GetHomingTarget() const;
 	void SetLifeTime(float lifeTime);
 	void Expire();
 	bool IsExpired() const;
-	void SetPierceCount(int pierceCount);
-	int GetPierceCount() const;
-	void SetKnockback(int knockback);
-	int GetKnockback() const;
+	void SetPierceCount(int32_t pierceCount);
+	int32_t GetPierceCount() const;
+	void SetKnockback(int32_t knockback);
+	int32_t GetKnockback() const;
 	void SetInfinitePierce(bool infinitePierce);
 	bool IsInfinitePierce() const;
 	void SetRepeatHitInterval(float intervalSeconds);
@@ -117,9 +118,9 @@ private:
 	/// <summary>生成時の寿命です。爪攻撃などの進行率計算に使用します。</summary>
 	float initialLifeTime_ = 3.0f;
 	/// <summary>残り貫通回数です。</summary>
-	int pierceCount_ = 0;
+	int32_t pierceCount_ = 0;
 	/// <summary>敵へ命中したときに適用する0～3のノックバック段階です。</summary>
-	int knockback_ = 0;
+	int32_t knockback_ = 0;
 	/// <summary>trueの場合、貫通回数を消費せず同一対象の再ヒット制御だけ行います。</summary>
 	bool infinitePierce_ = false;
 	/// <summary>追尾補正を有効にするかを保持します。</summary>
@@ -129,7 +130,7 @@ private:
 	/// <summary>勾玉の追尾力を時間で強めるための経過秒数です。</summary>
 	float magatamaElapsedSeconds_ = 0.0f;
 	/// <summary>直進、周回、ブーメランなどの移動方式です。</summary>
-	PlayerAttackEntityMotionType motionType_ = PlayerAttackEntityMotionType::Linear;
+	PlayerAttackEntityMotionType motionType_ = PlayerAttackEntityMotionType::kLinear;
 	/// <summary>周回弾などの中心として使用する非所有参照です。</summary>
 	Entity* motionAnchor_ = nullptr;
 	/// <summary>命中時にキャラクター特性を参照する攻撃元です。</summary>
@@ -149,8 +150,8 @@ private:
 	/// <summary>大幣を飛行中に水平回転させるための累積角度です。</summary>
 	float boomerangSpinAngleRadians_ = 0.0f;
 	/// <summary>複数の爪を中央基準で並べるための番号と総数です。</summary>
-	int clawSlashIndex_ = 0;
-	int clawSlashCount_ = 3;
+	int32_t clawSlashIndex_ = 0;
+	int32_t clawSlashCount_ = 3;
 	/// <summary>爪の位置関係を維持するため、発動時に固定したY軸方向です。</summary>
 	float clawSlashYaw_ = 0.0f;
 	/// <summary>爪攻撃の基準向きを初回更新で固定済みかを表します。</summary>

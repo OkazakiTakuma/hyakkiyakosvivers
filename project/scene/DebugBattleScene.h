@@ -1,11 +1,12 @@
 #pragma once
 
 #ifdef USE_IMGUI
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 
 class DebugBattleScene final : public SVEngine::BaseScene {
 public:
-	enum class Action { None, Reset, Retry, StartPreset, Exit };
+	enum class Action { kNone, kReset, kRetry, kStartPreset, kExit };
 
 	void Initialize() override;
 	void Update() override;
@@ -15,7 +16,7 @@ public:
 private:
 	struct SpawnCommand {
 		std::string enemyType;
-		int count = 1;
+		int32_t count = 1;
 		float distance = 6.0f;
 		float spacing = 2.0f;
 		bool bossEntrance = false;
@@ -31,10 +32,10 @@ private:
 
 	std::vector<std::string> enemyTypes_;
 	std::vector<Preset> presets_;
-	int enemyIndex_ = 0;
-	int bossIndex_ = 0;
-	int presetIndex_ = 0;
-	int count_ = 1;
+	int32_t enemyIndex_ = 0;
+	int32_t bossIndex_ = 0;
+	int32_t presetIndex_ = 0;
+	int32_t count_ = 1;
 	float distance_ = 6.0f;
 	float spacing_ = 2.0f;
 	bool arenaWalls_ = true;

@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "core/EntityComponent.h"
 #include "data/EnemyStatsData.h"
 #include "data/EnemyWaveData.h"
@@ -23,7 +24,7 @@ struct EnemyShotRequest {
 	float size = 0.22f;
 	float lifeTime = 6.0f;
 	/// <summary>直進以外の特殊軌道をシーン側へ引き渡す設定です。</summary>
-	EnemyAttackEntityMotionType motionType = EnemyAttackEntityMotionType::Linear;
+	EnemyAttackEntityMotionType motionType = EnemyAttackEntityMotionType::kLinear;
 	Vector3 orbitCenter{};
 	float orbitAngle = 0.0f;
 	float orbitInitialRadius = 0.0f;
@@ -32,7 +33,7 @@ struct EnemyShotRequest {
 	float orbitHeight = 0.0f;
 	/// <summary>追尾弾が参照する対象です。要求および生成弾は所有権を持ちません。</summary>
 	Entity* homingTarget = nullptr;
-	EnemyAttackAppearance appearance = EnemyAttackAppearance::Default;
+	EnemyAttackAppearance appearance = EnemyAttackAppearance::kDefault;
 	float windup = 0.0f;
 	float homingTurnRate = 0.0f;
 };
@@ -50,13 +51,13 @@ struct EnemyBehaviorPresentation {
 
 /// <summary>夜叉ボスの接近、近接連撃、射撃、硬直を表す状態です。</summary>
 enum class NightSlashState {
-	Approach,
-	Windup,
-	Dashing,
-	Slashing,
-	RangedWindup,
-	RangedFiring,
-	Recovering
+	kApproach,
+	kWindup,
+	kDashing,
+	kSlashing,
+	kRangedWindup,
+	kRangedFiring,
+	kRecovering
 };
 
 class INightSlashState;
@@ -90,7 +91,7 @@ public:
 	/// <summary>ダメージを与え、短時間の被弾カラー演出を開始します。</summary>
 	void TakeDamage(float damage);
 	/// <summary>武器段階から自身の耐性を引いた実効段階に応じ、指定方向へ押し出します。</summary>
-	void ApplyKnockback(const Vector3& direction, int level);
+	void ApplyKnockback(const Vector3& direction, int32_t level);
 	bool IsDamageFlashActive() const;
 	/// <summary>HPが0になってから死亡演出を再生しているかを返します。</summary>
 	bool IsDying() const;
@@ -109,7 +110,7 @@ public:
 	bool IsSelfDestructArmed() const;
 	float GetSelfDestructProgress() const;
 	bool IsTornadoWarningActive() const;
-	int GetTornadoPatternIndex() const;
+	int32_t GetTornadoPatternIndex() const;
 	float GetTornadoWarningProgress() const;
 	bool IsBarrierWarningActive() const;
 	float GetBarrierWarningProgress() const;
@@ -128,9 +129,9 @@ public:
 
 private:
 	/// <summary>接近、溜め、方向固定済みの突進、攻撃後硬直から成る突進敵の状態です。</summary>
-	enum class ChargeState { Approach, Charging, Dashing, Recovering };
-	enum class TornadoBossState { Approach, Windup, Recovering };
-	enum class BarrierBossState { Approach, Windup, Active, Recovering };
+	enum class ChargeState { kApproach, kCharging, kDashing, kRecovering };
+	enum class TornadoBossState { kApproach, kWindup, kRecovering };
+	enum class BarrierBossState { kApproach, kWindup, kActive, kRecovering };
 
 	void UpdateShooter(EulerTransform& transform, const Vector3& direction, float distance);
 
@@ -213,31 +214,31 @@ private:
 	float shootTimer_ = 0.0f;
 	float stateTimer_ = 0.0f;
 	Vector3 dashDirection_{0.0f, 0.0f, 1.0f};
-	ChargeState chargeState_ = ChargeState::Approach;
-	NightSlashState nightSlashState_ = NightSlashState::Approach;
+	ChargeState chargeState_ = ChargeState::kApproach;
+	NightSlashState nightSlashState_ = NightSlashState::kApproach;
 	/// <summary>
 	/// 夜叉ボスの状態固有処理です。Stateは共有可能なステートレスオブジェクトなので、
 	/// ボスごとのヒープ確保を行わず非所有ポインターで参照します。
 	/// </summary>
 	const INightSlashState* nightSlashStateObject_ = nullptr;
-	NightSlashState previousNightSlashMotionState_ = NightSlashState::Approach;
-	TornadoBossState tornadoBossState_ = TornadoBossState::Approach;
-	BarrierBossState barrierBossState_ = BarrierBossState::Approach;
+	NightSlashState previousNightSlashMotionState_ = NightSlashState::kApproach;
+	TornadoBossState tornadoBossState_ = TornadoBossState::kApproach;
+	BarrierBossState barrierBossState_ = BarrierBossState::kApproach;
 	Vector3 nightSlashBaseScale_{1.0f, 1.0f, 1.0f};
 	float nightSlashMotionTime_ = 0.0f;
 	bool nightSlashMotionInitialized_ = false;
 	/// <summary>0=拡散、1=包囲収束、2=巨大追尾を表す次回攻撃番号です。</summary>
-	int tornadoPatternIndex_ = 0;
+	int32_t tornadoPatternIndex_ = 0;
 	/// <summary>現在実行中の連続斬り番号です。0始まりで最終斬り判定にも使用します。</summary>
-	int comboDashIndex_ = 0;
+	int32_t comboDashIndex_ = 0;
 	/// <summary>0=連続斬り、1=全方位弾幕、2=扇状弾幕を表す次回攻撃番号です。</summary>
-	int bossPatternIndex_ = 0;
+	int32_t bossPatternIndex_ = 0;
 	/// <summary>現在発射済みの射撃ウェーブ番号です。</summary>
-	int rangedWaveIndex_ = 0;
-	enum class DoppelgangerAttack { SkyLaser, SplitShots, SummonShadow, Magatama };
-	DoppelgangerAttack doppelgangerAttack_ = DoppelgangerAttack::SkyLaser;
+	int32_t rangedWaveIndex_ = 0;
+	enum class DoppelgangerAttack { kSkyLaser, kSplitShots, kSummonShadow, kMagatama };
+	DoppelgangerAttack doppelgangerAttack_ = DoppelgangerAttack::kSkyLaser;
 	float doppelgangerAttackCooldown_ = 0.9f;
-	int doppelgangerAttackStep_ = 0;
+	int32_t doppelgangerAttackStep_ = 0;
 	bool summonTenguNext_ = false;
 	bool selfDestructArmed_ = false;
 	bool selfDestructRequested_ = false;

@@ -1,7 +1,7 @@
 #include "Logger.h"
 namespace SVEngine {
 
-namespace Logger {
+namespace logger {
 
 /// <summary>Visual Studioのデバッグ出力へメッセージを送ります。</summary>
 void Log(const std::string& message) { OutputDebugStringA(message.c_str()); }

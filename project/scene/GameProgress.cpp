@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "GameProgress.h"
 
 #include <algorithm>
@@ -14,7 +15,7 @@ constexpr std::array<const char*, 5> kSharedStatUpgradeIds = {{
 }
 
 void GameProgress::RestoreEconomy(
-	int money, const std::unordered_map<std::string, int>& shopUpgradeLevels) {
+	int32_t money, const std::unordered_map<std::string, int32_t>& shopUpgradeLevels) {
 	// 手編集された保存値が実行時ルールを破らないよう、復元時にも0以上へ補正する。
 	money_ = (std::max)(0, money);
 	shopUpgradeLevels_.clear();
@@ -23,7 +24,7 @@ void GameProgress::RestoreEconomy(
 	}
 	// 旧セーブのキャラクター別レベルは、各項目の最大値を全キャラクター共通レベルとして引き継ぐ。
 	for (const char* upgradeId : kSharedStatUpgradeIds) {
-		int sharedLevel = GetGlobalUpgradeLevel(upgradeId);
+		int32_t sharedLevel = GetGlobalUpgradeLevel(upgradeId);
 		const std::string suffix = std::string(":") + upgradeId;
 		for (const auto& [key, level] : shopUpgradeLevels) {
 			if (key.size() >= suffix.size() && key.ends_with(suffix)) {
@@ -63,29 +64,29 @@ void GameProgress::ResetUnlocks() {
 	unlockedPlayerTypeNames_ = {"巫女"};
 }
 
-bool GameProgress::AddMoney(int amount) {
+bool GameProgress::AddMoney(int32_t amount) {
 	if (amount <= 0) return false;
 	money_ += amount;
 	return true;
 }
 
-bool GameProgress::SpendMoney(int amount) {
+bool GameProgress::SpendMoney(int32_t amount) {
 	if (amount < 0 || money_ < amount) return false;
 	money_ -= amount;
 	return true;
 }
 
 ShopPurchaseResult GameProgress::PurchaseGlobalUpgrade(
-	const std::string& upgradeId, int price, int maxLevel) {
-	if (upgradeId.empty() || price < 0 || maxLevel <= 0) return ShopPurchaseResult::InvalidRequest;
-	const int currentLevel = GetGlobalUpgradeLevel(upgradeId);
-	if (currentLevel >= maxLevel) return ShopPurchaseResult::MaxLevel;
-	if (money_ < price) return ShopPurchaseResult::InsufficientFunds;
+	const std::string& upgradeId, int32_t price, int32_t maxLevel) {
+	if (upgradeId.empty() || price < 0 || maxLevel <= 0) return ShopPurchaseResult::kInvalidRequest;
+	const int32_t currentLevel = GetGlobalUpgradeLevel(upgradeId);
+	if (currentLevel >= maxLevel) return ShopPurchaseResult::kMaxLevel;
+	if (money_ < price) return ShopPurchaseResult::kInsufficientFunds;
 
 	// 購入単位では残高とレベルを必ず同時に変更し、途中状態を外部へ公開しない。
 	money_ -= price;
 	SetGlobalUpgradeLevel(upgradeId, currentLevel + 1);
-	return ShopPurchaseResult::Purchased;
+	return ShopPurchaseResult::kPurchased;
 }
 
 std::string GameProgress::MakePlayerUpgradeKey(
@@ -97,23 +98,23 @@ std::string GameProgress::MakeGlobalUpgradeKey(const std::string& upgradeId) {
 	return "global:" + upgradeId;
 }
 
-int GameProgress::GetPlayerUpgradeLevel(
+int32_t GameProgress::GetPlayerUpgradeLevel(
 	const std::string& playerTypeName, const std::string& upgradeId) const {
 	const auto found = shopUpgradeLevels_.find(MakePlayerUpgradeKey(playerTypeName, upgradeId));
 	return found == shopUpgradeLevels_.end() ? 0 : found->second;
 }
 
 void GameProgress::SetPlayerUpgradeLevel(
-	const std::string& playerTypeName, const std::string& upgradeId, int level) {
+	const std::string& playerTypeName, const std::string& upgradeId, int32_t level) {
 	shopUpgradeLevels_[MakePlayerUpgradeKey(playerTypeName, upgradeId)] = (std::max)(0, level);
 }
 
-int GameProgress::GetGlobalUpgradeLevel(const std::string& upgradeId) const {
+int32_t GameProgress::GetGlobalUpgradeLevel(const std::string& upgradeId) const {
 	const auto found = shopUpgradeLevels_.find(MakeGlobalUpgradeKey(upgradeId));
 	return found == shopUpgradeLevels_.end() ? 0 : found->second;
 }
 
-void GameProgress::SetGlobalUpgradeLevel(const std::string& upgradeId, int level) {
+void GameProgress::SetGlobalUpgradeLevel(const std::string& upgradeId, int32_t level) {
 	shopUpgradeLevels_[MakeGlobalUpgradeKey(upgradeId)] = (std::max)(0, level);
 }
 
@@ -121,15 +122,15 @@ float GameProgress::GetGlobalExperienceBonusPercent() const {
 	return static_cast<float>(GetGlobalUpgradeLevel("experience_gain")) * kGlobalGainBonusPercentPerLevel;
 }
 
-int GameProgress::ApplyGlobalGoldBonus(int baseAmount) const {
+int32_t GameProgress::ApplyGlobalGoldBonus(int32_t baseAmount) const {
 	if (baseAmount <= 0) return 0;
 	const double bonusRate = 1.0 +
 		static_cast<double>(GetGlobalUpgradeLevel("gold_gain")) *
 		static_cast<double>(kGlobalGainBonusPercentPerLevel) / 100.0;
 	const double boostedAmount = std::ceil(static_cast<double>(baseAmount) * bonusRate);
 	// 不正な巨大値でもintを越えないよう、表現可能な最大値へ丸める。
-	const double maxAmount = static_cast<double>((std::numeric_limits<int>::max)());
-	return boostedAmount >= maxAmount ? (std::numeric_limits<int>::max)() : static_cast<int>(boostedAmount);
+	const double maxAmount = static_cast<double>((std::numeric_limits<int32_t>::max)());
+	return boostedAmount >= maxAmount ? (std::numeric_limits<int32_t>::max)() : static_cast<int32_t>(boostedAmount);
 }
 
 bool GameProgress::IsGameplayStageUnlocked(

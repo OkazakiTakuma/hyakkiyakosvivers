@@ -12,7 +12,7 @@ namespace SVEngine {
 /// <summary>
 /// シーンデータで使用するベクトルとJSON配列の相互変換を提供します。
 /// </summary>
-namespace SceneJsonUtility {
+namespace sceneJsonUtility {
 
 inline nlohmann::json Vector3ToJson(const Vector3& value) {
 	return nlohmann::json::array({value.x, value.y, value.z});

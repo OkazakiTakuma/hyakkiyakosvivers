@@ -30,7 +30,7 @@ void AtmosphereSky::CreateRootSignature() {
 	description.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 	description.pParameters = rootParameters;
 	description.NumParameters = _countof(rootParameters);
-	rootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), description);
+	rootSignature_ = pipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), description);
 }
 
 void AtmosphereSky::CreatePipelineState() {
@@ -52,10 +52,10 @@ void AtmosphereSky::CreatePipelineState() {
 	description.InputLayout = inputLayout;
 	description.VS = {vertexShader->GetBufferPointer(), vertexShader->GetBufferSize()};
 	description.PS = {pixelShader->GetBufferPointer(), pixelShader->GetBufferSize()};
-	description.BlendState = PipelineStateUtility::MakeBlendDesc();
+	description.BlendState = pipelineStateUtility::MakeBlendDesc();
 	// カメラが立方体の内側にいるため、表面側をカリングします。
-	description.RasterizerState = PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_FRONT);
-	description.DepthStencilState = PipelineStateUtility::MakeDepthStencilDesc(TRUE, D3D12_DEPTH_WRITE_MASK_ZERO);
+	description.RasterizerState = pipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_FRONT);
+	description.DepthStencilState = pipelineStateUtility::MakeDepthStencilDesc(TRUE, D3D12_DEPTH_WRITE_MASK_ZERO);
 	description.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
 	description.NumRenderTargets = 1;
 	description.RTVFormats[0] = DXGI_FORMAT_R16G16B16A16_FLOAT;
@@ -63,7 +63,7 @@ void AtmosphereSky::CreatePipelineState() {
 	description.SampleDesc.Count = 1;
 	description.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 
-	const HRESULT result = dxCommon_->GetDevice()->CreateGraphicsPipelineState(
+	[[maybe_unused]] const HRESULT result = dxCommon_->GetDevice()->CreateGraphicsPipelineState(
 	    &description, IID_PPV_ARGS(&pipelineState_));
 	assert(SUCCEEDED(result));
 }
@@ -102,7 +102,7 @@ void AtmosphereSky::CreateGeometry() {
 void AtmosphereSky::CreateConstantBuffers() {
 	transformResource_ = dxCommon_->CreateBufferResource(sizeof(TransformForGPU));
 	transformResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformData_));
-	transformData_->WVP = MakeIdentity4x4();
+	transformData_->wvp = MakeIdentity4x4();
 
 	atmosphereResource_ = dxCommon_->CreateBufferResource(sizeof(AtmosphereForGPU));
 	atmosphereResource_->Map(0, nullptr, reinterpret_cast<void**>(&atmosphereData_));
@@ -119,7 +119,7 @@ void AtmosphereSky::Update(const Camera* camera) {
 	view.m[3][0] = 0.0f;
 	view.m[3][1] = 0.0f;
 	view.m[3][2] = 0.0f;
-	transformData_->WVP = Multiply(MakeScaleMatrix({500.0f, 500.0f, 500.0f}),
+	transformData_->wvp = Multiply(MakeScaleMatrix({500.0f, 500.0f, 500.0f}),
 	    Multiply(view, camera->GetProjectionMatrix()));
 
 	const AtmosphereSettings& settings = AtmosphereSystem::GetInstance()->GetSettings();

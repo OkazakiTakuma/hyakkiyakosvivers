@@ -1,7 +1,7 @@
 #pragma once
 #include "../camera/Camera.h"
 #include "../sky/AtmosphereSystem.h"
-#include "struct.h"
+#include "RenderTypes.h"
 #include <cstddef>
 #include <optional>
 #include <vector>

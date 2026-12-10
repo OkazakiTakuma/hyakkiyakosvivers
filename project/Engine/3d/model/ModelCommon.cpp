@@ -4,7 +4,7 @@
 
 namespace SVEngine {
 
-using namespace Logger;
+using namespace logger;
 /// <summary>
 /// 必要なリソースを準備し、オブジェクトを初期化します。
 /// </summary>

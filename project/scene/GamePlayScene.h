@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "core/Entity.h"
 #include "object/Object3dComponent.h"
@@ -44,13 +45,13 @@ public:
 
 private:
 	void UpdateParticleDemo();
-	void FireDemoMagatama(SVEngine::Entity& player, const SVEngine::Entity& boss, float damage, int colorIndex);
+	void FireDemoMagatama(SVEngine::Entity& player, const SVEngine::Entity& boss, float damage, int32_t colorIndex);
 	std::string demoPlayerName_;
 	std::string demoBomberName_;
 	std::string demoBossName_;
 	const char* demoParticleCue_ = "自爆敵の導火線に注目";
 	float demoPhaseElapsed_ = 0.0f;
-	int demoShownPatterns_ = 0;
+	int32_t demoShownPatterns_ = 0;
 	bool demoShotFired_ = false;
 	SVEngine::Vector3 demoDodgeTarget_{};
 	bool isShowSkyBox_ = false;
@@ -61,8 +62,8 @@ private:
 	bool isShowSphere_ = true;
 	bool isShowCylinder_ = true;
 	bool isShowParticles_ = true;
-	enum class PauseMenuItem { Resume, Retry, StageSelect, Count };
-	int selectedPauseMenuItem_ = static_cast<int>(PauseMenuItem::Resume);
+	enum class PauseMenuItem { kResume, kRetry, kStageSelect, kCount };
+	int32_t selectedPauseMenuItem_ = static_cast<int32_t>(PauseMenuItem::kResume);
 	std::unique_ptr<SVEngine::Sprite> pauseOverlaySprite_;
 	std::unique_ptr<SVEngine::Sprite> pausePanelSprite_;
 	std::unique_ptr<SVEngine::Sprite> pauseSelectionSprite_;
@@ -92,23 +93,9 @@ private:
 
 	std::vector<std::unique_ptr<SVEngine::Entity>> emitterObjects_;
 	std::vector<SVEngine::ParticleEmitterComponent*> emitters_;
-	int currentParticleIndex_ = 0;
-	std::vector<std::string> availableTextures_;
+	int32_t currentParticleIndex_ = 0;
 	SVEngine::Vector3 cameraPosition_={0.0f, 0.0f, 0.0f};
 	SVEngine::Vector3 cameraRotation_={0.0f, 0.0f, 0.0f};
-
-	SVEngine::EulerTransform spriteTransform_={};
-	SVEngine::EulerTransform spriteUVTransform_={};
-	SVEngine::Vector4 spriteColor_={};
-	SVEngine::Vector2 spriteSize_={};
-	SVEngine::Vector2 spriteAnchor_={0.0f, 0.0f};
-	bool isFlipX_ = false;
-	bool isFlipY_ = false;
-	SVEngine::Vector2 textureLeftTop_={0.0f, 0.0f};
-	SVEngine::Vector2 textureSize_={0.0f, 0.0f};
-	SVEngine::Vector3 modelPosition_={0.0f, 0.0f, 0.0f};
-	SVEngine::Vector3 modelRotation_={0.0f, 0.0f, 0.0f};
-	SVEngine::Vector3 modelScale_={1.0f, 1.0f, 1.0f};
 	/// <summary>
 	/// SceneModels を読み込み、内部データへ反映します。
 	/// </summary>
@@ -158,10 +145,6 @@ private:
 	/// ImGui によるデバッグ用 UI の表示と編集処理を行います。
 	/// </summary>
 	void ImGuiUpdate();
-	SVEngine::Vector4 lightColor_ = {1.0f, 1.0f, 1.0f, 1.0f};
-	SVEngine::Vector3 lightDirection_ = {0.0f, -1.0f, 0.0f};
-	float lightIntensity_ = 1.0f;
-	bool isParticleEmit_ = false;
 	std::unique_ptr<SVEngine::AtmosphereSky> atmosphereSky_ = nullptr;
 	std::unique_ptr<SVEngine::SkyBox> skyBox_ = nullptr;
 	std::unique_ptr<SVEngine::GrassInstancingModel> instancingModel_ = nullptr;

@@ -8,8 +8,8 @@ namespace SVEngine {
 /// 共有インスタンスを取得します。
 /// </summary>
 SkyBoxCommon* SkyBoxCommon::GetInstance() {
-	static SkyBoxCommon instance;
-	return &instance;
+	static SkyBoxCommon sInstance;
+	return &sInstance;
 }
 
 /// <summary>
@@ -82,7 +82,7 @@ void SkyBoxCommon::CreateRootSignature() {
 	rootSignatureDesc.pStaticSamplers = staticSamplers;
 	rootSignatureDesc.NumStaticSamplers = _countof(staticSamplers);
 
-	rootSignature_ = PipelineStateUtility::CreateRootSignature(
+	rootSignature_ = pipelineStateUtility::CreateRootSignature(
 	    dxCommon_->GetDevice().Get(), rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1_0);
 }
 
@@ -101,10 +101,10 @@ void SkyBoxCommon::CreatePipelineState() {
 	inputLayoutDesc.pInputElementDescs = inputElementDescs;
 	inputLayoutDesc.NumElements = _countof(inputElementDescs);
 
-	const D3D12_RASTERIZER_DESC rasterizerDesc = PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_FRONT);
+	const D3D12_RASTERIZER_DESC rasterizerDesc = pipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_FRONT);
 	const D3D12_DEPTH_STENCIL_DESC depthStencilDesc =
-	    PipelineStateUtility::MakeDepthStencilDesc(TRUE, D3D12_DEPTH_WRITE_MASK_ZERO);
-	const D3D12_BLEND_DESC blendDesc = PipelineStateUtility::MakeBlendDesc();
+	    pipelineStateUtility::MakeDepthStencilDesc(TRUE, D3D12_DEPTH_WRITE_MASK_ZERO);
+	const D3D12_BLEND_DESC blendDesc = pipelineStateUtility::MakeBlendDesc();
 
 	auto vertexShaderBlob = dxCommon_->CompileShader(L"Resources/Shader/SkyBox.VS.hlsl", L"vs_6_0");
 	auto pixelShaderBlob = dxCommon_->CompileShader(L"Resources/Shader/SkyBox.PS.hlsl", L"ps_6_0");

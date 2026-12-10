@@ -27,18 +27,18 @@ namespace SVEngine {
 class TextComponent : public EntityComponent {
 public:
 	TextComponent()
-		: runtimeTextureKey_("__runtime_text_component_" + std::to_string(nextRuntimeTextureId_.fetch_add(1, std::memory_order_relaxed))) {}
+		: runtimeTextureKey_("__runtime_text_component_" + std::to_string(sNextRuntimeTextureId_.fetch_add(1, std::memory_order_relaxed))) {}
 
 	enum class Anchor {
-		TopLeft,
-		TopCenter,
-		TopRight,
-		CenterLeft,
-		Center,
-		CenterRight,
-		BottomLeft,
-		BottomCenter,
-		BottomRight
+		kTopLeft,
+		kTopCenter,
+		kTopRight,
+		kCenterLeft,
+		kCenter,
+		kCenterRight,
+		kBottomLeft,
+		kBottomCenter,
+		kBottomRight
 	};
 
 	void Draw2D() override {
@@ -94,14 +94,14 @@ public:
 			Vector2 value;
 		};
 		static constexpr Entry kValues[] = {
-			{Anchor::TopCenter, {0.5f, 0.0f}},
-			{Anchor::TopRight, {1.0f, 0.0f}},
-			{Anchor::CenterLeft, {0.0f, 0.5f}},
-			{Anchor::Center, {0.5f, 0.5f}},
-			{Anchor::CenterRight, {1.0f, 0.5f}},
-			{Anchor::BottomLeft, {0.0f, 1.0f}},
-			{Anchor::BottomCenter, {0.5f, 1.0f}},
-			{Anchor::BottomRight, {1.0f, 1.0f}},
+			{Anchor::kTopCenter, {0.5f, 0.0f}},
+			{Anchor::kTopRight, {1.0f, 0.0f}},
+			{Anchor::kCenterLeft, {0.0f, 0.5f}},
+			{Anchor::kCenter, {0.5f, 0.5f}},
+			{Anchor::kCenterRight, {1.0f, 0.5f}},
+			{Anchor::kBottomLeft, {0.0f, 1.0f}},
+			{Anchor::kBottomCenter, {0.5f, 1.0f}},
+			{Anchor::kBottomRight, {1.0f, 1.0f}},
 		};
 		for (const auto& entry : kValues) {
 			if (entry.type == anchor) return entry.value;
@@ -143,7 +143,7 @@ private:
 		}
 		HRESULT STDMETHODCALLTYPE DrawGlyphRun(void*, FLOAT baselineOriginX, FLOAT baselineOriginY,
 			DWRITE_MEASURING_MODE measuringMode, const DWRITE_GLYPH_RUN* glyphRun,
-			const DWRITE_GLYPH_RUN_DESCRIPTION* glyphRunDescription, IUnknown*) override {
+			const DWRITE_GLYPH_RUN_DESCRIPTION*, IUnknown*) override {
 			// DirectWriteのグリフ単位の描画結果をGDI互換のターゲットへ書き込む。
 			return target_->DrawGlyphRun(baselineOriginX, baselineOriginY,
 				measuringMode, glyphRun, renderingParams_.Get(), RGB(255, 255, 255), nullptr);
@@ -159,19 +159,19 @@ private:
 
 	static IDWriteFactory* GetDirectWriteFactory() {
 		// DirectWriteのファクトリは全TextComponentで共有し、毎回の生成コストを避ける。
-		static Microsoft::WRL::ComPtr<IDWriteFactory> factory;
+		static Microsoft::WRL::ComPtr<IDWriteFactory> sFactory;
 		static const HRESULT kFactoryResult = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-			reinterpret_cast<IUnknown**>(factory.GetAddressOf()));
-		return SUCCEEDED(kFactoryResult) ? factory.Get() : nullptr;
+			reinterpret_cast<IUnknown**>(sFactory.GetAddressOf()));
+		return SUCCEEDED(kFactoryResult) ? sFactory.Get() : nullptr;
 	}
 
 	/// <summary>UTF-8文字列をWindows描画APIで使用するUTF-16へ変換します。</summary>
 	static std::wstring ToWideString(const std::string& text) {
 		if (text.empty()) return {};
-		const int length = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), nullptr, 0);
+		const int32_t length = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int32_t>(text.size()), nullptr, 0);
 		if (length <= 0) return {};
 		std::wstring result(static_cast<size_t>(length), L'\0');
-		MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), result.data(), length);
+		MultiByteToWideChar(CP_UTF8, 0, text.c_str(), static_cast<int32_t>(text.size()), result.data(), length);
 		return result;
 	}
 
@@ -214,8 +214,8 @@ private:
 			if (!hasLayoutBounds || candidateMetrics.height <= layoutMaxHeight_ || fittedFontSize <= minimumFontSize) break;
 		}
 		// 先にレイアウトを計測し、文字列に必要な大きさだけのRenderTargetを確保する。
-		const int width = (std::max)(1L, static_cast<LONG>(std::ceil(metrics.widthIncludingTrailingWhitespace)) + 6);
-		const int height = (std::max)(1L, static_cast<LONG>(std::ceil(metrics.height)) + 6);
+		const int32_t width = (std::max)(1L, static_cast<LONG>(std::ceil(metrics.widthIncludingTrailingWhitespace)) + 6);
+		const int32_t height = (std::max)(1L, static_cast<LONG>(std::ceil(metrics.height)) + 6);
 		Microsoft::WRL::ComPtr<IDWriteGdiInterop> gdiInterop;
 		if (FAILED(factory->GetGdiInterop(&gdiInterop))) return;
 		Microsoft::WRL::ComPtr<IDWriteBitmapRenderTarget> renderTarget;
@@ -285,14 +285,14 @@ private:
 	float layoutMaxWidth_ = 4096.0f;
 	float layoutMaxHeight_ = 4096.0f;
 	Vector4 color_ = {1.0f, 1.0f, 1.0f, 1.0f};
-	Anchor anchor_ = Anchor::TopLeft;
+	Anchor anchor_ = Anchor::kTopLeft;
 	/// <summary>文字テクスチャの再生成が必要かを表します。</summary>
 	bool isTextureDirty_ = true;
 	/// <summary>生成済み文字テクスチャを表示するSpriteです。</summary>
 	std::unique_ptr<Sprite> textSprite_;
 	TextureManager::RuntimeTextureHandle runtimeTexture_;
 	std::string runtimeTextureKey_;
-	static inline std::atomic<uint64_t> nextRuntimeTextureId_ = 0;
+	static inline std::atomic<uint64_t> sNextRuntimeTextureId_ = 0;
 };
 
 } // namespace SVEngine

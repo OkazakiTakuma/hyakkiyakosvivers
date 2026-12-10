@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "base_scene/runtime/GameplaySession.h"
 
 #include "GameTime.h"
@@ -8,7 +9,7 @@ namespace SVEngine {
 
 void GameplaySession::Reset() {
 	// 再読み込み前のポーズ状態や戦績を次の挑戦へ持ち越さない。
-	mode_ = Mode::Playing;
+	mode_ = Mode::kPlaying;
 	isStageCleared_ = false;
 	defeatedEnemyCount_ = 0;
 	challengeMoneyEarned_ = 0;
@@ -19,12 +20,12 @@ void GameplaySession::Reset() {
 void GameplaySession::SetMode(Mode mode) {
 	mode_ = mode;
 	// Playing以外では戦闘時間とComponent更新に使うDeltaTimeを停止する。
-	const bool shouldPause = mode == Mode::Intro ||
-		mode == Mode::Paused ||
-		mode == Mode::LevelUpSelection ||
-		mode == Mode::BossRewardPresentation ||
-		mode == Mode::BossReward ||
-		mode == Mode::Finished;
+	const bool shouldPause = mode == Mode::kIntro ||
+		mode == Mode::kPaused ||
+		mode == Mode::kLevelUpSelection ||
+		mode == Mode::kBossRewardPresentation ||
+		mode == Mode::kBossReward ||
+		mode == Mode::kFinished;
 	GameTime::SetPaused(shouldPause);
 }
 
@@ -33,7 +34,7 @@ void GameplaySession::AdvanceTime(float deltaTime) {
 	survivalTimeSeconds_ += (std::max)(0.0f, deltaTime);
 }
 
-void GameplaySession::AddChallengeMoney(int amount) {
+void GameplaySession::AddChallengeMoney(int32_t amount) {
 	challengeMoneyEarned_ += (std::max)(0, amount);
 }
 

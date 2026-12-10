@@ -17,7 +17,7 @@ inline float RandomFloatRange(float min, float max) {
     return min + r * (max - min);
 }
 
-inline void GenerateLightningRecursive(const Vector3& start, const Vector3& end, float displacement, int generation, std::vector<Vector3>& outPath) {
+inline void GenerateLightningRecursive(const Vector3& start, const Vector3& end, float displacement, int32_t generation, std::vector<Vector3>& outPath) {
     if (generation <= 0) {
         return;
     }
@@ -51,7 +51,7 @@ inline void GenerateLightningRecursive(const Vector3& start, const Vector3& end,
 /// <summary>
 /// LightningPath を作成し、利用できる状態にします。
 /// </summary>
-inline std::vector<Vector3> CreateLightningPath(const Vector3& start, const Vector3& end, float initialDisplacement, int generations) {
+inline std::vector<Vector3> CreateLightningPath(const Vector3& start, const Vector3& end, float initialDisplacement, int32_t generations) {
     std::vector<Vector3> path;
 
     path.push_back(start); // 蟋狗せ
@@ -109,20 +109,20 @@ inline std::vector<VertexData> GenerateCylinderSideVertices(uint32_t segments, f
         float angle1 = ratio1 * 2.0f * std::numbers::pi_v<float>;
         float angle2 = ratio2 * 2.0f * std::numbers::pi_v<float>;
 
-        Vector4 p1_b = { radius * std::cos(angle1), 0.0f, radius * std::sin(angle1), 1.0f };
-        Vector4 p1_t = { radius * std::cos(angle1), height, radius * std::sin(angle1), 1.0f };
-        Vector4 p2_b = { radius * std::cos(angle2), 0.0f, radius * std::sin(angle2), 1.0f };
-        Vector4 p2_t = { radius * std::cos(angle2), height, radius * std::sin(angle2), 1.0f };
+        Vector4 firstBottom = { radius * std::cos(angle1), 0.0f, radius * std::sin(angle1), 1.0f };
+        Vector4 firstTop = { radius * std::cos(angle1), height, radius * std::sin(angle1), 1.0f };
+        Vector4 secondBottom = { radius * std::cos(angle2), 0.0f, radius * std::sin(angle2), 1.0f };
+        Vector4 secondTop = { radius * std::cos(angle2), height, radius * std::sin(angle2), 1.0f };
 
         Vector3 n1 = { std::cos(angle1), 0.0f, std::sin(angle1) };
         Vector3 n2 = { std::cos(angle2), 0.0f, std::sin(angle2) };
 
-        vertices.push_back({ p1_b, {ratio1, 1.0f}, n1 });
-        vertices.push_back({ p1_t, {ratio1, 0.0f}, n1 });
-        vertices.push_back({ p2_t, {ratio2, 0.0f}, n2 });
-        vertices.push_back({ p1_b, {ratio1, 1.0f}, n1 });
-        vertices.push_back({ p2_t, {ratio2, 0.0f}, n2 });
-        vertices.push_back({ p2_b, {ratio2, 1.0f}, n2 });
+        vertices.push_back({ firstBottom, {ratio1, 1.0f}, n1 });
+        vertices.push_back({ firstTop, {ratio1, 0.0f}, n1 });
+        vertices.push_back({ secondTop, {ratio2, 0.0f}, n2 });
+        vertices.push_back({ firstBottom, {ratio1, 1.0f}, n1 });
+        vertices.push_back({ secondTop, {ratio2, 0.0f}, n2 });
+        vertices.push_back({ secondBottom, {ratio2, 1.0f}, n2 });
     }
     return vertices;
 }

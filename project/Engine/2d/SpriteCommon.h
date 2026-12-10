@@ -3,7 +3,7 @@
 #include "../base/DirectXCommon.h"
 #include "../base/Logger.h"
 #include "../base/StringUtility.h"
-#include "../base/struct.h"
+#include "../base/RenderTypes.h"
 
 #include <array>
 #include <assert.h>

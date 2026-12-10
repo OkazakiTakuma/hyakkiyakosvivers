@@ -15,7 +15,7 @@ public:
 	void SetTranslate(const Vector3& newTransform) { transform_.translate = newTransform; }
 	const Vector3& GetRotate() { return transform_.rotate; }
 	void SetRotate(const Vector3& newTransformRotate) { transform_.rotate = newTransformRotate; }
-	void SetFovY(float fovy) { fovY_ = fovy; }
+	void SetFovY(float fovY) { fovY_ = fovY; }
 	void SetAspectRatio(float aspect) { aspectRatio_ = aspect; }
 	void SetNearClip(float nearC) { nearClip_ = nearC; }
 	void SetFarClip(float farC) { farClip_ = farC; }

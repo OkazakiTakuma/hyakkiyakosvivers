@@ -1,6 +1,6 @@
 #pragma once
 
-#include "struct.h"
+#include "RenderTypes.h"
 
 namespace SVEngine {
 
@@ -8,7 +8,7 @@ namespace SVEngine {
 /// Node階層からのSkeleton構築と、Animationによる姿勢・行列計算を提供します。
 /// 描画状態やGPUリソースには依存しません。
 /// </summary>
-namespace SkeletonAnimationUtility {
+namespace skeletonAnimationUtility {
 
 Skeleton CreateSkeleton(const Node& rootNode);
 void ApplyAnimation(Skeleton& skeleton, const Animation& animation, float time, float blendWeight);

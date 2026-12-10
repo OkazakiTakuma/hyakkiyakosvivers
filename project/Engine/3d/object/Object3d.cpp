@@ -35,8 +35,8 @@ void DrawDebugWireSphere(const Vector3& center, float radius, const Vector4& col
 	constexpr uint32_t kSegmentCount = 8;
 
 	for (uint32_t index = 0; index < kSegmentCount; ++index) {
-		const float currentAngle = MathConstants::kTwoPi * static_cast<float>(index) / static_cast<float>(kSegmentCount);
-		const float nextAngle = MathConstants::kTwoPi * static_cast<float>(index + 1) / static_cast<float>(kSegmentCount);
+		const float currentAngle = mathConstants::kTwoPi * static_cast<float>(index) / static_cast<float>(kSegmentCount);
+		const float nextAngle = mathConstants::kTwoPi * static_cast<float>(index + 1) / static_cast<float>(kSegmentCount);
 
 		const float currentCos = std::cos(currentAngle) * radius;
 		const float currentSin = std::sin(currentAngle) * radius;
@@ -73,7 +73,7 @@ void Object3d::Initialize() {
 	dxCommon_ = common ? common->GetDxCommon() : nullptr;
 	assert(dxCommon_);
 	if (!dxCommon_) {
-		Logger::Log("Object3d::Initialize failed: DirectXCommon is not initialized.\n");
+		logger::Log("Object3d::Initialize failed: DirectXCommon is not initialized.\n");
 		return;
 	}
 
@@ -119,10 +119,10 @@ void Object3d::CreateCombinedBufferResource() {
 	auto* identitySkinning = reinterpret_cast<Matrix4x4*>(combinedBufferData_ + kIdentitySkinningOffset);
 	*identitySkinning = MakeIdentity4x4();
 
-	transformationMatrix_->WVP = MakeIdentity4x4();
+	transformationMatrix_->wvp = MakeIdentity4x4();
 	transformationMatrix_->world = MakeIdentity4x4();
-	transformationMatrix_->WorldInverseTranspose = MakeIdentity4x4();
-	transformationMatrix_->lightWVP = MakeIdentity4x4();
+	transformationMatrix_->worldInverseTranspose = MakeIdentity4x4();
+	transformationMatrix_->lightWvp = MakeIdentity4x4();
 	*shadowMapTransformationMatrix_ = *transformationMatrix_;
 
 	cameraData_->worldPosition = {0.0f, 0.0f, 0.0f};
@@ -205,13 +205,13 @@ void Object3d::UpdateSkinningPaletteResource() {
 /// <param name="radius">半径を指定します。</param>
 /// <param name="height">高さを指定します。</param>
 void Object3d::CreateCylinder(float radius, float height, uint32_t subdivision, bool createTopCap, bool createBottomCap) {
-	PrimitiveMeshGenerator::MeshData mesh = PrimitiveMeshGenerator::GenerateCylinder(
+	primitiveMeshGenerator::MeshData mesh = primitiveMeshGenerator::GenerateCylinder(
 	    radius, height, subdivision, createTopCap, createBottomCap);
 	CreatePrimitiveMesh(mesh.vertices, mesh.indices);
 }
 
 void Object3d::CreatePlane(float width, float height) {
-	PrimitiveMeshGenerator::MeshData mesh = PrimitiveMeshGenerator::GeneratePlane(width, height);
+	primitiveMeshGenerator::MeshData mesh = primitiveMeshGenerator::GeneratePlane(width, height);
 	CreatePrimitiveMesh(mesh.vertices, mesh.indices);
 }
 
@@ -339,7 +339,7 @@ void Object3d::UpdateState(bool advanceAnimation) {
 				                    ? std::fmod(animationTime_, animation_.duration)
 				                    : (std::min)(animationTime_, animation_.duration);
 			}
-			SkeletonAnimationUtility::ApplyAnimation(skeleton_, animation_, animationTime_, animationBlendWeight_);
+			skeletonAnimationUtility::ApplyAnimation(skeleton_, animation_, animationTime_, animationBlendWeight_);
 		}
 		// アニメーションの有無に関係なく、シーン演出用のボーン回転を最後に合成する。
 		for (const auto& [jointName, rotationOffset] : jointRotationOffsets_) {
@@ -351,7 +351,7 @@ void Object3d::UpdateState(bool advanceAnimation) {
 			joint.transform.rotate = Normalize(Multiply(rotationOffset, joint.transform.rotate));
 		}
 
-		SkeletonAnimationUtility::UpdateMatrices(skeleton_);
+		skeletonAnimationUtility::UpdateMatrices(skeleton_);
 		UpdateSkinningPaletteResource();
 		const Matrix4x4 modelLocalMatrix = model_->HasSkinCluster()
 		    ? MakeIdentity4x4()
@@ -366,14 +366,14 @@ void Object3d::UpdateState(bool advanceAnimation) {
 	if (camera_) {
 		cameraData_->worldPosition = camera_->GetTranslate();
 		Matrix4x4 wvpMatrix = Multiply(worldMatrix, camera_->GetViewProjectionMatrix());
-		transformationMatrix_->WVP = wvpMatrix;
+		transformationMatrix_->wvp = wvpMatrix;
 		transformationMatrix_->world = worldMatrix;
-		transformationMatrix_->WorldInverseTranspose = Transpose(Inverse(worldMatrix));
+		transformationMatrix_->worldInverseTranspose = Transpose(Inverse(worldMatrix));
 	}
 	else {
-		transformationMatrix_->WVP = worldMatrix;
+		transformationMatrix_->wvp = worldMatrix;
 		transformationMatrix_->world = worldMatrix;
-		transformationMatrix_->WorldInverseTranspose = Transpose(Inverse(worldMatrix));
+		transformationMatrix_->worldInverseTranspose = Transpose(Inverse(worldMatrix));
 	}
 
 
@@ -471,8 +471,8 @@ void Object3d::RestartAnimation() {
 	useInitialSkinningPose_ = false;
 	isAnimationPlaying_ = true;
 	animationBlendWeight_ = 1.0f;
-	SkeletonAnimationUtility::ApplyAnimation(skeleton_, animation_, animationTime_, animationBlendWeight_);
-	SkeletonAnimationUtility::UpdateMatrices(skeleton_);
+	skeletonAnimationUtility::ApplyAnimation(skeleton_, animation_, animationTime_, animationBlendWeight_);
+	skeletonAnimationUtility::UpdateMatrices(skeleton_);
 	UpdateSkinningPaletteResource();
 }
 
@@ -482,10 +482,10 @@ void Object3d::ResetAnimationPoseToInitial() {
 	isAnimationPlaying_ = false;
 	animationBlendWeight_ = 0.0f;
 	if (model_) {
-		skeleton_ = SkeletonAnimationUtility::CreateSkeleton(model_->GetRootNode());
+		skeleton_ = skeletonAnimationUtility::CreateSkeleton(model_->GetRootNode());
 		hasSkeleton_ = !skeleton_.joints.empty();
 	}
-	SkeletonAnimationUtility::UpdateMatrices(skeleton_);
+	skeletonAnimationUtility::UpdateMatrices(skeleton_);
 	UpdateSkinningPaletteResource();
 }
 
@@ -498,7 +498,7 @@ void Object3d::Draw() {
 	Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commandList = dxCommon_->GetCommandList();
 	SrvManager::GetInstance()->PreDraw();
 	Object3dCommon* common = Object3dCommon::GetInstance();
-	transformationMatrix_->lightWVP = Multiply(
+	transformationMatrix_->lightWvp = Multiply(
 	    transformationMatrix_->world, common->GetLightViewProjectionMatrix());
 	// isPointLight をシェーダーへ渡し、無効なオブジェクトでは局所光の計算を省略する。
 	pointLightData_->enabled = isPointLightSet_ ? 1.0f : 0.0f;
@@ -558,11 +558,11 @@ void Object3d::DrawShadowMap() {
 	Object3dCommon* common = Object3dCommon::GetInstance();
 	common->SetShadowMapDraw();
 	// 通常描画で確定したworldを使い、床高ではなくライト空間へ変換します。
-	shadowMapTransformationMatrix_->WVP = Multiply(
+	shadowMapTransformationMatrix_->wvp = Multiply(
 	    transformationMatrix_->world, common->GetLightViewProjectionMatrix());
 	shadowMapTransformationMatrix_->world = transformationMatrix_->world;
-	shadowMapTransformationMatrix_->WorldInverseTranspose = transformationMatrix_->WorldInverseTranspose;
-	shadowMapTransformationMatrix_->lightWVP = shadowMapTransformationMatrix_->WVP;
+	shadowMapTransformationMatrix_->worldInverseTranspose = transformationMatrix_->worldInverseTranspose;
+	shadowMapTransformationMatrix_->lightWvp = shadowMapTransformationMatrix_->wvp;
 	commandList->SetGraphicsRootConstantBufferView(1, GetCombinedGpuAddress(kShadowMapWvpOffset));
 	const D3D12_GPU_VIRTUAL_ADDRESS skinningAddress = skinningPaletteResource_
 		? skinningPaletteResource_->GetGPUVirtualAddress()
@@ -626,9 +626,9 @@ void Object3d::SetModel(Model* newModel) {
 		SetAnimation(model_->GetAnimationNames().front(), true);
 	}
 	if (model_) {
-		skeleton_ = SkeletonAnimationUtility::CreateSkeleton(model_->GetRootNode());
+		skeleton_ = skeletonAnimationUtility::CreateSkeleton(model_->GetRootNode());
 		hasSkeleton_ = !skeleton_.joints.empty();
-		SkeletonAnimationUtility::UpdateMatrices(skeleton_);
+		skeletonAnimationUtility::UpdateMatrices(skeleton_);
 		if (model_->HasSkinCluster()) {
 			CreateSkinningPaletteResource(model_->GetSkinningPaletteSize());
 		} else if (skinningPaletteResource_) {

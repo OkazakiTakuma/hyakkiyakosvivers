@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "services/LootDropService.h"
 
 #include "StringUtility.h"
@@ -12,8 +13,8 @@ namespace SVEngine {
 namespace {
 // お金は敵データに確率を持たない共通ドロップとして扱う。
 constexpr float kMoneyItemDropChance = 0.20f;
-constexpr int kMoneyDropMinimum = 5;
-constexpr int kMoneyDropMaximum = 15;
+constexpr int32_t kMoneyDropMinimum = 5;
+constexpr int32_t kMoneyDropMaximum = 15;
 
 constexpr const char* kBossRewardSettingsFilePath = "Resources/Data/boss_reward_settings.json";
 }
@@ -33,14 +34,14 @@ LootDropResult LootDropService::Roll(const EnemyComponent& enemy, const Vector3&
 	// 回復・全経験値回収・お金は互いに独立して抽選する。
 	std::uniform_real_distribution<float> itemDropDistribution(0.0f, 1.0f);
 	if (itemDropDistribution(randomEngine_) < stats.healthItemDropChance) {
-		result.items.push_back({ItemDropType::Health, position, target, stats.healthItemHealAmount, 0});
+		result.items.push_back({ItemDropType::kHealth, position, target, stats.healthItemHealAmount, 0});
 	}
 	if (itemDropDistribution(randomEngine_) < stats.collectExperienceItemDropChance) {
-		result.items.push_back({ItemDropType::CollectAllExperience, position, target, 0.0f, 0});
+		result.items.push_back({ItemDropType::kCollectAllExperience, position, target, 0.0f, 0});
 	}
 	if (itemDropDistribution(randomEngine_) < kMoneyItemDropChance) {
-		std::uniform_int_distribution<int> moneyDistribution(kMoneyDropMinimum, kMoneyDropMaximum);
-		result.items.push_back({ItemDropType::Money, position, target, 0.0f, moneyDistribution(randomEngine_)});
+		std::uniform_int_distribution<int32_t> moneyDistribution(kMoneyDropMinimum, kMoneyDropMaximum);
+		result.items.push_back({ItemDropType::kMoney, position, target, 0.0f, moneyDistribution(randomEngine_)});
 	}
 
 	// 対象ボスの場合のみ、強化回数を別途抽選する。
@@ -49,7 +50,7 @@ LootDropResult LootDropService::Roll(const EnemyComponent& enemy, const Vector3&
 		const float tripleWeight = (std::max)(0.0f, bossRewardSettings_.tripleRewardWeight);
 		const float quintupleWeight = (std::max)(0.0f, bossRewardSettings_.quintupleRewardWeight);
 		const float totalWeight = singleWeight + tripleWeight + quintupleWeight;
-		int rewardCount = BossRewardSettings::kSingleRewardCount;
+		int32_t rewardCount = BossRewardSettings::kSingleRewardCount;
 		if (totalWeight > 0.0f) {
 			std::uniform_real_distribution<float> rewardDistribution(0.0f, totalWeight);
 			const float roll = rewardDistribution(randomEngine_);
@@ -80,7 +81,7 @@ void LootDropService::SetBossRewardSettings(const BossRewardSettings& settings) 
 }
 
 void LootDropService::LoadBossRewardSettings() {
-	std::ifstream input(StringUtility::Utf8ToPath(kBossRewardSettingsFilePath));
+	std::ifstream input(stringUtility::Utf8ToPath(kBossRewardSettingsFilePath));
 	if (!input.is_open()) return;
 	try {
 		nlohmann::json json;
@@ -102,8 +103,8 @@ void LootDropService::LoadBossRewardSettings() {
 }
 
 bool LootDropService::SaveBossRewardSettings() const {
-	std::filesystem::create_directories(StringUtility::Utf8ToPath(kBossRewardSettingsFilePath).parent_path());
-	std::ofstream output(StringUtility::Utf8ToPath(kBossRewardSettingsFilePath));
+	std::filesystem::create_directories(stringUtility::Utf8ToPath(kBossRewardSettingsFilePath).parent_path());
+	std::ofstream output(stringUtility::Utf8ToPath(kBossRewardSettingsFilePath));
 	if (!output.is_open()) return false;
 	nlohmann::json json;
 	json["singleRewardWeight"] = bossRewardSettings_.singleRewardWeight;
@@ -119,7 +120,7 @@ bool LootDropService::SaveBossRewardSettings() const {
 	return output.good();
 }
 
-int LootDropService::GetBossRewardMoney(int rewardCount) const {
+int32_t LootDropService::GetBossRewardMoney(int32_t rewardCount) const {
 	if (rewardCount >= BossRewardSettings::kQuintupleRewardCount) return bossRewardSettings_.quintupleRewardMoney;
 	if (rewardCount >= BossRewardSettings::kTripleRewardCount) return bossRewardSettings_.tripleRewardMoney;
 	return bossRewardSettings_.singleRewardMoney;

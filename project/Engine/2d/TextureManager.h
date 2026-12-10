@@ -77,8 +77,6 @@ public:
 	/// </summary>
 	/// <returns>再読み込みに成功したテクスチャ数を返します。</returns>
 	size_t ReloadAllTextures();
-	/// <summary>SRV領域でテクスチャに使用する先頭インデックスです。</summary>
-	static uint32_t kSRVIndexTop;
 	uint32_t GetTextureIndexByFilePath(const std::string& filepath);
 	D3D12_GPU_DESCRIPTOR_HANDLE GetSRVHandleGPU(const std::string& filePath) {
 		assert(!SrvManager::GetInstance()->IsOverAllocated());

@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "GameProgressRepository.h"
 
 #include "StringUtility.h"
@@ -33,31 +34,31 @@ std::vector<std::string> MakeSortedValues(const std::unordered_set<std::string>&
 }
 }
 
-namespace GameProgressRepository {
+namespace gameProgressRepository {
 
 GameProgressLoadStatus Load(GameProgressSaveData& data) {
-	std::ifstream input(StringUtility::Utf8ToPath(kFilePath));
-	if (!input) return GameProgressLoadStatus::NotFound;
+	std::ifstream input(stringUtility::Utf8ToPath(kFilePath));
+	if (!input) return GameProgressLoadStatus::kNotFound;
 
 	try {
 		nlohmann::json root;
 		input >> root;
-		if (!root.is_object()) return GameProgressLoadStatus::Invalid;
+		if (!root.is_object()) return GameProgressLoadStatus::kInvalid;
 
 		GameProgressSaveData loaded;
 		loaded.money = (std::max)(0, root.value("money", 0));
 		if (root.contains("shopUpgradeLevels") && root.at("shopUpgradeLevels").is_object()) {
 			for (auto it = root.at("shopUpgradeLevels").begin(); it != root.at("shopUpgradeLevels").end(); ++it) {
-				loaded.shopUpgradeLevels[it.key()] = (std::max)(0, it.value().get<int>());
+				loaded.shopUpgradeLevels[it.key()] = (std::max)(0, it.value().get<int32_t>());
 			}
 		}
 		ReadStringSet(root, "unlockedGameplayStages", loaded.unlockedGameplayStageIds);
 		ReadStringSet(root, "clearedGameplayStages", loaded.clearedGameplayStageIds);
 		ReadStringSet(root, "unlockedPlayerTypes", loaded.unlockedPlayerTypeNames);
 		data = std::move(loaded);
-		return GameProgressLoadStatus::Loaded;
+		return GameProgressLoadStatus::kLoaded;
 	} catch (...) {
-		return GameProgressLoadStatus::Invalid;
+		return GameProgressLoadStatus::kInvalid;
 	}
 }
 
@@ -69,7 +70,7 @@ bool Save(const GameProgressSaveData& data) {
 	root["clearedGameplayStages"] = MakeSortedValues(data.clearedGameplayStageIds);
 	root["unlockedPlayerTypes"] = MakeSortedValues(data.unlockedPlayerTypeNames);
 
-	const std::filesystem::path destinationPath = StringUtility::Utf8ToPath(kFilePath);
+	const std::filesystem::path destinationPath = stringUtility::Utf8ToPath(kFilePath);
 	const std::filesystem::path temporaryPath = destinationPath.wstring() + L".tmp";
 	std::filesystem::create_directories(destinationPath.parent_path());
 	{
@@ -95,4 +96,4 @@ bool Save(const GameProgressSaveData& data) {
 	return true;
 }
 
-} // namespace GameProgressRepository
+} // namespace gameProgressRepository

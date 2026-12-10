@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "base_scene/serialization/SceneSerializer.h"
 #include "data/ComponentTypeMetadata.h"
@@ -19,11 +20,11 @@
 
 namespace SVEngine {
 
-using SceneJsonUtility::JsonToVector3;
-using SceneJsonUtility::JsonToVector4;
-using SceneJsonUtility::Vector3ToJson;
-using SceneJsonUtility::Vector4ToJson;
-using StringUtility::Utf8ToPath;
+using sceneJsonUtility::JsonToVector3;
+using sceneJsonUtility::JsonToVector4;
+using sceneJsonUtility::Vector3ToJson;
+using sceneJsonUtility::Vector4ToJson;
+using stringUtility::Utf8ToPath;
 
 namespace {
 void SaveEntityGravity(nlohmann::json& objectJson, Entity* entity) {
@@ -118,7 +119,7 @@ void SaveTextComponent(Entity* object, nlohmann::json& objectJson) {
 	componentJson["value"] = text->GetText();
 	componentJson["fontName"] = text->GetFontName();
 	componentJson["fontSize"] = text->GetFontSize();
-	componentJson["anchor"] = static_cast<int>(text->GetAnchor());
+	componentJson["anchor"] = static_cast<int32_t>(text->GetAnchor());
 	componentJson["color"] = Vector4ToJson(text->GetColor());
 }
 
@@ -131,7 +132,7 @@ void LoadTextComponent(Entity* object, const nlohmann::json& componentJson) {
 	text->SetText(componentJson.value("value", text->GetText()));
 	text->SetFontName(componentJson.value("fontName", text->GetFontName()));
 	text->SetFontSize(componentJson.value("fontSize", text->GetFontSize()));
-	text->SetAnchor(static_cast<TextComponent::Anchor>(componentJson.value("anchor", static_cast<int>(text->GetAnchor()))));
+	text->SetAnchor(static_cast<TextComponent::Anchor>(componentJson.value("anchor", static_cast<int32_t>(text->GetAnchor()))));
 	text->SetColor(JsonToVector4(componentJson.value("color", nlohmann::json::array()), text->GetColor()));
 }
 
@@ -239,10 +240,10 @@ void SaveParticleEmitterComponent(Entity* object, nlohmann::json& objectJson) {
 	componentJson["textureFilePath"] = emitter->GetTextureFilePath();
 	componentJson["isActive"] = emitter->GetIsActive();
 	componentJson["frequency"] = emitter->GetFrequency();
-	componentJson["blendMode"] = static_cast<int>(emitter->GetBlendMode());
-	componentJson["meshType"] = static_cast<int>(emitter->GetMeshType());
+	componentJson["blendMode"] = static_cast<int32_t>(emitter->GetBlendMode());
+	componentJson["meshType"] = static_cast<int32_t>(emitter->GetMeshType());
 	// パラメータの項目一覧は共通Codecだけに持たせ、フィールド追加時の更新漏れを防ぐ。
-	componentJson["param"] = ParticleEmitParamJson::ToJson(param);
+	componentJson["param"] = particleEmitParamJson::ToJson(param);
 }
 
 void LoadParticleEmitterComponent(Entity* object, const nlohmann::json& componentJson) {
@@ -254,7 +255,7 @@ void LoadParticleEmitterComponent(Entity* object, const nlohmann::json& componen
 	const std::string groupName = componentJson.value("groupName", object->GetName());
 	const std::string textureFilePath = componentJson.value("textureFilePath", std::string("Resources/2d/Sprite/circle.png"));
 	const ParticleMeshType meshType =
-		static_cast<ParticleMeshType>(componentJson.value("meshType", static_cast<int>(emitter->GetMeshType())));
+		static_cast<ParticleMeshType>(componentJson.value("meshType", static_cast<int32_t>(emitter->GetMeshType())));
 
 	// ParticleManager側の描画グループを先に保証してから、Emitterの参照設定を復元する。
 	if (!ParticleManager::GetInstance()->HasGroup(groupName)) {
@@ -264,10 +265,10 @@ void LoadParticleEmitterComponent(Entity* object, const nlohmann::json& componen
 	emitter->SetTexture(textureFilePath);
 	emitter->SetIsActive(componentJson.value("isActive", emitter->GetIsActive()));
 	emitter->SetFrequency(componentJson.value("frequency", emitter->GetFrequency()));
-	emitter->SetBlendMode(static_cast<BlendMode>(componentJson.value("blendMode", static_cast<int>(emitter->GetBlendMode()))));
+	emitter->SetBlendMode(static_cast<BlendMode>(componentJson.value("blendMode", static_cast<int32_t>(emitter->GetBlendMode()))));
 	emitter->SetMeshType(meshType);
 
-	const ParticleEmitParam param = ParticleEmitParamJson::FromJson(
+	const ParticleEmitParam param = particleEmitParamJson::FromJson(
 		componentJson.value("param", nlohmann::json::object()), emitter->GetParam());
 	emitter->SetParam(param);
 }
@@ -548,16 +549,16 @@ const std::array<ComponentSerializationRegistration, 10>& GetComponentSerializat
 	// 独立Componentを追加するときは、保存キーと一対のコールバックをここへ登録する。
 	static const std::array<ComponentSerializationRegistration, 10> kRegistrations = {{
 		// 生成時に付与される基本Componentは、古いJSONにキーがなくても既定値の復元処理を通す。
-		{&ComponentTypes::kSprite, &SaveSpriteComponent, &LoadSpriteComponent, true},
-		{&ComponentTypes::kText, &SaveTextComponent, &LoadTextComponent, true},
-		{&ComponentTypes::kCamera, &SaveCameraComponent, &LoadCameraComponent, true},
-		{&ComponentTypes::kObject3d, &SaveObject3dComponent, &LoadObject3dComponent, true},
-		{&ComponentTypes::kParticleEmitter, &SaveParticleEmitterComponent, &LoadParticleEmitterComponent, true},
-		{&ComponentTypes::kEnemySpawnPoint, &SaveEnemySpawnPointComponent, &LoadEnemySpawnPointComponent, false},
-		{&ComponentTypes::kPointLight, &SavePointLightComponent, &LoadPointLightComponent, false},
-		{&ComponentTypes::kGlowBillboard, &SaveGlowBillboardComponent, &LoadGlowBillboardComponent, false},
-		{&ComponentTypes::kOBBCollider, &SaveOBBColliderComponent, &LoadOBBColliderComponent, false},
-		{&ComponentTypes::kSphereCollider, &SaveSphereColliderComponent, &LoadSphereColliderComponent, false}
+		{&componentTypes::kSprite, &SaveSpriteComponent, &LoadSpriteComponent, true},
+		{&componentTypes::kText, &SaveTextComponent, &LoadTextComponent, true},
+		{&componentTypes::kCamera, &SaveCameraComponent, &LoadCameraComponent, true},
+		{&componentTypes::kObject3d, &SaveObject3dComponent, &LoadObject3dComponent, true},
+		{&componentTypes::kParticleEmitter, &SaveParticleEmitterComponent, &LoadParticleEmitterComponent, true},
+		{&componentTypes::kEnemySpawnPoint, &SaveEnemySpawnPointComponent, &LoadEnemySpawnPointComponent, false},
+		{&componentTypes::kPointLight, &SavePointLightComponent, &LoadPointLightComponent, false},
+		{&componentTypes::kGlowBillboard, &SaveGlowBillboardComponent, &LoadGlowBillboardComponent, false},
+		{&componentTypes::kOBBCollider, &SaveOBBColliderComponent, &LoadOBBColliderComponent, false},
+		{&componentTypes::kSphereCollider, &SaveSphereColliderComponent, &LoadSphereColliderComponent, false}
 	}};
 	return kRegistrations;
 }
@@ -819,7 +820,7 @@ void BaseScene::LoadEditorObjects() {
 				continue;
 			}
 
-			for (int tileX = -1; tileX <= 1; ++tileX) {
+			for (int32_t tileX = -1; tileX <= 1; ++tileX) {
 				if (tileX == 0) {
 					continue;
 				}
@@ -946,7 +947,7 @@ void BaseScene::LoadEditorObjects() {
 			playerCamera->SetLocalOffset({0.0f, 15.0f, 0.0f});
 			playerCamera->SetFollowOffset({0.0f, 15.0f, 0.0f});
 			playerCamera->SetOverrideRotationEnabled(true);
-			playerCamera->SetOverrideRotation({MathConstants::kPi * 0.5f, 0.0f, 0.0f});
+			playerCamera->SetOverrideRotation({mathConstants::kPi * 0.5f, 0.0f, 0.0f});
 			playerCamera->SetFovY(0.75f);
 			playerCamera->SetFarClip(1000.0f);
 			sceneEditorState_.SetActiveCameraName(object->GetName());
@@ -970,7 +971,7 @@ void BaseScene::LoadEditorObjects() {
 				// 保存されたテクスチャを引き継がない。たとえば巫女のテクスチャを
 				// ドッペルゲンガーへ貼るとUVが一致せず、頭頂部が地肌のように見える。
 				if (typeName == "Player" && !playerTypeOverride_.empty() &&
-					registration.metadata == &ComponentTypes::kObject3d) {
+					registration.metadata == &componentTypes::kObject3d) {
 					componentJson.erase("modelTextureFilePath");
 				}
 				registration.load(object, componentJson);
@@ -1021,12 +1022,12 @@ std::string BaseScene::GetSceneObjectFilePath() const {
 /// 文字列からエディタ生成タイプへ変換します。
 /// </summary>
 BaseScene::EditorCreateType BaseScene::EditorCreateTypeFromName(const std::string& typeName) const {
-	for (const auto& entry : BaseSceneEditorGeometry::kEditorCreateTypes) {
+	for (const auto& entry : baseSceneEditorGeometry::kEditorCreateTypes) {
 		if (typeName == entry.name || (!entry.modelPrefix.empty() && typeName.starts_with(entry.modelPrefix))) {
 			return entry.type;
 		}
 	}
-	return EditorCreateType::Empty;
+	return EditorCreateType::kEmpty;
 }
 
 } // namespace SVEngine

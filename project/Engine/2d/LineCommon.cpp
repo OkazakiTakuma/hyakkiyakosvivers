@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "LineCommon.h"
 #include "PipelineStateUtility.h"
 
@@ -7,14 +8,14 @@
 
 namespace SVEngine {
 
-using namespace Logger;
+using namespace logger;
 
 /// <summary>
 /// 共有インスタンスを取得します。
 /// </summary>
 LineCommon* LineCommon::GetInstance() {
-	static LineCommon instance;
-	return &instance;
+	static LineCommon sInstance;
+	return &sInstance;
 }
 
 /// <summary>
@@ -73,7 +74,7 @@ void LineCommon::CreateRootSignature() {
 	descriptionRootSignature.pParameters = rootParameters;
 	descriptionRootSignature.NumParameters = _countof(rootParameters);
 
-	rootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
+	rootSignature_ = pipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
 }
 
 /// <summary>
@@ -95,19 +96,19 @@ void LineCommon::CreatePipelineState() {
 	inputLayoutDesc.pInputElementDescs = inputElementDescs;
 	inputLayoutDesc.NumElements = _countof(inputElementDescs);
 
-	const D3D12_RASTERIZER_DESC rasterizerDesc = PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
+	const D3D12_RASTERIZER_DESC rasterizerDesc = pipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE);
 
 	auto vertexShaderBlob = dxCommon_->CompileShader(L"Resources/Shader/Line.VS.hlsl", L"vs_6_0");
 	auto pixelShaderBlob = dxCommon_->CompileShader(L"Resources/Shader/Line.PS.hlsl", L"ps_6_0");
 	assert(vertexShaderBlob != nullptr);
 	assert(pixelShaderBlob != nullptr);
 
-	for (int depthMode = 0; depthMode < 2; ++depthMode) {
-	for (int i = 0; i < kBlendModeCount; ++i) {
+	for (int32_t depthMode = 0; depthMode < 2; ++depthMode) {
+	for (int32_t i = 0; i < kBlendModeCount; ++i) {
 		const D3D12_BLEND_DESC blendDesc =
-			PipelineStateUtility::MakeBlendDesc(static_cast<BlendMode>(i));
+			pipelineStateUtility::MakeBlendDesc(static_cast<BlendMode>(i));
 
-		const D3D12_DEPTH_STENCIL_DESC depthStencilDesc = PipelineStateUtility::MakeDepthStencilDesc(
+		const D3D12_DEPTH_STENCIL_DESC depthStencilDesc = pipelineStateUtility::MakeDepthStencilDesc(
 		    depthMode == 0, D3D12_DEPTH_WRITE_MASK_ZERO);
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};

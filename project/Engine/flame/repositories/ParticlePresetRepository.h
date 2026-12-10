@@ -8,7 +8,7 @@
 namespace SVEngine {
 
 /// <summary>パーティクルプリセットのJSON読込と保存だけを担当します。</summary>
-namespace ParticlePresetRepository {
+namespace particlePresetRepository {
 
 inline constexpr const char* kFilePath = "Resources/Data/emit_status.json";
 
@@ -20,6 +20,6 @@ bool Load(const std::string& presetName, ParticlePresetData& preset);
 /// <summary>プリセット値を指定名で保存します。</summary>
 bool Save(const std::string& presetName, const ParticlePresetData& preset);
 
-} // namespace ParticlePresetRepository
+} // namespace particlePresetRepository
 
 } // namespace SVEngine

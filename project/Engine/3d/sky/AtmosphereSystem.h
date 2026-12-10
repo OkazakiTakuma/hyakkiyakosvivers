@@ -57,8 +57,8 @@ inline AerialPerspectiveGpuData MakeAerialPerspectiveGpuData(const AtmosphereSet
 class AtmosphereSystem final {
 public:
 	static AtmosphereSystem* GetInstance() {
-		static AtmosphereSystem instance;
-		return &instance;
+		static AtmosphereSystem sInstance;
+		return &sInstance;
 	}
 
 	AtmosphereSettings& GetSettings() { return settings_; }

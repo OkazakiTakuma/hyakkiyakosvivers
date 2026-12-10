@@ -17,8 +17,8 @@ public:
 	/// 共有インスタンスを取得します。
 	/// </summary>
 	static SrvManager* GetInstance() {
-		static SrvManager instance;
-		return &instance;
+		static SrvManager sInstance;
+		return &sInstance;
 	}
 	uint32_t Allocate();
 	/// <summary>空きSRVを確保し、満杯の場合はfalseを返します。</summary>

@@ -19,7 +19,7 @@ namespace SVEngine {
 /// </summary>
 class Entity {
 public:
-	Entity() : runtimeId_(nextRuntimeId_.fetch_add(1, std::memory_order_relaxed)) {}
+	Entity() : runtimeId_(sNextRuntimeId_.fetch_add(1, std::memory_order_relaxed)) {}
 	~Entity() { Finalize(); }
 
 	Entity(const Entity&) = delete;
@@ -163,7 +163,7 @@ private:
 	}
 	/// <summary>親子関係の検証後にBaseSceneだけが親名を更新します。</summary>
 	void SetParentName(const std::string& parentName) { parentName_ = parentName; }
-	inline static std::atomic<uint64_t> nextRuntimeId_{1};
+	inline static std::atomic<uint64_t> sNextRuntimeId_{1};
 	uint64_t runtimeId_ = 0;
 	std::string name_ = "Entity";
 	std::string editorType_ = "Empty";

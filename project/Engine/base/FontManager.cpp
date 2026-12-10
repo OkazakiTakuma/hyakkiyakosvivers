@@ -8,8 +8,8 @@
 namespace SVEngine {
 
 FontManager* FontManager::GetInstance() {
-	static FontManager instance;
-	return &instance;
+	static FontManager sInstance;
+	return &sInstance;
 }
 
 bool FontManager::LoadFromDirectory(const std::wstring& directory) {

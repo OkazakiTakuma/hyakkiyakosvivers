@@ -12,7 +12,7 @@ namespace SVEngine {
 /// <summary>
 /// シーン固有UIで繰り返し使う、テキストと単色矩形の生成・描画処理を提供します。
 /// </summary>
-namespace SceneUiUtility {
+namespace sceneUiUtility {
 
 inline constexpr const char* kColorSpriteTexturePath = "Resources/3d/Player/Human/white.png";
 
@@ -25,7 +25,7 @@ inline std::unique_ptr<Sprite> CreateColorSprite() {
 inline std::unique_ptr<Entity> CreateTextObject(
 	const std::string& text,
 	float fontSize,
-	TextComponent::Anchor anchor = TextComponent::Anchor::Center,
+	TextComponent::Anchor anchor = TextComponent::Anchor::kCenter,
 	const std::string& fontName = {}) {
 	auto object = std::make_unique<Entity>();
 	TextComponent* textComponent = object->AddComponent<TextComponent>();
@@ -43,7 +43,7 @@ inline std::unique_ptr<Entity> CreateTextObject(
 	float fontSize,
 	const Vector4& color,
 	const std::string& fontName = {}) {
-	auto object = CreateTextObject(text, fontSize, TextComponent::Anchor::Center, fontName);
+	auto object = CreateTextObject(text, fontSize, TextComponent::Anchor::kCenter, fontName);
 	object->GetComponent<TextComponent>()->SetColor(color);
 	return object;
 }
@@ -101,6 +101,6 @@ inline void DrawRotatedColorSprite(
 	sprite->Draw();
 }
 
-} // namespace SceneUiUtility
+} // namespace sceneUiUtility
 
 } // namespace SVEngine

@@ -1,5 +1,5 @@
 #pragma once
-#include "struct.h"
+#include "RenderTypes.h"
 #include <map>
 #include <memory>
 #include <string>

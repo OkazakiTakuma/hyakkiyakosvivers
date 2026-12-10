@@ -1,14 +1,15 @@
 #pragma once
 
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 
 #include <array>
 
-namespace ShopCatalog {
-inline constexpr int kCharacterUpgradeCount = 5;
-inline constexpr int kDivineBlessingCount = 3;
-inline constexpr int kUpgradeCount = kCharacterUpgradeCount + kDivineBlessingCount;
-} // namespace ShopCatalog
+namespace shopCatalog {
+inline constexpr int32_t kCharacterUpgradeCount = 5;
+inline constexpr int32_t kDivineBlessingCount = 3;
+inline constexpr int32_t kUpgradeCount = kCharacterUpgradeCount + kDivineBlessingCount;
+} // namespace shopCatalog
 
 /// <summary>
 /// ゲーム全体の所持金を使い、選択中のプレイヤーへ永続的な能力強化を購入するシーンです。
@@ -37,7 +38,7 @@ private:
 	void DrawPrayerDeliveryEffect(float height, float panelX);
 
 	/// <summary>現在選択されている商品の配列インデックスです。</summary>
-	int selectedIndex_ = 0;
+	int32_t selectedIndex_ = 0;
 	/// <summary>購入成功、所持金不足、最大レベルなどの通知文です。</summary>
 	std::string message_;
 	/// <summary>画面全体を塗る背景です。</summary>
@@ -49,7 +50,7 @@ private:
 	/// <summary>左側の神社情景へ重ねる案内板です。</summary>
 	std::unique_ptr<SVEngine::Sprite> shrineCaptionSprite_;
 	/// <summary>各商品をカード状に区切る背景です。</summary>
-	std::array<std::unique_ptr<SVEngine::Sprite>, ShopCatalog::kUpgradeCount> itemPanelSprites_;
+	std::array<std::unique_ptr<SVEngine::Sprite>, shopCatalog::kUpgradeCount> itemPanelSprites_;
 	/// <summary>選択中商品の詳細説明を載せる下部パネルです。</summary>
 	std::unique_ptr<SVEngine::Sprite> detailPanelSprite_;
 	/// <summary>祈りが拝殿へ向かう光跡として使う円形スプライトです。</summary>
@@ -81,7 +82,7 @@ private:
 	/// <summary>個別強化と全体強化の列見出しです。</summary>
 	std::array<std::unique_ptr<SVEngine::Entity>, 2> categoryTextObjects_;
 	/// <summary>キャラクター強化5種類と全体商品3種類を表示する行です。</summary>
-	std::array<std::unique_ptr<SVEngine::Entity>, ShopCatalog::kUpgradeCount> itemTextObjects_;
+	std::array<std::unique_ptr<SVEngine::Entity>, shopCatalog::kUpgradeCount> itemTextObjects_;
 	/// <summary>選択中商品の効果と購入内容を表示します。</summary>
 	std::unique_ptr<SVEngine::Entity> detailTextObject_;
 	/// <summary>購入結果や購入不可理由を表示します。</summary>

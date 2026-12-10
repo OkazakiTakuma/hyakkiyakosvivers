@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "PerformanceMonitor.h"
 
 #include <algorithm>
@@ -94,10 +95,10 @@ void PerformanceMonitor::UpdateCpuUsage() {
 		return;
 	}
 
-	const unsigned long long idle = FileTimeToUint64(idleTime) - FileTimeToUint64(previousIdleTime_);
-	const unsigned long long kernel = FileTimeToUint64(kernelTime) - FileTimeToUint64(previousKernelTime_);
-	const unsigned long long user = FileTimeToUint64(userTime) - FileTimeToUint64(previousUserTime_);
-	const unsigned long long total = kernel + user;
+	const uint64_t idle = FileTimeToUint64(idleTime) - FileTimeToUint64(previousIdleTime_);
+	const uint64_t kernel = FileTimeToUint64(kernelTime) - FileTimeToUint64(previousKernelTime_);
+	const uint64_t user = FileTimeToUint64(userTime) - FileTimeToUint64(previousUserTime_);
+	const uint64_t total = kernel + user;
 
 	if (total > 0) {
 		const double used = static_cast<double>(total - idle) / static_cast<double>(total) * kPercentMax;
@@ -156,7 +157,7 @@ void PerformanceMonitor::UpdateGpuUsage() {
 	isGpuUsageAvailable_.store(true, std::memory_order_relaxed);
 }
 
-unsigned long long PerformanceMonitor::FileTimeToUint64(const FILETIME& fileTime) {
+uint64_t PerformanceMonitor::FileTimeToUint64(const FILETIME& fileTime) {
 	ULARGE_INTEGER value{};
 	value.LowPart = fileTime.dwLowDateTime;
 	value.HighPart = fileTime.dwHighDateTime;

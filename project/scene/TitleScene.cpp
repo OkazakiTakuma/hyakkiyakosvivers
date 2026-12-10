@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "TitleScene.h"
 #include "AudioManager.h"
 #include "SceneManager.h"
@@ -28,7 +29,7 @@ constexpr float kExitFogBuildSeconds = 1.10f;
 constexpr const char* kUiFontName = "Yu Gothic UI";
 constexpr const char* kTitleLogoTexturePath = "Resources/2d/UI/title_logo.png";
 constexpr float kTitleLogoAspectRatio = 1774.0f / 887.0f;
-constexpr int kMenuItemCount = 3;
+constexpr int32_t kMenuItemCount = 3;
 
 float SmoothStep(float start, float end, float value) {
 	const float rate = std::clamp((value - start) / (end - start), 0.0f, 1.0f);
@@ -37,12 +38,12 @@ float SmoothStep(float start, float end, float value) {
 
 std::unique_ptr<Entity> CreateTextObject(
 	const std::string& text, float fontSize, const Vector4& color, const char* fontName = kUiFontName) {
-	return SceneUiUtility::CreateTextObject(text, fontSize, color, fontName);
+	return sceneUiUtility::CreateTextObject(text, fontSize, color, fontName);
 }
 
-using SceneUiUtility::CreateColorSprite;
-using SceneUiUtility::DrawColorSprite;
-using SceneUiUtility::DrawRotatedColorSprite;
+using sceneUiUtility::CreateColorSprite;
+using sceneUiUtility::DrawColorSprite;
+using sceneUiUtility::DrawRotatedColorSprite;
 }
 
 void TitleScene::Initialize() {
@@ -53,7 +54,7 @@ void TitleScene::Initialize() {
 	presentationTime_ = 0.0f;
 	magatamaOrbitAngle_ = 0.0f;
 	titleMikoPoseApplied_ = false;
-	titlePhase_ = TitlePhase::FadeIn;
+	titlePhase_ = TitlePhase::kFadeIn;
 	exitElapsed_ = 0.0f;
 	exitSceneName_.clear();
 	exitSceneChangeRequested_ = false;
@@ -86,8 +87,8 @@ void TitleScene::Initialize() {
 	LoadTitleModels();
 
 	// 100x100の範囲を、手前の地面まで葉が重なる密度で覆う。
-	constexpr int kGrassSide = 641;
-	constexpr int kGrassInstanceCount = kGrassSide * kGrassSide;
+	constexpr int32_t kGrassSide = 641;
+	constexpr int32_t kGrassInstanceCount = kGrassSide * kGrassSide;
 	constexpr float kSpacing = 100.0f / (kGrassSide - 1);
 	constexpr float kJitter = kSpacing * 0.4f;
 	grassInstancingModel_ = std::make_unique<GrassInstancingModel>();
@@ -97,8 +98,8 @@ void TitleScene::Initialize() {
 
 	// タイトルの地面はz=4.0、y=-1.2にあるため、少しだけ上へ配置して地面に埋まらないようにする。
 	const float offset = (kGrassSide - 1) * kSpacing * 0.5f;
-	for (int z = 0; z < kGrassSide; ++z) {
-		for (int x = 0; x < kGrassSide; ++x) {
+	for (int32_t z = 0; z < kGrassSide; ++z) {
+		for (int32_t x = 0; x < kGrassSide; ++x) {
 			const float jitterX = std::sin(x * 12.9898f + z * 78.233f) * kJitter;
 			const float jitterZ = std::sin(x * 39.3467f + z * 11.135f) * kJitter;
 			EulerTransform transform{};
@@ -109,7 +110,7 @@ void TitleScene::Initialize() {
 			};
 			transform.rotate = {
 				0.0f,
-				std::sin(x * 4.1f + z * 7.3f) * MathConstants::kPi,
+				std::sin(x * 4.1f + z * 7.3f) * mathConstants::kPi,
 				0.0f
 			};
 			const float scale = 0.65f +
@@ -162,9 +163,9 @@ void TitleScene::CreateUi() {
 	titleLogoSprite_->SetAnchorPoint({0.5f, 0.5f});
 
 	// 表示文字と基本色はここへ集約し、Draw2Dでは配置と選択状態だけを更新する。
-	startTextObject_ = SceneUiUtility::CreateHeadingText("討伐開始", 28.0f, {0.18f, 0.10f, 0.07f, 1.0f});
-	newGameTextObject_ = SceneUiUtility::CreateHeadingText("初めから", 28.0f, {0.18f, 0.10f, 0.07f, 1.0f});
-	shopTextObject_ = SceneUiUtility::CreateHeadingText("奉納", 28.0f, {0.18f, 0.10f, 0.07f, 1.0f});
+	startTextObject_ = sceneUiUtility::CreateHeadingText("討伐開始", 28.0f, {0.18f, 0.10f, 0.07f, 1.0f});
+	newGameTextObject_ = sceneUiUtility::CreateHeadingText("初めから", 28.0f, {0.18f, 0.10f, 0.07f, 1.0f});
+	shopTextObject_ = sceneUiUtility::CreateHeadingText("奉納", 28.0f, {0.18f, 0.10f, 0.07f, 1.0f});
 	moneyTextObject_ = CreateTextObject("", 21.0f, {1.0f, 0.80f, 0.22f, 1.0f});
 	instructionTextObject_ = CreateTextObject(
 	    "W/S・上下キー・Pad上下: 選択    Space・Pad A: 決定    F1: デモ開始 / 停止", 18.0f,
@@ -183,13 +184,13 @@ void TitleScene::Update() {
 	Input* input = Input::GetInstance();
 	const float deltaTime = GameTime::GetDeltaTime();
 	pulseTime_ += deltaTime;
-	if (titlePhase_ == TitlePhase::Exit) {
+	if (titlePhase_ == TitlePhase::kExit) {
 		exitElapsed_ += deltaTime;
 		UpdateTitlePresentation();
 		UpdateExitPresentation();
 		return;
 	}
-	if (titlePhase_ != TitlePhase::Menu) {
+	if (titlePhase_ != TitlePhase::kMenu) {
 		presentationTime_ += deltaTime;
 	}
 	UpdateTitlePhase();
@@ -201,7 +202,7 @@ void TitleScene::Update() {
 			return;
 		}
 		if (input->TriggerKey(DIK_SPACE) || input->TriggerGamepadButton(XINPUT_GAMEPAD_A)) {
-			AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
+			AudioManager::GetInstance().PlayEvent(SoundEvent::kUiDecide);
 			GetSceneManager()->ResetGameProgress();
 			BeginExitTransition("STAGE_SELECT");
 		}
@@ -210,11 +211,11 @@ void TitleScene::Update() {
 
 	const bool isConfirmTriggered =
 		input->TriggerKey(DIK_SPACE) || input->TriggerGamepadButton(XINPUT_GAMEPAD_A);
-	if (titlePhase_ != TitlePhase::Menu) {
+	if (titlePhase_ != TitlePhase::kMenu) {
 		if (isConfirmTriggered) {
-			if (titlePhase_ == TitlePhase::WaitingForInput) {
-				AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
-				titlePhase_ = TitlePhase::Menu;
+			if (titlePhase_ == TitlePhase::kWaitingForInput) {
+				AudioManager::GetInstance().PlayEvent(SoundEvent::kUiDecide);
+				titlePhase_ = TitlePhase::kMenu;
 				selectedMenuIndex_ = 0;
 			} else {
 				// 導入中の決定入力は演出を最後まで飛ばし、次の入力でメニューを開けるようにする。
@@ -234,7 +235,7 @@ void TitleScene::Update() {
 	}
 	if (isConfirmTriggered) {
 		// Space / Pad A は通常の決定操作として、現在選択中の項目を実行する。
-		AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
+		AudioManager::GetInstance().PlayEvent(SoundEvent::kUiDecide);
 		if (selectedMenuIndex_ == 1) {
 			// 「初めから」は即時消去せず、もう一度明示的な決定操作を求める。
 			isResetConfirmationOpen_ = true;
@@ -280,14 +281,14 @@ void TitleScene::BeginExitTransition(const std::string& sceneName) {
 	for (Entity* enemy : exitEnemies_) {
 		exitEnemyStartScales_.push_back(enemy->GetTransform().scale);
 	}
-	titlePhase_ = TitlePhase::Exit;
+	titlePhase_ = TitlePhase::kExit;
 }
 
 void TitleScene::UpdateExitPresentation() {
 	if (exitMagatamas_.empty() || exitEnemies_.empty()) {
 		if (!exitSceneChangeRequested_ && GetSceneManager() && !exitSceneName_.empty()) {
 			exitSceneChangeRequested_ = true;
-			GetSceneManager()->ChangeScene(exitSceneName_, SceneTransitionType::FadeWhite);
+			GetSceneManager()->ChangeScene(exitSceneName_, SceneTransitionType::kFadeWhite);
 		}
 		return;
 	}
@@ -308,13 +309,13 @@ void TitleScene::UpdateExitPresentation() {
 			const float travel = SmoothStep(launchTime, hitTime, exitElapsed_);
 			const Vector3 source = position;
 			position = source + travel * (target - source);
-			position.y += std::sin(travel * MathConstants::kPi) * 0.75f;
+			position.y += std::sin(travel * mathConstants::kPi) * 0.75f;
 			break;
 		}
 		EulerTransform& transform = magatama->GetTransform();
 		const Vector3 velocity = position - transform.translate;
 		transform.translate = position;
-		if (Length(velocity) > MathConstants::kDirectionEpsilon) {
+		if (Length(velocity) > mathConstants::kDirectionEpsilon) {
 			transform.rotate.y = std::atan2(velocity.x, velocity.z);
 		}
 		transform.rotate.z += GameTime::GetDeltaTime() * 9.0f;
@@ -353,7 +354,7 @@ void TitleScene::UpdateExitPresentation() {
 		exitSceneChangeRequested_ = true;
 		const float fogTransitionDuration = fogEndTime - fogStartTime;
 		GetSceneManager()->ChangeScene(
-			exitSceneName_, SceneTransitionType::FadeWhite,
+			exitSceneName_, SceneTransitionType::kFadeWhite,
 			fogTransitionDuration, fogTransitionDuration);
 	}
 }
@@ -375,7 +376,7 @@ void TitleScene::UpdateTitlePresentation() {
 	// 約4秒ごとに短い加速の山を作り、角度を積算して位置が飛ばない周回運動にする。
 	constexpr float kOrbitAccelerationPeriod = 4.0f;
 	const float accelerationWave = (std::max)(
-		std::sin(pulseTime_ * MathConstants::kTwoPi / kOrbitAccelerationPeriod), 0.0f);
+		std::sin(pulseTime_ * mathConstants::kTwoPi / kOrbitAccelerationPeriod), 0.0f);
 	const float periodicSpeedBoost = accelerationWave * accelerationWave * accelerationWave * 3.2f;
 	const float introSpeedBoost =
 		(1.0f - SmoothStep(2.10f, 3.20f, presentationTime_)) * 2.6f;
@@ -461,10 +462,10 @@ void TitleScene::UpdateTitlePresentation() {
 					"tail", Slerp(IdentityQuaternion(), tailTarget, poseBlend));
 			}
 		}
-		if (name.starts_with("TitleMagatama") && titlePhase_ != TitlePhase::Exit) {
+		if (name.starts_with("TitleMagatama") && titlePhase_ != TitlePhase::kExit) {
 			// 勾玉は個別の角度差を持つ円運動にし、4つが同じ場所へ重ならないようにする。
-			const int index = static_cast<int>(name.back() - 'A');
-			const float phase = static_cast<float>(index) * MathConstants::kPi * 0.5f;
+			const int32_t index = static_cast<int32_t>(name.back() - 'A');
+			const float phase = static_cast<float>(index) * mathConstants::kPi * 0.5f;
 			const float expansion = SmoothStep(0.75f, 2.70f, presentationTime_);
 			const float slashBurst = 1.0f - SmoothStep(2.10f, 3.20f, presentationTime_);
 			// 尻尾のシルエットと重ならないよう、待機時の勾玉軌道を一回り外側へ広げる。
@@ -476,7 +477,7 @@ void TitleScene::UpdateTitlePresentation() {
 			transform.translate.y = 0.20f + std::sin(pulseTime_ * 1.7f + phase) * 0.16f;
 			transform.translate.z = 0.40f + std::sin(angle) * radiusZ;
 			// 軌道の接線方向へ向けると、回転していることが読み取りやすくなる。
-			transform.rotate.y = -angle + MathConstants::kPi * 0.5f;
+			transform.rotate.y = -angle + mathConstants::kPi * 0.5f;
 
 			// 勾玉を閾値以上の明るさへ寄せ、PostEffectのブルームで発光させる。
 			static const Vector4 kGlowColors[] = {
@@ -497,7 +498,7 @@ void TitleScene::UpdateTitlePresentation() {
 			TrailRendererComponent* trail = object->GetComponent<TrailRendererComponent>();
 			if (trail) {
 				trail->SetWidth(0.12f);
-				trail->SetLifeTime(titlePhase_ == TitlePhase::Menu ? 0.18f : 0.34f);
+				trail->SetLifeTime(titlePhase_ == TitlePhase::kMenu ? 0.18f : 0.34f);
 				trail->SetMinSegmentLength(0.035f);
 				trail->SetHeadColor(kGlowColors[glowColorIndex]);
 				trail->SetTailColor({kGlowColors[glowColorIndex].x * 0.35f, kGlowColors[glowColorIndex].y * 0.20f,
@@ -511,7 +512,7 @@ void TitleScene::UpdateTitlePresentation() {
 				trail->SetTailColor({kGlowColors[glowColorIndex].x * 0.35f, kGlowColors[glowColorIndex].y * 0.20f,
 					kGlowColors[glowColorIndex].z, 0.0f});
 			}
-		} else if (name.starts_with("TitleEnemy") && titlePhase_ != TitlePhase::Exit) {
+		} else if (name.starts_with("TitleEnemy") && titlePhase_ != TitlePhase::kExit) {
 			EulerTransform& transform = object->GetTransform();
 			const float phase = static_cast<float>(name.back() % 4) * 0.8f;
 			// 敵の上下基準を勾玉と同じ0.20へ合わせ、画面内で同じ高さの群れに見せる。
@@ -519,7 +520,7 @@ void TitleScene::UpdateTitlePresentation() {
 			// タイトル画面でも敵の正面を巫女へ向け、配置された全個体に視線の向きを与える。
 			Vector3 direction = playerPosition - transform.translate;
 			direction.y = 0.0f;
-			if (Length(direction) > MathConstants::kDirectionEpsilon) {
+			if (Length(direction) > mathConstants::kDirectionEpsilon) {
 				transform.rotate.y = std::atan2(direction.x, direction.z);
 			}
 		}
@@ -533,15 +534,15 @@ void TitleScene::DrawSkyBox() {
 }
 
 void TitleScene::UpdateTitlePhase() {
-	if (titlePhase_ == TitlePhase::Menu || titlePhase_ == TitlePhase::Exit) return;
+	if (titlePhase_ == TitlePhase::kMenu || titlePhase_ == TitlePhase::kExit) return;
 	if (presentationTime_ < kSlashStartSeconds) {
-		titlePhase_ = TitlePhase::FadeIn;
+		titlePhase_ = TitlePhase::kFadeIn;
 	} else if (presentationTime_ < 2.70f) {
-		titlePhase_ = TitlePhase::Slash;
+		titlePhase_ = TitlePhase::kSlash;
 	} else if (presentationTime_ < kPromptStartSeconds) {
-		titlePhase_ = TitlePhase::LogoReveal;
+		titlePhase_ = TitlePhase::kLogoReveal;
 	} else {
-		titlePhase_ = TitlePhase::WaitingForInput;
+		titlePhase_ = TitlePhase::kWaitingForInput;
 	}
 }
 
@@ -594,14 +595,14 @@ void TitleScene::Draw2D() {
 			{0.92f, 0.32f, 0.055f, logoAlpha * 0.75f});
 	}
 
-	if (titlePhase_ == TitlePhase::WaitingForInput) {
+	if (titlePhase_ == TitlePhase::kWaitingForInput) {
 		const float promptAlpha = 0.58f + 0.38f * std::sin(pulseTime_ * 2.7f);
 		versionTextObject_->GetTransform().translate = {width * 0.5f, height - 58.0f, 0.0f};
 		versionTextObject_->GetComponent<TextComponent>()->SetColor({0.92f, 0.87f, 0.76f, promptAlpha});
 		versionTextObject_->Draw2D();
 	}
 
-	if (titlePhase_ != TitlePhase::Menu) return;
+	if (titlePhase_ != TitlePhase::kMenu) return;
 
 	// 実際の描画解像度を基準に、巫女を隠さない右側へメニューを配置する。
 	const float panelWidth = (std::min)(380.0f, width - 80.0f);

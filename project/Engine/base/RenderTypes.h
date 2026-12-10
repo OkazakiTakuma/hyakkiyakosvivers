@@ -14,11 +14,11 @@ namespace SVEngine {
 
 /// <summary>オブジェクト描画時にシェーダーへ渡す座標変換行列です。</summary>
 struct TransformationMatrix {
-	Matrix4x4 WVP;
+	Matrix4x4 wvp;
 	Matrix4x4 world;
-	Matrix4x4 WorldInverseTranspose;
+	Matrix4x4 worldInverseTranspose;
 	// 同じ頂点をライト空間へ変換し、影合成パスへ渡します。
-	Matrix4x4 lightWVP;
+	Matrix4x4 lightWvp;
 };
 
 /// <summary>描画時に使用するカラー合成方式です。</summary>
@@ -54,7 +54,7 @@ struct Material {
 
 struct VertexWeightData
 {
-	float weght;
+	float weight;
 	uint32_t vertexIndex;
 };
 

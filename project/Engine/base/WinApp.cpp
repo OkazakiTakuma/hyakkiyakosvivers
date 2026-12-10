@@ -28,7 +28,7 @@ LRESULT CALLBACK WinApp::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 /// 必要なリソースを準備し、オブジェクトを初期化します。
 /// </summary>
 void WinApp::Initialize() {
-	HRESULT hr = CoInitializeEx(0, COINIT_MULTITHREADED);
+	CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
 	windowClass_.lpfnWndProc = &WinApp::WindowProc;
 	windowClass_.lpszClassName = L"CG2WindowClass";

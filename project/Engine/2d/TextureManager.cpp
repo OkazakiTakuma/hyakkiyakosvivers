@@ -6,9 +6,7 @@
 
 namespace SVEngine {
 
-using namespace StringUtility;
-
-uint32_t TextureManager::kSRVIndexTop = 1;
+using namespace stringUtility;
 
 TextureManager::RuntimeTextureHandle::RuntimeTextureHandle(RuntimeTextureHandle&& other) noexcept
 	: owner_(other.owner_), key_(std::move(other.key_)) {
@@ -47,8 +45,8 @@ void TextureManager::Initialize(DirectXCommon* dxCommon) {
 /// 共有インスタンスを取得します。
 /// </summary>
 TextureManager* TextureManager::GetInstance() {
-	static TextureManager instance;
-	return &instance;
+	static TextureManager sInstance;
+	return &sInstance;
 }
 
 /// <summary>
@@ -161,7 +159,7 @@ void TextureManager::CreateTextureFromRGBA(const std::string& key, uint32_t widt
 		return;
 	}
 	DirectX::ScratchImage image;
-	HRESULT hr = image.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, width, height, 1, 1);
+	[[maybe_unused]] HRESULT hr = image.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, width, height, 1, 1);
 	assert(SUCCEEDED(hr));
 	const DirectX::Image* destination = image.GetImage(0, 0, 0);
 	// 転送先のrowPitchを考慮し、入力ピクセルを1行ずつコピーする。

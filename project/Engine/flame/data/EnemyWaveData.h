@@ -12,10 +12,10 @@
 
 namespace SVEngine {
 
-enum class EnemyWaveMotion { Stationary, TowardPlayer, Linear, OrbitPlayer };
+enum class EnemyWaveMotion { kStationary, kTowardPlayer, kLinear, kOrbitPlayer };
 
 struct EnemyWaveMotionSettings {
-	EnemyWaveMotion type = EnemyWaveMotion::Stationary;
+	EnemyWaveMotion type = EnemyWaveMotion::kStationary;
 	float moveSeconds = 5.0f;
 	float despawnSeconds = 10.0f;
 	float directionDegrees = 0.0f;
@@ -33,7 +33,7 @@ struct EnemyWaveMember {
 using EnemyWave = std::vector<EnemyWaveMember>;
 
 inline Vector3 GetEnemyWaveLinearDirection(float degrees) {
-	const float radians = degrees * MathConstants::kDegreesToRadians;
+	const float radians = degrees * mathConstants::kDegreesToRadians;
 	return {std::sin(radians), 0.0f, std::cos(radians)};
 }
 
@@ -44,24 +44,24 @@ inline Vector3 AdvanceEnemyWaveMotion(const EnemyWaveMotionSettings& motion,
 	Vector3 next = position;
 	const float travel = speed * GameTime::kReferenceFrameRate * moveDelta;
 	switch (motion.type) {
-	case EnemyWaveMotion::Stationary:
+	case EnemyWaveMotion::kStationary:
 		break;
-	case EnemyWaveMotion::TowardPlayer:
+	case EnemyWaveMotion::kTowardPlayer:
 		if (player) {
 			Vector3 direction = *player - position;
 			direction.y = 0.0f;
 			const float distance = Length(direction);
-			if (distance > MathConstants::kDirectionEpsilon) {
+			if (distance > mathConstants::kDirectionEpsilon) {
 				next = position + ((std::min)(travel, distance) / distance) * direction;
 			}
 		}
 		break;
-	case EnemyWaveMotion::Linear:
+	case EnemyWaveMotion::kLinear:
 		next = position + travel * GetEnemyWaveLinearDirection(motion.directionDegrees);
 		break;
-	case EnemyWaveMotion::OrbitPlayer:
+	case EnemyWaveMotion::kOrbitPlayer:
 		if (player) {
-			const float angle = motion.orbitDegreesPerSecond * MathConstants::kDegreesToRadians * moveElapsed;
+			const float angle = motion.orbitDegreesPerSecond * mathConstants::kDegreesToRadians * moveElapsed;
 			next.x = player->x + initialOffset.x * std::cos(angle) + initialOffset.z * std::sin(angle);
 			next.z = player->z - initialOffset.x * std::sin(angle) + initialOffset.z * std::cos(angle);
 		}

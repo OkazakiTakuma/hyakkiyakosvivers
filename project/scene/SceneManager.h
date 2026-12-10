@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "core/AbstractSceneFactory.h"
 #include "base_scene/StageResultData.h"
 #include "data/EnemyWaveData.h"
@@ -23,18 +24,18 @@ struct PlayerStats;
 
 /// <summary>シーン切り替え時に使用する画面演出です。</summary>
 enum class SceneTransitionType {
-	None,           ///< 演出を行わず、次の更新で即時切り替えます。
-	Fade,           ///< 指定色の透明度を変化させて画面全体を覆います。
-	FadeWhite,      ///< 白で画面を覆い、霧や閃光から自然につなぎます。
-	WipeLeft,       ///< 画面左端から右方向へ覆います。
-	WipeRight,      ///< 画面右端から左方向へ覆います。
-	Curtains,       ///< 画面の左右から中央へ向けて閉じます。
-	HorizontalBars  ///< 横帯を左右交互の方向から伸ばします。
+	kNone,           ///< 演出を行わず、次の更新で即時切り替えます。
+	kFade,           ///< 指定色の透明度を変化させて画面全体を覆います。
+	kFadeWhite,      ///< 白で画面を覆い、霧や閃光から自然につなぎます。
+	kWipeLeft,       ///< 画面左端から右方向へ覆います。
+	kWipeRight,      ///< 画面右端から左方向へ覆います。
+	kCurtains,       ///< 画面の左右から中央へ向けて閉じます。
+	kHorizontalBars  ///< 横帯を左右交互の方向から伸ばします。
 };
 
 /// <summary>シーン遷移の既定値です。ChangeSceneごとに種類だけ上書きすることもできます。</summary>
 struct SceneTransitionSettings {
-	SceneTransitionType type = SceneTransitionType::Fade; ///< ChangeSceneで使用する既定パターンです。
+	SceneTransitionType type = SceneTransitionType::kFade; ///< ChangeSceneで使用する既定パターンです。
 	float outDuration = 0.35f;                            ///< 現在のシーンを覆い切るまでの秒数です。
 	float inDuration = 0.35f;                             ///< 新しいシーンを表示し切るまでの秒数です。
 	SVEngine::Vector4 color = {0.0f, 0.0f, 0.0f, 1.0f};            ///< 遷移オーバーレイのRGBA色です。
@@ -47,7 +48,7 @@ struct SceneTransitionSettings {
 class SceneManager {
 private:
 	/// <summary>Idle → Out → シーン交換 → In → Idleの順で遷移します。</summary>
-	enum class TransitionPhase { Idle, Out, In };
+	enum class TransitionPhase { kIdle, kOut, kIn };
 
 public:
 	SceneManager();
@@ -74,7 +75,7 @@ public:
 	/// <summary>現在のシーン遷移設定を取得します。</summary>
 	const SceneTransitionSettings& GetTransitionSettings() const { return transitionSettings_; }
 	/// <summary>フェードアウトまたはフェードインの途中かどうかを返します。</summary>
-	bool IsTransitioning() const { return transitionPhase_ != TransitionPhase::Idle; }
+	bool IsTransitioning() const { return transitionPhase_ != TransitionPhase::kIdle; }
 	/// <summary>現在表示中のシーン名を返します。</summary>
 	const std::string& GetCurrentSceneName() const { return currentSceneName_; }
 	bool IsDebugBattleActive() const { return currentSceneName_ == "DEBUG_BATTLE"; }
@@ -141,27 +142,27 @@ public:
 	/// <summary>最後に確定した戦績を返します。</summary>
 	const SVEngine::StageResultData& GetStageResultData() const { return stageResultData_; }
 	/// <summary>全シーンで共有する現在の所持金を返します。</summary>
-	int GetMoney() const { return gameProgress_.GetMoney(); }
+	int32_t GetMoney() const { return gameProgress_.GetMoney(); }
 	/// <summary>保存済みのゲーム進行と実行中の進行状態を初期状態へ戻します。</summary>
 	void ResetGameProgress();
 	/// <summary>獲得金を所持金へ加算し、進行データへ保存します。</summary>
-	void AddMoney(int amount);
+	void AddMoney(int32_t amount);
 	/// <summary>残高が足りる場合だけ所持金を消費し、進行データへ保存します。</summary>
-	bool SpendMoney(int amount);
+	bool SpendMoney(int32_t amount);
 	/// <summary>ショップ購入を一度だけ保存し、失敗時は残高とレベルを購入前へ戻します。</summary>
-	ShopPurchaseResult PurchaseGlobalShopUpgrade(const std::string& upgradeId, int price, int maxLevel);
+	ShopPurchaseResult PurchaseGlobalShopUpgrade(const std::string& upgradeId, int32_t price, int32_t maxLevel);
 	/// <summary>指定プレイヤーへ共通ステータス強化を適用済みのレベルを取得します。</summary>
-	int GetShopUpgradeLevelForPlayer(const std::string& playerTypeName, const std::string& upgradeId) const;
+	int32_t GetShopUpgradeLevelForPlayer(const std::string& playerTypeName, const std::string& upgradeId) const;
 	/// <summary>指定プレイヤーへ共通ステータス強化を適用済みのレベルを更新して保存します。</summary>
-	void SetShopUpgradeLevelForPlayer(const std::string& playerTypeName, const std::string& upgradeId, int level);
+	void SetShopUpgradeLevelForPlayer(const std::string& playerTypeName, const std::string& upgradeId, int32_t level);
 	/// <summary>全キャラクター共通商品の購入レベルを取得します。</summary>
-	int GetGlobalShopUpgradeLevel(const std::string& upgradeId) const;
+	int32_t GetGlobalShopUpgradeLevel(const std::string& upgradeId) const;
 	/// <summary>全キャラクター共通商品の購入レベルを更新して保存します。</summary>
-	void SetGlobalShopUpgradeLevel(const std::string& upgradeId, int level);
+	void SetGlobalShopUpgradeLevel(const std::string& upgradeId, int32_t level);
 	/// <summary>全体強化による獲得経験値の加算率を百分率で返します。</summary>
 	float GetGlobalExperienceBonusPercent() const;
 	/// <summary>全体強化倍率を適用したステージ獲得Gを返します。</summary>
-	int ApplyGlobalGoldBonus(int baseAmount) const;
+	int32_t ApplyGlobalGoldBonus(int32_t baseAmount) const;
 	/// <summary>基礎定義を変更せず、購入レベルからプレイヤーの実効能力を計算します。</summary>
 	SVEngine::PlayerStats ApplyGlobalShopStatUpgrades(const SVEngine::PlayerStats& stats) const;
 
@@ -197,7 +198,7 @@ private:
 	/// <summary>ImGuiで編集したステージ開放条件をJSONへ保存します。</summary>
 	void SaveStageUnlockConditions() const;
 	bool IsValidGameplayStageId(const std::string& stageId) const;
-	int FindGameplayStageIndex(const std::string& stageId) const;
+	int32_t FindGameplayStageIndex(const std::string& stageId) const;
 
 	std::unique_ptr<SVEngine::BaseScene> scene_ = nullptr;
 	std::unique_ptr<SVEngine::BaseScene> nextScene_ = nullptr;
@@ -223,10 +224,10 @@ private:
 	/// <summary>ゲーム画面で、現在発生中のパーティクルと使用箇所を説明します。</summary>
 	std::unique_ptr<SVEngine::Entity> demoParticleGuideTextObject_;
 	std::unique_ptr<SVEngine::Sprite> demoParticleGuideBackgroundSprite_;
-	TransitionPhase transitionPhase_ = TransitionPhase::Idle;
+	TransitionPhase transitionPhase_ = TransitionPhase::kIdle;
 	SceneTransitionSettings transitionSettings_{};
 	/// <summary>遷移開始時に確定し、途中の設定変更によるパターン切り替わりを防ぎます。</summary>
-	SceneTransitionType activeTransitionType_ = SceneTransitionType::Fade;
+	SceneTransitionType activeTransitionType_ = SceneTransitionType::kFade;
 	/// <summary>現在フェーズが開始してからの経過秒数です。</summary>
 	float transitionElapsed_ = 0.0f;
 	/// <summary>現在の切り替えに確定したフェードアウト時間です。</summary>
@@ -244,7 +245,7 @@ private:
 	std::string currentSceneName_ = "None";
 	bool audioEditorOpen_ = false;
 	std::string nextSceneName_ = "None";
-	int selectedSceneIndex_ = 0;
+	int32_t selectedSceneIndex_ = 0;
 	bool isScenePlaying_ = true;
 	bool isFrameStepRequested_ = false;
 	/// <summary>自動デモのタイマー・周回順・進行判断を所有します。</summary>
@@ -256,7 +257,7 @@ private:
 	std::vector<std::string> gameplayStageIds_ = {"default"};
 	std::string selectedGameplayStageId_ = "default";
 	std::string activeGameplayStageId_ = "default";
-	int selectedGameplayStageIndex_ = 0;
+	int32_t selectedGameplayStageIndex_ = 0;
 	std::array<char, 64> newGameplayStageIdBuffer_{};
 	std::string gameplayStageMessage_;
 	/// <summary>GamePlaySceneからResultSceneへ受け渡す戦績のスナップショットです。</summary>

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -20,9 +21,9 @@ struct StageResultData {
 	/// <summary>終了時点で有効だったステータス装備です。</summary>
 	std::vector<StageResultEquipment> statuses;
 	/// <summary>今回のゲームプレイ中にプレイヤーが倒した敵の総数です。</summary>
-	int defeatedEnemyCount = 0;
+	int32_t defeatedEnemyCount = 0;
 	/// <summary>今回のゲームプレイ中にドロップから回収した金額です。</summary>
-	int moneyEarned = 0;
+	int32_t moneyEarned = 0;
 	/// <summary>一時停止時間を除いたゲーム進行時間です。</summary>
 	float survivalTimeSeconds = 0.0f;
 	/// <summary>trueなら最終ボス撃破、falseならプレイヤー死亡による終了です。</summary>

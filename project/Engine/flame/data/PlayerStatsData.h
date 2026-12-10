@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <array>
 #include <cstddef>
 #include <string>
@@ -49,8 +50,8 @@ struct PlayerStats {
 	/// <summary>被ダメージ後に再度ダメージを受けない秒数です。</summary>
 	float damageInvincibilityDuration = 1.0f;
 	/// <summary>現在のレベルと累積経験値です。</summary>
-	int level = 1;
-	int experience = 0;
+	int32_t level = 1;
+	int32_t experience = 0;
 	/// <summary>100を等倍とする獲得経験値倍率です。</summary>
 	float experienceCorrection = 100.0f;
 	/// <summary>表示モデルとアニメーションモデル判定です。</summary>

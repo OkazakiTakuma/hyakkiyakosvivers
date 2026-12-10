@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "AudioManager.h"
 
 #include "StringUtility.h"
@@ -40,11 +41,11 @@ constexpr std::array kEvents{
 	EventDescription{"Boss.Reward", "ボス報酬取得"},
 	EventDescription{"UI.Decide", "UIの決定"}
 };
-static_assert(kEvents.size() == static_cast<size_t>(SoundEvent::Count));
+static_assert(kEvents.size() == static_cast<size_t>(SoundEvent::kCount));
 constexpr const char* kBusNames[] = {"BGM", "SE", "UI"};
 
 bool IsAudioFile(const fs::path& path) {
-	std::string extension = StringUtility::PathToUtf8(path.extension());
+	std::string extension = stringUtility::PathToUtf8(path.extension());
 	std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char ch) {
 		return static_cast<char>(std::tolower(ch));
 	});
@@ -62,14 +63,14 @@ bool IsAssetPath(const fs::path& path) {
 }
 
 AudioManager& AudioManager::GetInstance() {
-	static AudioManager instance;
-	return instance;
+	static AudioManager sInstance;
+	return sInstance;
 }
 
 void AudioManager::Initialize() {
 	initialized_ = audio_.Initialize();
 	settings_ = {};
-	settings_.events[static_cast<size_t>(SoundEvent::UiDecide)].bus = Bus::Ui;
+	settings_.events[static_cast<size_t>(SoundEvent::kUiDecide)].bus = Bus::kUi;
 	settingsReadable_ = LoadSettings();
 	draft_ = settings_;
 	dirty_ = false;
@@ -202,7 +203,7 @@ std::unique_ptr<AudioManager::Playback> AudioManager::Start(
 	if (cache && found != effectCache_.end()) {
 		sound = found->second;
 	} else {
-		if (IsAssetPath(StringUtility::Utf8ToPath(path))) {
+		if (IsAssetPath(stringUtility::Utf8ToPath(path))) {
 			sound = std::make_shared<SoundData>();
 			if (!audio_.LoadWave(path, *sound)) {
 				sound.reset();
@@ -237,8 +238,8 @@ void AudioManager::EnterScene(const std::string& layoutPath) {
 void AudioManager::ApplyScene(bool restart) {
 	const auto found = settings_.scenes.find(scenePath_);
 	const SceneAudio scene = found != settings_.scenes.end() ? found->second : SceneAudio{};
-	SetTrack(bgm_, scene.bgm, Bus::Bgm, restart);
-	SetTrack(ambience_, scene.ambience, Bus::Se, restart);
+	SetTrack(bgm_, scene.bgm, Bus::kBgm, restart);
+	SetTrack(ambience_, scene.ambience, Bus::kSe, restart);
 }
 
 void AudioManager::SetTrack(TrackState& state, const Track& track, Bus bus, bool restart) {
@@ -284,8 +285,8 @@ void AudioManager::UpdateTrack(TrackState& state, Bus bus, float seconds) {
 
 void AudioManager::Update(float seconds) {
 	for (auto& cooldown : cooldowns_) cooldown = (std::max)(cooldown - seconds, 0.0f);
-	UpdateTrack(bgm_, Bus::Bgm, seconds);
-	UpdateTrack(ambience_, Bus::Se, seconds);
+	UpdateTrack(bgm_, Bus::kBgm, seconds);
+	UpdateTrack(ambience_, Bus::kSe, seconds);
 	if (preview_ && preview_->IsFinished()) preview_.reset();
 	std::erase_if(effects_, [](const auto& effect) { return effect->IsFinished(); });
 	for (const auto& effect : effects_) {
@@ -329,7 +330,7 @@ void AudioManager::RefreshAssets() {
 	for (fs::recursive_directory_iterator it(kAudioRoot, fs::directory_options::skip_permission_denied, error), end;
 	     !error && it != end; it.increment(error)) {
 		if (IsAssetPath(it->path())) {
-			assets_.push_back(StringUtility::PathToUtf8(it->path()));
+			assets_.push_back(stringUtility::PathToUtf8(it->path()));
 		}
 	}
 	std::sort(assets_.begin(), assets_.end());
@@ -402,7 +403,7 @@ void AudioManager::DrawEditor(bool* open) {
 			if (scenePath_.empty()) {
 				ImGui::TextUnformatted("シーンを選択してください。");
 			} else {
-				ImGui::TextWrapped("%s", StringUtility::PathToUtf8(StringUtility::Utf8ToPath(scenePath_).filename()).c_str());
+				ImGui::TextWrapped("%s", stringUtility::PathToUtf8(stringUtility::Utf8ToPath(scenePath_).filename()).c_str());
 				auto& scene = draft_.scenes[scenePath_];
 				const auto drawTrack = [&](const char* title, Track& track, Bus bus) {
 					ImGui::PushID(title);
@@ -416,8 +417,8 @@ void AudioManager::DrawEditor(bool* open) {
 					dirty_ |= ImGui::SliderFloat("フェードアウト", &track.fadeOut, 0.0f, 10.0f, "%.2f 秒", kClampSlider);
 					ImGui::PopID();
 				};
-				drawTrack("BGM", scene.bgm, Bus::Bgm);
-				drawTrack("環境音", scene.ambience, Bus::Se);
+				drawTrack("BGM", scene.bgm, Bus::kBgm);
+				drawTrack("環境音", scene.ambience, Bus::kSe);
 				if (initialized_ && (bgm_.loadFailed || ambience_.loadFailed)) {
 					ImGui::TextWrapped("保存済みのBGMまたは環境音を再生できません。音声ファイルを確認してください。");
 				}
@@ -430,7 +431,7 @@ void AudioManager::DrawEditor(bool* open) {
 				if (ImGui::CollapsingHeader(kEvents[i].label)) {
 					auto& event = draft_.events[i];
 					for (size_t clipIndex = 0; clipIndex < event.clips.size();) {
-						ImGui::PushID(static_cast<int>(clipIndex));
+						ImGui::PushID(static_cast<int32_t>(clipIndex));
 						auto& clip = event.clips[clipIndex];
 						dirty_ |= SelectClip("##clip", clip);
 						ImGui::SameLine();
@@ -451,7 +452,7 @@ void AudioManager::DrawEditor(bool* open) {
 						event.clips.push_back(std::move(newClip));
 						dirty_ = true;
 					}
-					int bus = static_cast<int>(event.bus);
+					int32_t bus = static_cast<int32_t>(event.bus);
 					if (ImGui::Combo("カテゴリ", &bus, kBusNames, IM_ARRAYSIZE(kBusNames))) {
 						event.bus = static_cast<Bus>(bus);
 						dirty_ = true;

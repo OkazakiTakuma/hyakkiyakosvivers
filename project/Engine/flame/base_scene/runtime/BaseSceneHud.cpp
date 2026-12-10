@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "AudioManager.h"
 #include "base_scene/runtime/GameplayHud.h"
@@ -26,6 +27,8 @@
 #include <algorithm>
 
 namespace SVEngine {
+
+using namespace baseSceneRuntimeDetails;
 
 PlayerComponent* BaseScene::FindActivePlayer() const {
 	for (const auto& object : sceneObjects_) {
@@ -76,7 +79,7 @@ void GameplayHud::Reset() {
 	isPlayerSlotHudVisible_ = false;
 }
 
-void GameplayHud::Update(PlayerComponent* player, bool showChallengeMoney, int challengeMoney) {
+void GameplayHud::Update(PlayerComponent* player, bool showChallengeMoney, int32_t challengeMoney) {
 	UpdatePlayerHealth(player);
 	UpdateChallengeMoney(showChallengeMoney, challengeMoney);
 	UpdatePlayerExperience(player);
@@ -146,7 +149,7 @@ void GameplayHud::UpdatePlayerHealth(PlayerComponent* player) {
 	playerHealthBarFill_->Update();
 }
 
-void GameplayHud::UpdateChallengeMoney(bool visible, int challengeMoney) {
+void GameplayHud::UpdateChallengeMoney(bool visible, int32_t challengeMoney) {
 	// GAMEPLAY以外のプレイヤー編集画面などには、ステージ戦績HUDを表示しない。
 	isChallengeMoneyHudVisible_ = visible;
 	if (!isChallengeMoneyHudVisible_) return;
@@ -156,7 +159,7 @@ void GameplayHud::UpdateChallengeMoney(bool visible, int challengeMoney) {
 		challengeMoneyTextObject_ = std::make_unique<Entity>();
 		TextComponent* text = challengeMoneyTextObject_->AddComponent<TextComponent>();
 		text->SetFontSize(26.0f);
-		text->SetAnchor(TextComponent::Anchor::TopLeft);
+		text->SetAnchor(TextComponent::Anchor::kTopLeft);
 		text->SetColor({1.0f, 0.82f, 0.18f, 1.0f});
 	}
 
@@ -194,17 +197,17 @@ void GameplayHud::UpdatePlayerExperience(PlayerComponent* player) {
 		playerExperienceTextObject_ = std::make_unique<Entity>();
 		TextComponent* text = playerExperienceTextObject_->AddComponent<TextComponent>();
 		text->SetFontSize(17.0f);
-		text->SetAnchor(TextComponent::Anchor::BottomCenter);
+		text->SetAnchor(TextComponent::Anchor::kBottomCenter);
 		text->SetColor({0.92f, 0.96f, 1.0f, 1.0f});
 	}
 
 	const PlayerStats& stats = player->GetBaseStats();
-	const int level = (std::max)(1, stats.level);
+	const int32_t level = (std::max)(1, stats.level);
 	// experienceはゲーム全体の累積値なので、現在レベルの開始値を引いてレベル内の進捗へ変換する。
-	const int previousLevelExperience = level > 1 ? PlayerComponent::GetRequiredExperienceForNextLevel(level - 1) : 0;
-	const int nextLevelExperience = PlayerComponent::GetRequiredExperienceForNextLevel(level);
-	const long long requiredExperience = (std::max)(1LL, static_cast<long long>(nextLevelExperience) - previousLevelExperience);
-	const long long currentExperience = (std::max)(0LL, static_cast<long long>(stats.experience) - previousLevelExperience);
+	const int32_t previousLevelExperience = level > 1 ? PlayerComponent::GetRequiredExperienceForNextLevel(level - 1) : 0;
+	const int32_t nextLevelExperience = PlayerComponent::GetRequiredExperienceForNextLevel(level);
+	const int64_t requiredExperience = (std::max)(1LL, static_cast<int64_t>(nextLevelExperience) - previousLevelExperience);
+	const int64_t currentExperience = (std::max)(0LL, static_cast<int64_t>(stats.experience) - previousLevelExperience);
 	playerExperienceRate_ = static_cast<float>(currentExperience) / static_cast<float>(requiredExperience);
 	playerExperienceRate_ = (std::max)(0.0f, (std::min)(1.0f, playerExperienceRate_));
 
@@ -268,7 +271,7 @@ void GameplayHud::UpdatePlayerSlots(PlayerComponent* player) {
 		TextComponent* text = object->AddComponent<TextComponent>();
 		text->SetText(label);
 		text->SetFontSize(15.0f);
-		text->SetAnchor(TextComponent::Anchor::CenterRight);
+		text->SetAnchor(TextComponent::Anchor::kCenterRight);
 		text->SetColor({1.0f, 1.0f, 1.0f, 0.9f});
 		return object;
 	};
@@ -276,7 +279,7 @@ void GameplayHud::UpdatePlayerSlots(PlayerComponent* player) {
 		auto object = std::make_unique<Entity>();
 		TextComponent* text = object->AddComponent<TextComponent>();
 		text->SetFontSize(12.0f);
-		text->SetAnchor(TextComponent::Anchor::Center);
+		text->SetAnchor(TextComponent::Anchor::kCenter);
 		text->SetColor({1.0f, 1.0f, 1.0f, 1.0f});
 		return object;
 	};
@@ -356,7 +359,7 @@ void GameplayHud::UpdatePlayerSlots(PlayerComponent* player) {
 		playerAttackSlotLevelVisible_[index] = hasAttack;
 		playerStatusSlotLevelVisible_[index] = hasStatus;
 		if (hasAttack) {
-			const std::string levelText = PlayerAttackLevel::IsSuper(attackSlot.attackLevel)
+			const std::string levelText = playerAttackLevel::IsSuper(attackSlot.attackLevel)
 			    ? "SUPER"
 			    : "Lv." + attackSlot.attackLevel;
 			updateLevel(playerAttackSlotLevelBackgroundSprites_[index].get(),
@@ -377,9 +380,9 @@ void GameplayHud::UpdatePlayerSlots(PlayerComponent* player) {
 				const PlayerAttackStats attackStats = LoadPlayerAttackStats(attackSlot.attackName);
 				playerAttackSlotTexturePaths_[index] = attackStats.choiceTextureFilePath;
 				// 通常Lv1～5は攻撃共通画像、Superだけはレベル専用画像を使用する。
-				if (PlayerAttackLevel::IsSuper(attackSlot.attackLevel)) {
+				if (playerAttackLevel::IsSuper(attackSlot.attackLevel)) {
 					for (const PlayerAttackLevelStats& levelStats : attackStats.levels) {
-						if (PlayerAttackLevel::IsSuper(levelStats.level)) {
+						if (playerAttackLevel::IsSuper(levelStats.level)) {
 							playerAttackSlotTexturePaths_[index] = levelStats.choiceTextureFilePath;
 							break;
 						}
@@ -411,8 +414,8 @@ void GameplayHud::UpdatePlayerSlots(PlayerComponent* player) {
 			sprite->Update();
 		};
 		// 未設定または存在しない画像は描画せず、背景だけでスロット状態を示す。
-		playerAttackSlotIconVisible_[index] = hasAttack && !attackTexture.empty() && std::filesystem::exists(StringUtility::Utf8ToPath(attackTexture));
-		playerStatusSlotIconVisible_[index] = hasStatus && !statusTexture.empty() && std::filesystem::exists(StringUtility::Utf8ToPath(statusTexture));
+		playerAttackSlotIconVisible_[index] = hasAttack && !attackTexture.empty() && std::filesystem::exists(stringUtility::Utf8ToPath(attackTexture));
+		playerStatusSlotIconVisible_[index] = hasStatus && !statusTexture.empty() && std::filesystem::exists(stringUtility::Utf8ToPath(statusTexture));
 		if (playerAttackSlotIconVisible_[index]) updateIcon(playerAttackSlotIconSprites_[index].get(), attackY, attackTexture, attackSlot.enabled);
 		if (playerStatusSlotIconVisible_[index]) updateIcon(playerStatusSlotIconSprites_[index].get(), statusY, statusTexture, statusSlot.enabled);
 	}
@@ -446,20 +449,20 @@ void GameplayHud::DrawPlayerSlots() {
 
 void BaseScene::UpdateLevelUpSelection() {
 	Input* input = Input::GetInstance();
-	if (gameplaySession_.GetMode() == GameplayMode::BossRewardPresentation) return;
+	if (gameplaySession_.GetMode() == GameplayMode::kBossRewardPresentation) return;
 	if (IsLevelUpSelectionActive()) {
 		if (levelUpChoices_.empty()) {
-			SetGameplayMode(GameplayMode::Playing);
+			SetGameplayMode(GameplayMode::kPlaying);
 			levelUpPlayer_ = nullptr;
 			return;
 		}
 		if (input->TriggerKey(DIK_A) || input->TriggerGamepadLeft()) {
-			selectedLevelUpChoiceIndex_ = (selectedLevelUpChoiceIndex_ + static_cast<int>(levelUpChoices_.size()) - 1) % static_cast<int>(levelUpChoices_.size());
+			selectedLevelUpChoiceIndex_ = (selectedLevelUpChoiceIndex_ + static_cast<int32_t>(levelUpChoices_.size()) - 1) % static_cast<int32_t>(levelUpChoices_.size());
 		}
 		if (input->TriggerKey(DIK_D) || input->TriggerGamepadRight()) {
-			selectedLevelUpChoiceIndex_ = (selectedLevelUpChoiceIndex_ + 1) % static_cast<int>(levelUpChoices_.size());
+			selectedLevelUpChoiceIndex_ = (selectedLevelUpChoiceIndex_ + 1) % static_cast<int32_t>(levelUpChoices_.size());
 		}
-		if (gameplaySession_.GetMode() != GameplayMode::BossReward &&
+		if (gameplaySession_.GetMode() != GameplayMode::kBossReward &&
 		    (input->TriggerKey(DIK_R) || input->TriggerGamepadButton(XINPUT_GAMEPAD_Y))) {
 			RerollLevelUpChoices();
 		}
@@ -481,7 +484,7 @@ void BaseScene::UpdateLevelUpSelection() {
 		levelUpPlayer_ = player;
 		levelUpRerollUsed_ = false;
 		if (BuildLevelUpChoices(player)) {
-			SetGameplayMode(GameplayMode::LevelUpSelection);
+			SetGameplayMode(GameplayMode::kLevelUpSelection);
 		} else {
 			levelUpPlayer_ = nullptr;
 		}
@@ -490,7 +493,7 @@ void BaseScene::UpdateLevelUpSelection() {
 }
 
 void BaseScene::UpdateBossRewardPresentation() {
-	if (gameplaySession_.GetMode() != GameplayMode::BossRewardPresentation) return;
+	if (gameplaySession_.GetMode() != GameplayMode::kBossRewardPresentation) return;
 	// GameTimeは演出中停止しているため、UI専用の固定刻みで進行させる。
 	bossRewardPresentationTimer_ += 1.0f / GameTime::kReferenceFrameRate;
 	const float revealEnd = 1.35f + 0.20f * static_cast<float>(bossRewardResults_.size());
@@ -500,7 +503,7 @@ void BaseScene::UpdateBossRewardPresentation() {
 	if (!input->TriggerKey(DIK_SPACE) && !input->TriggerGamepadButton(XINPUT_GAMEPAD_A)) return;
 
 	bossRewardResults_.clear();
-	SetGameplayMode(GameplayMode::Playing);
+	SetGameplayMode(GameplayMode::kPlaying);
 	if (!ShowNextBossAcquisitionOffer()) bossAcquisitionPlayer_ = nullptr;
 }
 
@@ -515,8 +518,8 @@ bool BaseScene::BuildLevelUpChoices(PlayerComponent* player) {
 	std::vector<std::string> equippedAttacks;
 	std::vector<std::string> equippedStatuses;
 	const auto otherPlayerInitialAttacks = GetOtherPlayerInitialAttacks(*player);
-	int emptyAttackSlot = -1;
-	int emptyStatusSlot = -1;
+	int32_t emptyAttackSlot = -1;
+	int32_t emptyStatusSlot = -1;
 	// 選択後のレベルに設定された文章を優先し、空欄なら従来の自動説明へ戻す。
 	auto getAttackDescription = [](const std::string& attackName, const std::string& targetLevel, const std::string& fallback) {
 		const PlayerAttackStats attackStats = LoadPlayerAttackStats(attackName);
@@ -527,9 +530,9 @@ bool BaseScene::BuildLevelUpChoices(PlayerComponent* player) {
 		}
 		return fallback;
 	};
-	auto getStatusDescription = [](const std::string& statusName, int targetLevelIndex, const std::string& fallback) {
+	auto getStatusDescription = [](const std::string& statusName, int32_t targetLevelIndex, const std::string& fallback) {
 		const PlayerStatusItemStats statusStats = LoadPlayerStatusItemStats(statusName);
-		if (targetLevelIndex >= 0 && targetLevelIndex < static_cast<int>(statusStats.levelDescriptions.size()) &&
+		if (targetLevelIndex >= 0 && targetLevelIndex < static_cast<int32_t>(statusStats.levelDescriptions.size()) &&
 		    !statusStats.levelDescriptions[targetLevelIndex].empty()) {
 			return statusStats.levelDescriptions[targetLevelIndex];
 		}
@@ -538,7 +541,7 @@ bool BaseScene::BuildLevelUpChoices(PlayerComponent* player) {
 	// 攻撃画像は通常Lv1～5で共通、Superだけレベル設定内の専用画像を参照する。
 	auto getAttackTexture = [](const std::string& attackName, const std::string& targetLevel) {
 		const PlayerAttackStats attackStats = LoadPlayerAttackStats(attackName);
-		if (!PlayerAttackLevel::IsSuper(targetLevel)) {
+		if (!playerAttackLevel::IsSuper(targetLevel)) {
 			return attackStats.choiceTextureFilePath;
 		}
 		for (const PlayerAttackLevelStats& levelStats : attackStats.levels) {
@@ -549,33 +552,33 @@ bool BaseScene::BuildLevelUpChoices(PlayerComponent* player) {
 		return std::string{};
 	};
 	// ステータスは取得・強化後のレベル番号に対応する画像を参照する。
-	auto getStatusTexture = [](const std::string& statusName, int targetLevelIndex) {
+	auto getStatusTexture = [](const std::string& statusName, int32_t targetLevelIndex) {
 		const PlayerStatusItemStats statusStats = LoadPlayerStatusItemStats(statusName);
-		if (targetLevelIndex >= 0 && targetLevelIndex < static_cast<int>(statusStats.levelTextureFilePaths.size())) {
+		if (targetLevelIndex >= 0 && targetLevelIndex < static_cast<int32_t>(statusStats.levelTextureFilePaths.size())) {
 			return statusStats.levelTextureFilePaths[targetLevelIndex];
 		}
 		return std::string{};
 	};
 
-	for (int index = 0; index < static_cast<int>(stats.attackSlots.size()); ++index) {
+	for (int32_t index = 0; index < static_cast<int32_t>(stats.attackSlots.size()); ++index) {
 		const PlayerAttackSlot& slot = stats.attackSlots[index];
 		if (slot.attackName.empty()) {
 			if (emptyAttackSlot < 0) emptyAttackSlot = index;
 			continue;
 		}
 		equippedAttacks.push_back(slot.attackName);
-		const int level = std::atoi(slot.attackLevel.c_str());
-		if (!PlayerAttackLevel::IsSuper(slot.attackLevel) &&
-		    level >= PlayerAttackLevel::kMinNormalLevel && level < PlayerAttackLevel::kMaxNormalLevel) {
+		const int32_t level = std::atoi(slot.attackLevel.c_str());
+		if (!playerAttackLevel::IsSuper(slot.attackLevel) &&
+		    level >= playerAttackLevel::kMinNormalLevel && level < playerAttackLevel::kMaxNormalLevel) {
 			const std::string targetLevel = std::to_string(level + 1);
 			const std::string fallback = "Attack level " + slot.attackLevel + " -> " + targetLevel;
 			const PlayerAttackStats attackStats = LoadPlayerAttackStats(slot.attackName);
-			candidates.push_back({LevelUpChoiceType::AttackLevelUp, slot.attackName, attackStats.GetDisplayName(), getAttackDescription(slot.attackName, targetLevel, fallback), index, getAttackTexture(slot.attackName, targetLevel)});
+			candidates.push_back({LevelUpChoiceType::kAttackLevelUp, slot.attackName, attackStats.GetDisplayName(), getAttackDescription(slot.attackName, targetLevel, fallback), index, getAttackTexture(slot.attackName, targetLevel)});
 		}
 		if (slot.attackLevel == "5") {
 			const PlayerAttackStats attackStats = LoadPlayerAttackStats(slot.attackName);
 			bool conditionMet = !attackStats.superConditionStatusName.empty();
-			const int requiredLevel = (std::max)(1, std::atoi(attackStats.superConditionStatusLevel.c_str()));
+			const int32_t requiredLevel = (std::max)(1, std::atoi(attackStats.superConditionStatusLevel.c_str()));
 			if (conditionMet) {
 				conditionMet = false;
 				for (const PlayerStatusSlot& statusSlot : stats.statusSlots) {
@@ -586,24 +589,24 @@ bool BaseScene::BuildLevelUpChoices(PlayerComponent* player) {
 				}
 			}
 			if (conditionMet) {
-				candidates.push_back({LevelUpChoiceType::AttackSuper, slot.attackName, attackStats.GetDisplayName(true), getAttackDescription(slot.attackName, "super", "Promote attack level 5 -> super"), index, getAttackTexture(slot.attackName, "super")});
+				candidates.push_back({LevelUpChoiceType::kAttackSuper, slot.attackName, attackStats.GetDisplayName(true), getAttackDescription(slot.attackName, "super", "Promote attack level 5 -> super"), index, getAttackTexture(slot.attackName, "super")});
 			}
 		}
 	}
 
-	for (int index = 0; index < static_cast<int>(stats.statusSlots.size()); ++index) {
+	for (int32_t index = 0; index < static_cast<int32_t>(stats.statusSlots.size()); ++index) {
 		const PlayerStatusSlot& slot = stats.statusSlots[index];
 		if (slot.statusName.empty()) {
 			if (emptyStatusSlot < 0) emptyStatusSlot = index;
 			continue;
 		}
 		equippedStatuses.push_back(slot.statusName);
-		const int level = std::atoi(slot.level.c_str());
+		const int32_t level = std::atoi(slot.level.c_str());
 		if (level >= PlayerStatusItemStats::kFirstLevel && level < PlayerStatusItemStats::kMaxLevel) {
 			const std::string targetLevel = std::to_string(level + 1);
 			const std::string fallback = "Status level " + slot.level + " -> " + targetLevel;
 			const PlayerStatusItemStats statusStats = LoadPlayerStatusItemStats(slot.statusName);
-			candidates.push_back({LevelUpChoiceType::StatusLevelUp, slot.statusName, statusStats.GetDisplayName(), getStatusDescription(slot.statusName, level, fallback), index, getStatusTexture(slot.statusName, level)});
+			candidates.push_back({LevelUpChoiceType::kStatusLevelUp, slot.statusName, statusStats.GetDisplayName(), getStatusDescription(slot.statusName, level, fallback), index, getStatusTexture(slot.statusName, level)});
 		}
 	}
 
@@ -613,7 +616,7 @@ bool BaseScene::BuildLevelUpChoices(PlayerComponent* player) {
 			if (std::find(equippedAttacks.begin(), equippedAttacks.end(), attackName) == equippedAttacks.end() &&
 			    !otherPlayerInitialAttacks.contains(attackName)) {
 				const PlayerAttackStats attackStats = LoadPlayerAttackStats(attackName);
-				candidates.push_back({LevelUpChoiceType::NewAttack, attackName, attackStats.GetDisplayName(), getAttackDescription(attackName, "1", "Add a new attack at level 1"), emptyAttackSlot, getAttackTexture(attackName, "1")});
+				candidates.push_back({LevelUpChoiceType::kNewAttack, attackName, attackStats.GetDisplayName(), getAttackDescription(attackName, "1", "Add a new attack at level 1"), emptyAttackSlot, getAttackTexture(attackName, "1")});
 			}
 		}
 	}
@@ -621,7 +624,7 @@ bool BaseScene::BuildLevelUpChoices(PlayerComponent* player) {
 		for (const std::string& statusName : LoadPlayerStatusItemNames()) {
 			if (std::find(equippedStatuses.begin(), equippedStatuses.end(), statusName) == equippedStatuses.end()) {
 				const PlayerStatusItemStats statusStats = LoadPlayerStatusItemStats(statusName);
-				candidates.push_back({LevelUpChoiceType::NewStatus, statusName, statusStats.GetDisplayName(), getStatusDescription(statusName, 0, "Add a new status at level 1"), emptyStatusSlot, getStatusTexture(statusName, 0)});
+				candidates.push_back({LevelUpChoiceType::kNewStatus, statusName, statusStats.GetDisplayName(), getStatusDescription(statusName, 0, "Add a new status at level 1"), emptyStatusSlot, getStatusTexture(statusName, 0)});
 			}
 		}
 	}
@@ -632,16 +635,16 @@ bool BaseScene::BuildLevelUpChoices(PlayerComponent* player) {
 	static std::mt19937 randomEngine(std::random_device{}());
 	std::shuffle(candidates.begin(), candidates.end(), randomEngine);
 	auto isEquippedUpgrade = [](const LevelUpChoice& choice) {
-		return choice.type == LevelUpChoiceType::AttackLevelUp ||
-		       choice.type == LevelUpChoiceType::AttackSuper ||
-		       choice.type == LevelUpChoiceType::StatusLevelUp;
+		return choice.type == LevelUpChoiceType::kAttackLevelUp ||
+		       choice.type == LevelUpChoiceType::kAttackSuper ||
+		       choice.type == LevelUpChoiceType::kStatusLevelUp;
 	};
 	const auto equippedUpgrade = std::find_if(candidates.begin(), candidates.end(), isEquippedUpgrade);
 	if (candidates.size() > 3 && equippedUpgrade >= candidates.begin() + 3 && equippedUpgrade != candidates.end()) {
-		std::uniform_int_distribution<int> selectionSlotDistribution(0, 2);
+		std::uniform_int_distribution<int32_t> selectionSlotDistribution(0, 2);
 		std::iter_swap(candidates.begin() + selectionSlotDistribution(randomEngine), equippedUpgrade);
 	}
-	for (int index = 0; index < 3; ++index) {
+	for (int32_t index = 0; index < 3; ++index) {
 		levelUpChoices_.push_back(candidates[index % candidates.size()]);
 		PopulateCorrespondingOwnedIcons(levelUpChoices_.back(), stats);
 	}
@@ -650,11 +653,11 @@ bool BaseScene::BuildLevelUpChoices(PlayerComponent* player) {
 
 void BaseScene::PopulateCorrespondingOwnedIcons(LevelUpChoice& choice, const PlayerStats& stats) const {
 	choice.correspondingOwnedTextureFilePaths.clear();
-	if (choice.type == LevelUpChoiceType::Decline) return;
+	if (choice.type == LevelUpChoiceType::kDecline) return;
 
 	auto addTextureIfAvailable = [&choice](const std::string& textureFilePath) {
 		if (textureFilePath.empty() ||
-		    !std::filesystem::exists(StringUtility::Utf8ToPath(textureFilePath)) ||
+		    !std::filesystem::exists(stringUtility::Utf8ToPath(textureFilePath)) ||
 		    std::find(choice.correspondingOwnedTextureFilePaths.begin(),
 		              choice.correspondingOwnedTextureFilePaths.end(), textureFilePath) !=
 		        choice.correspondingOwnedTextureFilePaths.end()) {
@@ -663,17 +666,17 @@ void BaseScene::PopulateCorrespondingOwnedIcons(LevelUpChoice& choice, const Pla
 		choice.correspondingOwnedTextureFilePaths.push_back(textureFilePath);
 	};
 
-	const bool attackChoice = choice.type == LevelUpChoiceType::AttackLevelUp ||
-	                          choice.type == LevelUpChoiceType::AttackSuper ||
-	                          choice.type == LevelUpChoiceType::NewAttack;
+	const bool attackChoice = choice.type == LevelUpChoiceType::kAttackLevelUp ||
+	                          choice.type == LevelUpChoiceType::kAttackSuper ||
+	                          choice.type == LevelUpChoiceType::kNewAttack;
 	if (attackChoice) {
 		const PlayerAttackStats attackStats = LoadPlayerAttackStats(choice.name);
 		if (attackStats.superConditionStatusName.empty()) return;
 		for (const PlayerStatusSlot& slot : stats.statusSlots) {
 			if (!slot.enabled || slot.statusName != attackStats.superConditionStatusName) continue;
 			const PlayerStatusItemStats statusStats = LoadPlayerStatusItemStats(slot.statusName);
-			const int levelIndex = std::clamp(std::atoi(slot.level.c_str()) - 1, 0,
-			    static_cast<int>(statusStats.levelTextureFilePaths.size()) - 1);
+			const int32_t levelIndex = std::clamp(std::atoi(slot.level.c_str()) - 1, 0,
+			    static_cast<int32_t>(statusStats.levelTextureFilePaths.size()) - 1);
 			addTextureIfAvailable(statusStats.levelTextureFilePaths[levelIndex]);
 			return;
 		}
@@ -686,9 +689,9 @@ void BaseScene::PopulateCorrespondingOwnedIcons(LevelUpChoice& choice, const Pla
 		const PlayerAttackStats attackStats = LoadPlayerAttackStats(slot.attackName);
 		if (attackStats.superConditionStatusName != choice.name) continue;
 		std::string textureFilePath = attackStats.choiceTextureFilePath;
-		if (PlayerAttackLevel::IsSuper(slot.attackLevel)) {
+		if (playerAttackLevel::IsSuper(slot.attackLevel)) {
 			for (const PlayerAttackLevelStats& levelStats : attackStats.levels) {
-				if (PlayerAttackLevel::IsSuper(levelStats.level)) {
+				if (playerAttackLevel::IsSuper(levelStats.level)) {
 					textureFilePath = levelStats.choiceTextureFilePath;
 					break;
 				}
@@ -699,7 +702,7 @@ void BaseScene::PopulateCorrespondingOwnedIcons(LevelUpChoice& choice, const Pla
 }
 
 void BaseScene::RerollLevelUpChoices() {
-	if (!sceneManager_ || !levelUpPlayer_ || gameplaySession_.GetMode() == GameplayMode::BossReward || levelUpRerollUsed_ ||
+	if (!sceneManager_ || !levelUpPlayer_ || gameplaySession_.GetMode() == GameplayMode::kBossReward || levelUpRerollUsed_ ||
 	    sceneManager_->GetGlobalShopUpgradeLevel("level_up_reroll") <= 0 || levelUpChoices_.empty()) {
 		return;
 	}
@@ -709,7 +712,7 @@ void BaseScene::RerollLevelUpChoices() {
 		std::vector<std::string> keys;
 		keys.reserve(choices.size());
 		for (const LevelUpChoice& choice : choices) {
-			keys.push_back(std::to_string(static_cast<int>(choice.type)) + ":" + choice.name + ":" +
+			keys.push_back(std::to_string(static_cast<int32_t>(choice.type)) + ":" + choice.name + ":" +
 			               std::to_string(choice.slotIndex));
 		}
 		std::sort(keys.begin(), keys.end());
@@ -718,7 +721,7 @@ void BaseScene::RerollLevelUpChoices() {
 	const std::vector<std::string> previousKeys = makeSortedKeys(previousChoices);
 
 	// 候補に余裕がある場合は、単なる並び替えではなく内容が変わるまで再抽選する。
-	for (int attempt = 0; attempt < 12; ++attempt) {
+	for (int32_t attempt = 0; attempt < 12; ++attempt) {
 		if (!BuildLevelUpChoices(levelUpPlayer_)) {
 			levelUpChoices_ = previousChoices;
 			return;
@@ -736,21 +739,21 @@ void BaseScene::RerollLevelUpChoices() {
 }
 
 void BaseScene::UpgradeOwnedEquipment(PlayerStats& stats, const LevelUpChoice& choice, bool enableSlot) {
-	const auto nextLevel = [](const std::string& level, int maximumLevel) {
+	const auto nextLevel = [](const std::string& level, int32_t maximumLevel) {
 		return std::to_string((std::min)(maximumLevel, std::atoi(level.c_str()) + 1));
 	};
 
 	switch (choice.type) {
-	case LevelUpChoiceType::AttackLevelUp:
-	case LevelUpChoiceType::AttackSuper: {
+	case LevelUpChoiceType::kAttackLevelUp:
+	case LevelUpChoiceType::kAttackSuper: {
 		auto& slot = stats.attackSlots[choice.slotIndex];
 		if (enableSlot) slot.enabled = true;
-		slot.attackLevel = choice.type == LevelUpChoiceType::AttackSuper
-		    ? std::string(PlayerAttackLevel::kSuper)
-		    : nextLevel(slot.attackLevel, PlayerAttackLevel::kMaxNormalLevel);
+		slot.attackLevel = choice.type == LevelUpChoiceType::kAttackSuper
+		    ? std::string(playerAttackLevel::kSuper)
+		    : nextLevel(slot.attackLevel, playerAttackLevel::kMaxNormalLevel);
 		break;
 	}
-	case LevelUpChoiceType::StatusLevelUp: {
+	case LevelUpChoiceType::kStatusLevelUp: {
 		auto& slot = stats.statusSlots[choice.slotIndex];
 		if (enableSlot) slot.enabled = true;
 		slot.level = nextLevel(slot.level, PlayerStatusItemStats::kMaxLevel);
@@ -768,33 +771,33 @@ void BaseScene::ApplyEquipmentStats(PlayerComponent& player, const PlayerStats& 
 	}
 }
 
-void BaseScene::ApplyLevelUpChoice(int choiceIndex) {
-	if (!levelUpPlayer_ || choiceIndex < 0 || choiceIndex >= static_cast<int>(levelUpChoices_.size())) return;
-	AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
-	const bool wasBossAcquisitionOffer = gameplaySession_.GetMode() == GameplayMode::BossReward;
+void BaseScene::ApplyLevelUpChoice(int32_t choiceIndex) {
+	if (!levelUpPlayer_ || choiceIndex < 0 || choiceIndex >= static_cast<int32_t>(levelUpChoices_.size())) return;
+	AudioManager::GetInstance().PlayEvent(SoundEvent::kUiDecide);
+	const bool wasBossAcquisitionOffer = gameplaySession_.GetMode() == GameplayMode::kBossReward;
 	const LevelUpChoice choice = levelUpChoices_[choiceIndex];
 	PlayerStats stats = levelUpPlayer_->GetBaseStats();
 	switch (choice.type) {
-	case LevelUpChoiceType::AttackLevelUp:
-	case LevelUpChoiceType::AttackSuper:
-	case LevelUpChoiceType::StatusLevelUp:
+	case LevelUpChoiceType::kAttackLevelUp:
+	case LevelUpChoiceType::kAttackSuper:
+	case LevelUpChoiceType::kStatusLevelUp:
 		UpgradeOwnedEquipment(stats, choice, true);
 		break;
-	case LevelUpChoiceType::NewAttack:
+	case LevelUpChoiceType::kNewAttack:
 		stats.attackSlots[choice.slotIndex] = {true, choice.name, "1"};
 		break;
-	case LevelUpChoiceType::NewStatus:
+	case LevelUpChoiceType::kNewStatus:
 		stats.statusSlots[choice.slotIndex] = {true, choice.name, "1"};
 		break;
-	case LevelUpChoiceType::Decline:
+	case LevelUpChoiceType::kDecline:
 		break;
 	}
-	if (choice.type != LevelUpChoiceType::Decline) {
+	if (choice.type != LevelUpChoiceType::kDecline) {
 		ApplyEquipmentStats(*levelUpPlayer_, stats);
 	}
 	levelUpChoices_.clear();
 	if (wasBossAcquisitionOffer) {
-		SetGameplayMode(GameplayMode::Playing);
+		SetGameplayMode(GameplayMode::kPlaying);
 		if (ShowNextBossAcquisitionOffer()) {
 			return;
 		}
@@ -803,7 +806,7 @@ void BaseScene::ApplyLevelUpChoice(int choiceIndex) {
 		levelUpRerollUsed_ = false;
 		if (BuildLevelUpChoices(levelUpPlayer_)) return;
 	}
-	SetGameplayMode(GameplayMode::Playing);
+	SetGameplayMode(GameplayMode::kPlaying);
 	levelUpPlayer_ = nullptr;
 }
 
@@ -818,7 +821,7 @@ void BaseScene::EnsureLevelUpSelectionSprites() {
 	levelUpOverlaySprite_ = createSprite();
 	levelUpPanelSprite_ = createSprite();
 	for (auto& sprite : levelUpPanelAccentSprites_) sprite = createSprite();
-	for (int index = 0; index < 3; ++index) {
+	for (int32_t index = 0; index < 3; ++index) {
 		levelUpChoiceBorderSprites_[index] = createSprite();
 		levelUpChoiceSprites_[index] = std::make_unique<Sprite>();
 		levelUpChoiceSprites_[index]->Initialize("Resources/2d/UI/World/level_up_ofuda_card.png");
@@ -834,7 +837,7 @@ void BaseScene::EnsureLevelUpSelectionSprites() {
 		TextComponent* textComponent = object->AddComponent<TextComponent>();
 		textComponent->SetText(text);
 		textComponent->SetFontSize(fontSize);
-		textComponent->SetAnchor(TextComponent::Anchor::Center);
+		textComponent->SetAnchor(TextComponent::Anchor::kCenter);
 		return object;
 	};
 	levelUpTitleTextObject_ = createTextObject("神授の選択", 42.0f);
@@ -892,11 +895,11 @@ void BaseScene::DrawLevelUpSelection2D() {
 			Vector4 value;
 		};
 		static const Entry kValues[] = {
-			{LevelUpChoiceType::AttackSuper, {0.78f, 0.47f, 0.08f, 1.0f}},
-			{LevelUpChoiceType::NewAttack, {0.63f, 0.10f, 0.055f, 1.0f}},
-			{LevelUpChoiceType::StatusLevelUp, {0.18f, 0.42f, 0.22f, 1.0f}},
-			{LevelUpChoiceType::NewStatus, {0.12f, 0.38f, 0.42f, 1.0f}},
-			{LevelUpChoiceType::Decline, {0.28f, 0.27f, 0.25f, 1.0f}},
+			{LevelUpChoiceType::kAttackSuper, {0.78f, 0.47f, 0.08f, 1.0f}},
+			{LevelUpChoiceType::kNewAttack, {0.63f, 0.10f, 0.055f, 1.0f}},
+			{LevelUpChoiceType::kStatusLevelUp, {0.18f, 0.42f, 0.22f, 1.0f}},
+			{LevelUpChoiceType::kNewStatus, {0.12f, 0.38f, 0.42f, 1.0f}},
+			{LevelUpChoiceType::kDecline, {0.28f, 0.27f, 0.25f, 1.0f}},
 		};
 		for (const auto& entry : kValues) {
 			if (entry.type == type) return entry.value;
@@ -910,7 +913,7 @@ void BaseScene::DrawLevelUpSelection2D() {
 	DrawHudSprite(levelUpPanelSprite_.get(), panelX, panelY, panelWidth, panelHeight, {0.055f, 0.040f, 0.050f, 0.985f});
 	DrawHudSprite(levelUpPanelAccentSprites_[0].get(), panelX, panelY, panelWidth, 5.0f, {0.67f, 0.085f, 0.045f, 1.0f});
 	DrawHudSprite(levelUpPanelAccentSprites_[1].get(), panelX + 18.0f, panelY + 9.0f, panelWidth - 36.0f, 2.0f, {0.86f, 0.65f, 0.27f, 0.92f});
-	for (int index = 0; index < static_cast<int>(levelUpChoices_.size()) && index < 3; ++index) {
+	for (int32_t index = 0; index < static_cast<int32_t>(levelUpChoices_.size()) && index < 3; ++index) {
 		const float cardX = panelX + 32.0f + static_cast<float>(index) * (cardWidth + gap);
 		const bool selected = index == selectedLevelUpChoiceIndex_;
 		const Vector4 accent = choiceAccentColor(levelUpChoices_[index].type);
@@ -923,7 +926,7 @@ void BaseScene::DrawLevelUpSelection2D() {
 		DrawHudSprite(levelUpChoiceAccentSprites_[index].get(), cardX + 22.0f, cardY + cardHeight - 8.0f,
 			cardWidth - 44.0f, selected ? 5.0f : 3.0f, accent);
 		const std::string& textureFilePath = levelUpChoices_[index].textureFilePath;
-		const bool hasTexture = !textureFilePath.empty() && std::filesystem::exists(StringUtility::Utf8ToPath(textureFilePath));
+		const bool hasTexture = !textureFilePath.empty() && std::filesystem::exists(stringUtility::Utf8ToPath(textureFilePath));
 		// 御札上部の朱模様を避け、アイコンは中央の無地領域から描く。
 		const float iconMargin = 46.0f;
 		const float iconHeight = (std::min)(cardHeight * 0.30f, 94.0f);
@@ -939,8 +942,8 @@ void BaseScene::DrawLevelUpSelection2D() {
 		Entity* textObject = levelUpChoiceTextObjects_[index].get();
 		const float textTop = hasTexture ? cardY + iconMargin + iconHeight + 12.0f : cardY + 18.0f;
 		const auto& correspondingTextures = levelUpChoices_[index].correspondingOwnedTextureFilePaths;
-		const int correspondingIconCount = (std::min)(
-			static_cast<int>(correspondingTextures.size()), static_cast<int>(kPlayerEquipmentSlotCount));
+		const int32_t correspondingIconCount = (std::min)(
+			static_cast<int32_t>(correspondingTextures.size()), static_cast<int32_t>(kPlayerEquipmentSlotCount));
 		const float correspondingIconSize = 36.0f;
 		const float correspondingIconGap = 8.0f;
 		const float paperBottomInset = 42.0f;
@@ -959,7 +962,7 @@ void BaseScene::DrawLevelUpSelection2D() {
 			                       correspondingIconGap * (correspondingIconCount - 1);
 			const float rowX = cardX + (cardWidth - rowWidth) * 0.5f;
 			const float rowY = cardY + cardHeight - paperBottomInset - correspondingIconSize;
-			for (int relatedIndex = 0; relatedIndex < correspondingIconCount; ++relatedIndex) {
+			for (int32_t relatedIndex = 0; relatedIndex < correspondingIconCount; ++relatedIndex) {
 				Sprite* iconSprite = levelUpChoiceCorrespondingIconSprites_[index][relatedIndex].get();
 				const std::string& relatedTexture = correspondingTextures[relatedIndex];
 				if (iconSprite->GetTextureFilePath() != relatedTexture) iconSprite->SetTexture(relatedTexture);
@@ -972,12 +975,12 @@ void BaseScene::DrawLevelUpSelection2D() {
 	}
 
 	if (TextComponent* titleText = levelUpTitleTextObject_->GetComponent<TextComponent>()) {
-		titleText->SetText(gameplaySession_.GetMode() == GameplayMode::BossReward ? "討伐の恩賞" : "神授の選択");
+		titleText->SetText(gameplaySession_.GetMode() == GameplayMode::kBossReward ? "討伐の恩賞" : "神授の選択");
 		titleText->SetColor({0.98f, 0.84f, 0.48f, 1.0f});
 	}
 	if (TextComponent* instructionText = levelUpInstructionTextObject_->GetComponent<TextComponent>()) {
 		std::string instruction = "A / D・左右キー: 選択    Space・Pad A: 授かる";
-		if (gameplaySession_.GetMode() != GameplayMode::BossReward && sceneManager_ &&
+		if (gameplaySession_.GetMode() != GameplayMode::kBossReward && sceneManager_ &&
 		    sceneManager_->GetGlobalShopUpgradeLevel("level_up_reroll") > 0) {
 			instruction += levelUpRerollUsed_ ? "    再抽選: 使用済み" : "    R・Pad Y: 再抽選";
 		}
@@ -988,7 +991,7 @@ void BaseScene::DrawLevelUpSelection2D() {
 	levelUpInstructionTextObject_->GetTransform().translate = {screenWidth * 0.5f, panelY + panelHeight - 24.0f, 0.0f};
 	levelUpTitleTextObject_->Draw2D();
 	levelUpInstructionTextObject_->Draw2D();
-	for (int index = 0; index < static_cast<int>(levelUpChoices_.size()) && index < 3; ++index) {
+	for (int32_t index = 0; index < static_cast<int32_t>(levelUpChoices_.size()) && index < 3; ++index) {
 		levelUpChoiceTextObjects_[index]->Draw2D();
 	}
 }
@@ -1016,7 +1019,7 @@ void BaseScene::EnsureBossRewardPresentationSprites() {
 		TextComponent* text = object->AddComponent<TextComponent>();
 		text->SetText(value);
 		text->SetFontSize(size);
-		text->SetAnchor(TextComponent::Anchor::Center);
+		text->SetAnchor(TextComponent::Anchor::kCenter);
 		return object;
 	};
 	bossRewardTitleTextObject_ = createText("BOSS REWARD", 54.0f);
@@ -1025,13 +1028,13 @@ void BaseScene::EnsureBossRewardPresentationSprites() {
 }
 
 void BaseScene::DrawBossRewardPresentation2D() {
-	if (gameplaySession_.GetMode() != GameplayMode::BossRewardPresentation) return;
+	if (gameplaySession_.GetMode() != GameplayMode::kBossRewardPresentation) return;
 	EnsureBossRewardPresentationSprites();
 	DirectXCommon* dxCommon = SpriteCommon::GetInstance()->GetDxCommon();
 	if (!dxCommon) return;
 	const float screenWidth = static_cast<float>(dxCommon->GetRenderWidth());
 	const float screenHeight = static_cast<float>(dxCommon->GetRenderHeight());
-	const int rewardCount = static_cast<int>(bossRewardResults_.size());
+	const int32_t rewardCount = static_cast<int32_t>(bossRewardResults_.size());
 	const bool isQuintupleReward = rewardCount >= BossRewardSettings::kQuintupleRewardCount;
 	const bool isTripleReward = rewardCount >= BossRewardSettings::kTripleRewardCount;
 	const float rarity = isQuintupleReward ? 1.0f : (isTripleReward ? 0.65f : 0.35f);
@@ -1061,7 +1064,7 @@ void BaseScene::DrawBossRewardPresentation2D() {
 	const float chestCenterY = screenHeight * 0.62f;
 	const float chestAppear = (std::clamp)(bossRewardPresentationTimer_ / 0.38f, 0.0f, 1.0f);
 	const float chestBounce = chestAppear < 1.0f
-		? 1.0f + std::sin(chestAppear * MathConstants::kPi) * 0.18f
+		? 1.0f + std::sin(chestAppear * mathConstants::kPi) * 0.18f
 		: 1.0f + 0.025f * pulse;
 	const float chestWidth = 210.0f * chestBounce;
 	const float chestHeight = 118.0f * chestBounce;
@@ -1088,12 +1091,12 @@ void BaseScene::DrawBossRewardPresentation2D() {
 	}
 
 	// ふたが開いた瞬間、報酬数に応じた本数の光片を箱から放射する。
-	constexpr int kSingleRewardBurstCount = 8;
-	constexpr int kTripleRewardBurstCount = 12;
-	const int burstCount = isQuintupleReward ? static_cast<int>(bossRewardBurstSprites_.size())
+	constexpr int32_t kSingleRewardBurstCount = 8;
+	constexpr int32_t kTripleRewardBurstCount = 12;
+	const int32_t burstCount = isQuintupleReward ? static_cast<int32_t>(bossRewardBurstSprites_.size())
 	    : (isTripleReward ? kTripleRewardBurstCount : kSingleRewardBurstCount);
 	const float burstProgress = (std::clamp)((bossRewardPresentationTimer_ - 0.72f) / 0.72f, 0.0f, 1.0f);
-	for (int index = 0; index < burstCount; ++index) {
+	for (int32_t index = 0; index < burstCount; ++index) {
 		const float angle = -2.85f + 2.56f * static_cast<float>(index) / static_cast<float>((std::max)(1, burstCount - 1));
 		const float distance = (70.0f + rarity * 105.0f + 12.0f * (index % 3)) * burstProgress;
 		const float x = chestCenterX + std::cos(angle) * distance;
@@ -1112,8 +1115,8 @@ void BaseScene::DrawBossRewardPresentation2D() {
 	const float gap = isQuintupleReward ? kQuintupleIconGap : kStandardIconGap;
 	const float totalWidth = rewardCount > 0 ? iconSize * rewardCount + gap * (rewardCount - 1) : 0.0f;
 	const float startX = (screenWidth - totalWidth) * 0.5f;
-	const int visibleRewardCount = (std::min)(rewardCount, static_cast<int>(bossRewardIconSprites_.size()));
-	for (int index = 0; index < visibleRewardCount; ++index) {
+	const int32_t visibleRewardCount = (std::min)(rewardCount, static_cast<int32_t>(bossRewardIconSprites_.size()));
+	for (int32_t index = 0; index < visibleRewardCount; ++index) {
 		const float revealTime = 0.88f + 0.20f * static_cast<float>(index);
 		if (bossRewardPresentationTimer_ < revealTime) continue;
 		const float revealProgress = (std::clamp)((bossRewardPresentationTimer_ - revealTime) / 0.52f, 0.0f, 1.0f);
@@ -1124,12 +1127,12 @@ void BaseScene::DrawBossRewardPresentation2D() {
 		const float destinationY = screenHeight * 0.43f;
 		const float centerX = chestCenterX + (destinationX - chestCenterX) * easedProgress;
 		const float centerY = chestCenterY + (destinationY - chestCenterY) * easedProgress
-			- std::sin(revealProgress * MathConstants::kPi) * (95.0f + rarity * 55.0f);
+			- std::sin(revealProgress * mathConstants::kPi) * (95.0f + rarity * 55.0f);
 		DrawHudSprite(bossRewardIconBackSprites_[index].get(), centerX - size * 0.5f - 8.0f,
 			centerY - size * 0.5f - 8.0f, size + 16.0f, size + 16.0f,
 			{1.0f, 0.55f + 0.30f * pulse, 0.04f, (std::min)(1.0f, revealProgress * 2.0f)});
 		const std::string& texture = bossRewardResults_[index].textureFilePath;
-		if (!texture.empty() && std::filesystem::exists(StringUtility::Utf8ToPath(texture))) {
+		if (!texture.empty() && std::filesystem::exists(stringUtility::Utf8ToPath(texture))) {
 			Sprite* icon = bossRewardIconSprites_[index].get();
 			if (icon->GetTextureFilePath() != texture) icon->SetTexture(texture);
 			DrawHudSprite(icon, centerX - size * 0.5f, centerY - size * 0.5f, size, size,

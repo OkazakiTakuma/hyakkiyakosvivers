@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "components/Enemy/EnemyComponent.h"
 #include "components/ItemDrop/ItemDropComponent.h"
 
@@ -11,9 +12,9 @@ namespace SVEngine {
 
 /// <summary>ボス報酬の個数、抽選テーブル、獲得Gを調整する永続設定です。</summary>
 struct BossRewardSettings {
-	static constexpr int kSingleRewardCount = 1;
-	static constexpr int kTripleRewardCount = 3;
-	static constexpr int kQuintupleRewardCount = 5;
+	static constexpr int32_t kSingleRewardCount = 1;
+	static constexpr int32_t kTripleRewardCount = 3;
+	static constexpr int32_t kQuintupleRewardCount = 5;
 
 	float singleRewardWeight = 70.0f;
 	float tripleRewardWeight = 25.0f;
@@ -21,9 +22,9 @@ struct BossRewardSettings {
 	float ownedUpgradeTableWeight = 60.0f;
 	float unownedWeaponTableWeight = 20.0f;
 	float unownedItemTableWeight = 20.0f;
-	int singleRewardMoney = 100;
-	int tripleRewardMoney = 300;
-	int quintupleRewardMoney = 500;
+	int32_t singleRewardMoney = 100;
+	int32_t tripleRewardMoney = 300;
+	int32_t quintupleRewardMoney = 500;
 };
 
 /// <summary>敵の能力値を引き継いで生成する経験値オブジェクトの要求です。</summary>
@@ -35,18 +36,18 @@ struct ExperienceDropRequest {
 
 /// <summary>抽選に当選した回復・経験値回収・お金アイテムの生成要求です。</summary>
 struct ItemDropRequest {
-	ItemDropType type = ItemDropType::Health;
+	ItemDropType type = ItemDropType::kHealth;
 	Vector3 position{};
 	Entity* target = nullptr;
 	float healAmount = 0.0f;
-	int moneyAmount = 0;
+	int32_t moneyAmount = 0;
 };
 
 /// <summary>ボス撃破時に生成する強化報酬と、その適用可能回数です。</summary>
 struct BossUpgradeDropRequest {
 	Vector3 position{};
 	Entity* target = nullptr;
-	int upgradeCount = BossRewardSettings::kSingleRewardCount;
+	int32_t upgradeCount = BossRewardSettings::kSingleRewardCount;
 };
 
 /// <summary>1体の敵を撃破したときに生成すべき全ドロップをまとめた抽選結果です。</summary>
@@ -69,7 +70,7 @@ public:
 	const BossRewardSettings& GetBossRewardSettings() const { return bossRewardSettings_; }
 	void SetBossRewardSettings(const BossRewardSettings& settings);
 	bool SaveBossRewardSettings() const;
-	int GetBossRewardMoney(int rewardCount) const;
+	int32_t GetBossRewardMoney(int32_t rewardCount) const;
 
 private:
 	void LoadBossRewardSettings();

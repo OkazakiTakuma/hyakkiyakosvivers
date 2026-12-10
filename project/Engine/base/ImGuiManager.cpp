@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "ImGuiManager.h"
 #include "StringUtility.h"
 #include "FontManager.h"
@@ -60,7 +61,7 @@ ImFont* LoadJapaneseFont() {
 	fontConfig.OversampleV = 2;
 
 	for (const char* fontPath : fontPaths) {
-		if (!std::filesystem::exists(StringUtility::Utf8ToPath(fontPath))) {
+		if (!std::filesystem::exists(stringUtility::Utf8ToPath(fontPath))) {
 			continue;
 		}
 
@@ -79,8 +80,8 @@ ImFont* LoadJapaneseFont() {
 }
 
 ImGuiManager* ImGuiManager::GetInstance() {
-	static ImGuiManager instance;
-	return &instance;
+	static ImGuiManager sInstance;
+	return &sInstance;
 }
 
 /// <summary>
@@ -113,20 +114,20 @@ void ImGuiManager::Initialize([[maybe_unused]] WinApp* winApp, [[maybe_unused]] 
 	SrvManager* srvManager = SrvManager::GetInstance();
 
 	initInfo.Device = dxCommon->GetDevice().Get();
-	initInfo.NumFramesInFlight = static_cast<int>(dxCommon->GetSwapChainResourceCount());
+	initInfo.NumFramesInFlight = static_cast<int32_t>(dxCommon->GetSwapChainResourceCount());
 	initInfo.RTVFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
 	initInfo.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
 	initInfo.SrvDescriptorHeap = srvManager->GetDescriptorHeap().Get();
 
-	initInfo.SrvDescriptorAllocFn = [](ImGui_ImplDX12_InitInfo* info, D3D12_CPU_DESCRIPTOR_HANDLE* out_cpu_desc_handle, D3D12_GPU_DESCRIPTOR_HANDLE* out_gpu_desc_handle) {
-		SrvManager* srvmanager = SrvManager::GetInstance();
-		uint32_t index = srvmanager->Allocate();
-		*out_cpu_desc_handle = srvmanager->GetCPUDescriptorHandle(index);
-		*out_gpu_desc_handle = srvmanager->GetGPUDescriptorHandle(index);
+	initInfo.SrvDescriptorAllocFn = [](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* outCpuHandle, D3D12_GPU_DESCRIPTOR_HANDLE* outGpuHandle) {
+		SrvManager* srvManager = SrvManager::GetInstance();
+		uint32_t index = srvManager->Allocate();
+		*outCpuHandle = srvManager->GetCPUDescriptorHandle(index);
+		*outGpuHandle = srvManager->GetGPUDescriptorHandle(index);
 	};
 
 	initInfo.CommandQueue = dxCommon->GetCommandQueue().Get();
-	initInfo.SrvDescriptorFreeFn = [](ImGui_ImplDX12_InitInfo* info, D3D12_CPU_DESCRIPTOR_HANDLE cpu_desc_handle, D3D12_GPU_DESCRIPTOR_HANDLE gpu_desc_handle) {
+	initInfo.SrvDescriptorFreeFn = [](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_GPU_DESCRIPTOR_HANDLE) {
 	};
 
 	ImGui_ImplDX12_Init(&initInfo);
@@ -166,7 +167,7 @@ void ImGuiManager::LoadGameFonts() {
 	    std::pair<const char*, const char*>{"Meiryo Bold", "C:/Windows/Fonts/meiryob.ttc"},
 	};
 	for (const auto& [name, path] : windowsFonts) {
-		if (!std::filesystem::exists(StringUtility::Utf8ToPath(path))) {
+		if (!std::filesystem::exists(stringUtility::Utf8ToPath(path))) {
 			continue;
 		}
 		registerFont(name, io.Fonts->AddFontFromFileTTF(path, 32.0f, &fontConfig, io.Fonts->GetGlyphRangesJapanese()));
@@ -188,7 +189,7 @@ void ImGuiManager::LoadGameFonts() {
 		std::wstring name(length + 1, L'\0');
 		if (SUCCEEDED(familyNames->GetString(nameIndex, name.data(), length + 1))) {
 			name.resize(length);
-			fontNames_.push_back(StringUtility::PathToUtf8(std::filesystem::path(name)));
+			fontNames_.push_back(stringUtility::PathToUtf8(std::filesystem::path(name)));
 		}
 	}
 #endif
@@ -227,9 +228,9 @@ void ImGuiManager::Begin() {
 
 void ImGuiManager::SetupExternalEditorDockSpaces() {
 #if defined(USE_IMGUI) && defined(IMGUI_HAS_DOCK)
-	static bool isLayoutBuilt = false;
-	static bool wasFullscreen = false;
-	static ImVec2 previousClientSize = {};
+	static bool sIsLayoutBuilt = false;
+	static bool sWasFullscreen = false;
+	static ImVec2 sPreviousClientSize = {};
 	ImGuiViewport* viewport = ImGui::GetMainViewport();
 	const ImGuiID dockspaceId = ImGui::GetID("UnityStyleEditorDockSpace");
 	const ImGuiDockNodeFlags dockspaceFlags =
@@ -260,13 +261,13 @@ void ImGuiManager::SetupExternalEditorDockSpaces() {
 	ImGui::DockSpaceOverViewport(dockspaceId, viewport, dockspaceFlags);
 	ImGui::PopStyleColor();
 
-	if (isFullscreen != wasFullscreen || layoutSize.x != previousClientSize.x || layoutSize.y != previousClientSize.y) {
-		isLayoutBuilt = false;
-		wasFullscreen = isFullscreen;
-		previousClientSize = layoutSize;
+	if (isFullscreen != sWasFullscreen || layoutSize.x != sPreviousClientSize.x || layoutSize.y != sPreviousClientSize.y) {
+		sIsLayoutBuilt = false;
+		sWasFullscreen = isFullscreen;
+		sPreviousClientSize = layoutSize;
 	}
 
-	if (!isLayoutBuilt) {
+	if (!sIsLayoutBuilt) {
 		ImGui::DockBuilderRemoveNode(dockspaceId);
 		ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace | dockspaceFlags);
 		ImGui::DockBuilderSetNodePos(dockspaceId, viewport->Pos);
@@ -305,7 +306,7 @@ void ImGuiManager::SetupExternalEditorDockSpaces() {
 		ImGui::DockBuilderDockWindow("衝突判定の負荷###Collision Performance", bottomId);
 
 		ImGui::DockBuilderFinish(dockspaceId);
-		isLayoutBuilt = true;
+		sIsLayoutBuilt = true;
 	}
 #endif
 }
@@ -415,7 +416,7 @@ void ImGuiManager::DrawGameViewWindow() {
 				hasDroppedAssetPayload_ = true;
 			};
 			// ゲームビューへ配置できるプロジェクトリソースはStageモデルだけに限定する。
-			acceptAssetPayload("CG2_STAGE_MODEL", DroppedAssetPayload::Type::StageModel);
+			acceptAssetPayload("CG2_STAGE_MODEL", DroppedAssetPayload::Type::kStageModel);
 			ImGui::EndDragDropTarget();
 		}
 	}
@@ -597,6 +598,9 @@ void ImGuiManager::DrawEditorBackgroundMask(const ImVec2& gameViewPosition, cons
 	drawList->AddRectFilled(ImVec2(viewportMin.x, gameMax.y), viewportMax, color);
 	drawList->AddRectFilled(ImVec2(viewportMin.x, gameMin.y), ImVec2(gameMin.x, gameMax.y), color);
 	drawList->AddRectFilled(ImVec2(gameMax.x, gameMin.y), ImVec2(viewportMax.x, gameMax.y), color);
+#else
+	(void)gameViewPosition;
+	(void)gameViewSize;
 #endif
 }
 
@@ -613,7 +617,7 @@ bool ImGuiManager::DetectFileChanges(
 	bool changed = false;
 	auto inspectPath = [&](const std::filesystem::path& path) {
 		if (!extensions.empty()) {
-			const std::string extension = StringUtility::PathToUtf8(path.extension());
+			const std::string extension = stringUtility::PathToUtf8(path.extension());
 			if (std::find(extensions.begin(), extensions.end(), extension) == extensions.end()) {
 				return;
 			}
@@ -623,7 +627,7 @@ bool ImGuiManager::DetectFileChanges(
 			error.clear();
 			return;
 		}
-		const std::string key = StringUtility::PathToUtf8(path.lexically_normal());
+		const std::string key = stringUtility::PathToUtf8(path.lexically_normal());
 		// 初回発見時は監視開始時点の基準値として登録し、起動直後の一斉リロードを防ぐ。
 		auto [it, inserted] = timestamps.emplace(key, writeTime);
 		if (!inserted && it->second != writeTime) {
@@ -776,7 +780,7 @@ bool ImGuiManager::PollCppBuild() {
 		return false;
 	}
 	cppBuildRunning_ = false;
-	const int result = cppBuildFuture_.get();
+	const int32_t result = cppBuildFuture_.get();
 	if (result != 0) {
 		hotReloadStatus_ = "C++のビルドに失敗しました";
 		hotReloadError_ = "MSBuildの終了コード：" + std::to_string(result);
@@ -784,7 +788,7 @@ bool ImGuiManager::PollCppBuild() {
 	}
 	if (!LaunchRebuiltExecutable()) {
 		hotReloadStatus_ = "ビルドは成功しましたが、再起動できませんでした";
-		hotReloadError_ = "起動できませんでした：" + StringUtility::PathToUtf8(rebuiltExecutablePath_);
+		hotReloadError_ = "起動できませんでした：" + stringUtility::PathToUtf8(rebuiltExecutablePath_);
 		return false;
 	}
 	hotReloadStatus_ = "ビルドしたアプリを再起動中...";

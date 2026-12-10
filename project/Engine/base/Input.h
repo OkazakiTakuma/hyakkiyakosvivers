@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "WinApp.h"
 #include <Windows.h>
 #include <wrl.h>
@@ -33,8 +34,8 @@ public:
 	LONG GetMouseWheelDelta() const { return mouseWheelDelta_; }
 	LONG GetMouseMoveX() const { return mouseMoveX_; }
 	LONG GetMouseMoveY() const { return mouseMoveY_; }
-	bool PushMouseButton(int buttonIndex) const;
-	bool TriggerMouseButton(int buttonIndex) const;
+	bool PushMouseButton(int32_t buttonIndex) const;
+	bool TriggerMouseButton(int32_t buttonIndex) const;
 	LONG GetMouseClientX() const { return mouseClientPosition_.x; }
 	LONG GetMouseClientY() const { return mouseClientPosition_.y; }
 	LONG GetClientWidth() const { return clientWidth_; }

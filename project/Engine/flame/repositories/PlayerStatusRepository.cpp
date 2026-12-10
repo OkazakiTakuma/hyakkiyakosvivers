@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "PlayerStatusRepository.h"
 #include "../data/PlayerAttackLevel.h"
 #include "../helpers/SceneJsonUtility.h"
@@ -20,7 +21,7 @@ namespace SVEngine {
 std::vector<std::string> GetPlayerStatusItemLevels() {
 	// ステータスアップアイテムは固定でLv1～Lv5を扱う。
 	std::vector<std::string> levels;
-	for (int level = PlayerStatusItemStats::kFirstLevel; level <= PlayerStatusItemStats::kMaxLevel; ++level) {
+	for (int32_t level = PlayerStatusItemStats::kFirstLevel; level <= PlayerStatusItemStats::kMaxLevel; ++level) {
 		levels.push_back(std::to_string(level));
 	}
 	return levels;
@@ -32,13 +33,13 @@ struct TypeName {
 	const char* name;
 };
 constexpr TypeName kTypeNames[] = {
-	{PlayerStatusItemType::Attack, "Attack"},
-	{PlayerStatusItemType::Health, "HP"},
-	{PlayerStatusItemType::AttackSpeed, "AttackSpeed"},
-	{PlayerStatusItemType::Speed, "Speed"},
-	{PlayerStatusItemType::Defense, "Defense"},
-	{PlayerStatusItemType::AttackSize, "AttackSize"},
-	{PlayerStatusItemType::Experience, "Experience"},
+	{PlayerStatusItemType::kAttack, "Attack"},
+	{PlayerStatusItemType::kHealth, "HP"},
+	{PlayerStatusItemType::kAttackSpeed, "AttackSpeed"},
+	{PlayerStatusItemType::kSpeed, "Speed"},
+	{PlayerStatusItemType::kDefense, "Defense"},
+	{PlayerStatusItemType::kAttackSize, "AttackSize"},
+	{PlayerStatusItemType::kExperience, "Experience"},
 };
 }
 
@@ -53,7 +54,7 @@ PlayerStatusItemType PlayerStatusItemTypeFromName(const std::string& name) {
 	for (const auto& entry : kTypeNames) {
 		if (name == entry.name) return entry.type;
 	}
-	return PlayerStatusItemType::Attack;
+	return PlayerStatusItemType::kAttack;
 }
 
 PlayerStatusItemStats MakeDefaultPlayerStatusItemStats() {
@@ -66,7 +67,7 @@ nlohmann::json PlayerStatusItemStatsToJson(const PlayerStatusItemStats& stats) {
 	json["displayName"] = stats.displayName;
 	json["type"] = PlayerStatusItemTypeToName(stats.type);
 	// 効果量・説明・画像を同じレベル文字列で保存し、配列番号との対応を明確にする。
-	for (int index = 0; index < static_cast<int>(stats.levelAmounts.size()); ++index) {
+	for (int32_t index = 0; index < static_cast<int32_t>(stats.levelAmounts.size()); ++index) {
 		const std::string levelName = std::to_string(index + 1);
 		json["levels"][levelName] = stats.levelAmounts[index];
 		json["descriptions"][levelName] = stats.levelDescriptions[index];
@@ -87,7 +88,7 @@ PlayerStatusItemStats JsonToPlayerStatusItemStats(const nlohmann::json& json, co
 	const nlohmann::json levelsJson = json.value("levels", nlohmann::json::object());
 	const nlohmann::json descriptionsJson = json.value("descriptions", nlohmann::json::object());
 	const nlohmann::json texturesJson = json.value("textures", nlohmann::json::object());
-	for (int index = 0; index < static_cast<int>(stats.levelAmounts.size()); ++index) {
+	for (int32_t index = 0; index < static_cast<int32_t>(stats.levelAmounts.size()); ++index) {
 		const std::string levelName = std::to_string(index + 1);
 		stats.levelAmounts[index] = levelsJson.value(levelName, stats.levelAmounts[index]);
 		stats.levelAmounts[index] = (std::max)(0.0f, stats.levelAmounts[index]);
@@ -99,7 +100,7 @@ PlayerStatusItemStats JsonToPlayerStatusItemStats(const nlohmann::json& json, co
 
 nlohmann::json LoadPlayerStatusItemRoot() {
 	// ファイルが存在しない場合でも、最低限のAttackUpを返してインスペクターを空にしない。
-	std::ifstream ifs(StringUtility::Utf8ToPath(kPlayerStatusItemFilePath));
+	std::ifstream ifs(stringUtility::Utf8ToPath(kPlayerStatusItemFilePath));
 	if (!ifs) {
 		nlohmann::json root;
 		root["AttackUp"] = PlayerStatusItemStatsToJson(MakeDefaultPlayerStatusItemStats());
@@ -173,16 +174,16 @@ void SavePlayerStatusItemStats(const std::string& itemName, const PlayerStatusIt
 	saveStats.name = name;
 	root[name] = PlayerStatusItemStatsToJson(saveStats);
 
-	std::filesystem::create_directories(StringUtility::Utf8ToPath(kPlayerStatusItemFilePath).parent_path());
-	std::ofstream ofs(StringUtility::Utf8ToPath(kPlayerStatusItemFilePath));
+	std::filesystem::create_directories(stringUtility::Utf8ToPath(kPlayerStatusItemFilePath).parent_path());
+	std::ofstream ofs(stringUtility::Utf8ToPath(kPlayerStatusItemFilePath));
 	if (ofs) {
 		ofs << std::setw(4) << root << std::endl;
 	}
 }
 
-int PlayerStatusSlotLevelToIndex(const std::string& level) {
+int32_t PlayerStatusSlotLevelToIndex(const std::string& level) {
 	// 文字列レベルを0始まりの配列添字へ変換し、範囲外はLv1～Lv5へ丸める。
-	const int parsedLevel = std::clamp(std::atoi(level.c_str()),
+	const int32_t parsedLevel = std::clamp(std::atoi(level.c_str()),
 		PlayerStatusItemStats::kFirstLevel, PlayerStatusItemStats::kMaxLevel);
 	return parsedLevel - PlayerStatusItemStats::kFirstLevel;
 }
@@ -199,15 +200,15 @@ PlayerStats MakeDefaultPlayerStats() {
 
 std::vector<std::string> GetPlayerAttackLevels() {
 	// エディタ向けの既存APIも、共通のレベル定義から一覧を生成する。
-	return PlayerAttackLevel::GetValues();
+	return playerAttackLevel::GetValues();
 }
 
 PlayerAttackLevelStats MakeDefaultPlayerAttackLevelStats(const std::string& level) {
 	// 攻撃JSONが存在しない場合でも各Lvが操作可能になるよう、レベルに応じた仮値を作る。
 	PlayerAttackLevelStats stats;
 	stats.level = level;
-	const bool isSuper = PlayerAttackLevel::IsSuper(level);
-	const float levelScale = static_cast<float>(PlayerAttackLevel::ToPowerRank(level));
+	const bool isSuper = playerAttackLevel::IsSuper(level);
+	const float levelScale = static_cast<float>(playerAttackLevel::ToPowerRank(level));
 	stats.attack = 100.0f * levelScale;
 	stats.speed = 0.3f + levelScale * 0.02f;
 	stats.size = 100.0f + levelScale * 10.0f;
@@ -239,7 +240,7 @@ nlohmann::json PlayerAttackLevelStatsToJson(const PlayerAttackLevelStats& stats)
 	nlohmann::json json;
 	json["level"] = stats.level;
 	json["description"] = stats.choiceDescription;
-	if (PlayerAttackLevel::IsSuper(stats.level)) {
+	if (playerAttackLevel::IsSuper(stats.level)) {
 		json["texture"] = stats.choiceTextureFilePath;
 	}
 	json["attack"] = stats.attack;
@@ -250,7 +251,7 @@ nlohmann::json PlayerAttackLevelStatsToJson(const PlayerAttackLevelStats& stats)
 	// 発射順を保持するため、弾番号と同じ順序のVector3配列として保存する。
 	json["spawnOffsets"] = nlohmann::json::array();
 	for (const Vector3& spawnOffset : stats.spawnOffsets) {
-		json["spawnOffsets"].push_back(SceneJsonUtility::Vector3ToJson(spawnOffset));
+		json["spawnOffsets"].push_back(sceneJsonUtility::Vector3ToJson(spawnOffset));
 	}
 	json["model"] = stats.modelFilePath;
 	json["homing"] = stats.homing;
@@ -280,17 +281,17 @@ PlayerAttackLevelStats JsonToPlayerAttackLevelStats(const nlohmann::json& json, 
 	if (json.contains("spawnOffsets") && json.at("spawnOffsets").is_array()) {
 		stats.spawnOffsets.clear();
 		for (const nlohmann::json& spawnOffsetJson : json.at("spawnOffsets")) {
-			stats.spawnOffsets.push_back(SceneJsonUtility::JsonToVector3(spawnOffsetJson, {0.0f, 0.5f, 1.2f}));
+			stats.spawnOffsets.push_back(sceneJsonUtility::JsonToVector3(spawnOffsetJson, {0.0f, 0.5f, 1.2f}));
 		}
 	}
 	if (stats.spawnOffsets.empty()) {
 		stats.spawnOffsets.push_back({0.0f, 0.5f, 1.2f});
 	}
 	// shotCountと配列数を必ず一致させ、発射側が弾番号で安全に参照できる状態にする。
-	while (static_cast<int>(stats.spawnOffsets.size()) < stats.shotCount) {
+	while (static_cast<int32_t>(stats.spawnOffsets.size()) < stats.shotCount) {
 		stats.spawnOffsets.push_back(stats.spawnOffsets.back());
 	}
-	while (static_cast<int>(stats.spawnOffsets.size()) > stats.shotCount) {
+	while (static_cast<int32_t>(stats.spawnOffsets.size()) > stats.shotCount) {
 		stats.spawnOffsets.pop_back();
 	}
 	stats.modelFilePath = json.value("model", stats.modelFilePath);
@@ -309,7 +310,7 @@ PlayerAttackLevelStats JsonToPlayerAttackLevelStats(const nlohmann::json& json, 
 			stats.angles.push_back(angleJson.get<float>());
 		}
 	}
-	while (static_cast<int>(stats.angles.size()) < stats.shotCount) {
+	while (static_cast<int32_t>(stats.angles.size()) < stats.shotCount) {
 		stats.angles.push_back(0.0f);
 	}
 	return stats;
@@ -365,10 +366,10 @@ PlayerAttackStats JsonToPlayerAttackStats(const nlohmann::json& json, const Play
 		// 旧周回弾は1点しか保存していないため、その半径と高さを保ったまま円周上へ等間隔展開する。
 		if (stats.name == "Orbit" && !levelJson.contains("spawnOffsets") && !stats.levels.back().spawnOffsets.empty()) {
 			const Vector3 baseOffset = stats.levels.back().spawnOffsets.front();
-			const int shotCount = stats.levels.back().shotCount;
+			const int32_t shotCount = stats.levels.back().shotCount;
 			stats.levels.back().spawnOffsets.clear();
-			for (int index = 0; index < shotCount; ++index) {
-				const float angle = MathConstants::kTwoPi * static_cast<float>(index) / static_cast<float>(shotCount);
+			for (int32_t index = 0; index < shotCount; ++index) {
+				const float angle = mathConstants::kTwoPi * static_cast<float>(index) / static_cast<float>(shotCount);
 				const float cosine = std::cos(angle);
 				const float sine = std::sin(angle);
 				stats.levels.back().spawnOffsets.push_back({
@@ -381,7 +382,7 @@ PlayerAttackStats JsonToPlayerAttackStats(const nlohmann::json& json, const Play
 	}
 	if (stats.choiceTextureFilePath.empty()) {
 		for (const PlayerAttackLevelStats& levelStats : stats.levels) {
-			if (!PlayerAttackLevel::IsSuper(levelStats.level) && !levelStats.choiceTextureFilePath.empty()) {
+			if (!playerAttackLevel::IsSuper(levelStats.level) && !levelStats.choiceTextureFilePath.empty()) {
 				stats.choiceTextureFilePath = levelStats.choiceTextureFilePath;
 				break;
 			}
@@ -392,7 +393,7 @@ PlayerAttackStats JsonToPlayerAttackStats(const nlohmann::json& json, const Play
 
 nlohmann::json LoadPlayerAttackStatusRoot() {
 	// 攻撃設定ファイルがない場合はStraightのみを持つ仮JSONを返す。
-	std::ifstream ifs(StringUtility::Utf8ToPath(kPlayerAttackStatusFilePath));
+	std::ifstream ifs(stringUtility::Utf8ToPath(kPlayerAttackStatusFilePath));
 	if (!ifs) {
 		nlohmann::json root;
 		root["Straight"] = PlayerAttackStatsToJson(MakeDefaultPlayerAttackStats());
@@ -466,8 +467,8 @@ void SavePlayerAttackStats(const std::string& attackName, const PlayerAttackStat
 	saveStats.name = name;
 	root[name] = PlayerAttackStatsToJson(saveStats);
 
-	std::filesystem::create_directories(StringUtility::Utf8ToPath(kPlayerAttackStatusFilePath).parent_path());
-	std::ofstream ofs(StringUtility::Utf8ToPath(kPlayerAttackStatusFilePath));
+	std::filesystem::create_directories(stringUtility::Utf8ToPath(kPlayerAttackStatusFilePath).parent_path());
+	std::ofstream ofs(stringUtility::Utf8ToPath(kPlayerAttackStatusFilePath));
 	if (ofs) {
 		ofs << std::setw(4) << root << std::endl;
 	}
@@ -612,7 +613,7 @@ PlayerStats JsonToPlayerStats(const nlohmann::json& json, const PlayerStats& fal
 
 nlohmann::json LoadPlayerStatusRoot() {
 	// プレイヤーステータスファイルがない場合はDefaultを含む仮JSONを返す。
-	std::ifstream ifs(StringUtility::Utf8ToPath(kPlayerStatusFilePath));
+	std::ifstream ifs(stringUtility::Utf8ToPath(kPlayerStatusFilePath));
 	if (!ifs) {
 		nlohmann::json root;
 		root["Default"] = PlayerStatsToJson(MakeDefaultPlayerStats());
@@ -631,8 +632,8 @@ nlohmann::json LoadPlayerStatusRoot() {
 }
 
 bool SavePlayerStatusRoot(const nlohmann::json& root) {
-	std::filesystem::create_directories(StringUtility::Utf8ToPath(kPlayerStatusFilePath).parent_path());
-	std::ofstream ofs(StringUtility::Utf8ToPath(kPlayerStatusFilePath));
+	std::filesystem::create_directories(stringUtility::Utf8ToPath(kPlayerStatusFilePath).parent_path());
+	std::ofstream ofs(stringUtility::Utf8ToPath(kPlayerStatusFilePath));
 	if (!ofs) {
 		return false;
 	}

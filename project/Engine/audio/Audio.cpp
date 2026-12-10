@@ -60,7 +60,7 @@ void Audio::Finalize() {
 /// Wave を読み込み、内部データへ反映します。
 /// </summary>
 bool Audio::LoadWave(const std::string& filename, SoundData& outData) {
-	return LoadWave(StringUtility::Utf8ToPath(filename).wstring(), outData);
+	return LoadWave(stringUtility::Utf8ToPath(filename).wstring(), outData);
 }
 
 bool Audio::LoadWave(const std::wstring& filename, SoundData& outData) {
@@ -79,16 +79,18 @@ bool Audio::LoadWave(const std::wstring& filename, SoundData& outData) {
 		return false;
 	}
 
+	constexpr DWORD kAllStreams = static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS);
+	constexpr DWORD kAudioStream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
 	if (FAILED(pPartialType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio)) ||
 	    FAILED(pPartialType->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM)) ||
-	    FAILED(pReader->SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS, FALSE)) ||
-	    FAILED(pReader->SetStreamSelection(MF_SOURCE_READER_FIRST_AUDIO_STREAM, TRUE)) ||
-	    FAILED(pReader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, nullptr, pPartialType.Get()))) {
+	    FAILED(pReader->SetStreamSelection(kAllStreams, FALSE)) ||
+	    FAILED(pReader->SetStreamSelection(kAudioStream, TRUE)) ||
+	    FAILED(pReader->SetCurrentMediaType(kAudioStream, nullptr, pPartialType.Get()))) {
 		return false;
 	}
 
 	Microsoft::WRL::ComPtr<IMFMediaType> pUncompressedAudioType = nullptr;
-	if (FAILED(pReader->GetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, &pUncompressedAudioType))) {
+	if (FAILED(pReader->GetCurrentMediaType(kAudioStream, &pUncompressedAudioType))) {
 		return false;
 	}
 	UINT32 cbFormat = 0;
@@ -111,7 +113,7 @@ bool Audio::LoadWave(const std::wstring& filename, SoundData& outData) {
 	while (true) {
 		Microsoft::WRL::ComPtr<IMFSample> pSample = nullptr;
 		DWORD flags = 0;
-		if (FAILED(pReader->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, nullptr, &flags, nullptr, &pSample)) ||
+		if (FAILED(pReader->ReadSample(kAudioStream, 0, nullptr, &flags, nullptr, &pSample)) ||
 		    (flags & (MF_SOURCE_READERF_ERROR | MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED))) {
 			return false;
 		}

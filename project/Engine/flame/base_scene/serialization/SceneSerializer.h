@@ -12,20 +12,21 @@ namespace SVEngine {
 
 /// <summary>シーンJSONの読み書きで呼び出し側が判定できるエラー種別です。</summary>
 enum class SceneSerializationError {
-	None,
-	FileNotFound,
-	InvalidJson,
-	InheritanceDepthExceeded,
-	InvalidExtendsPath,
-	WriteFailed
+	kNone,
+	kFileNotFound,
+	kInvalidJson,
+	kInheritanceDepthExceeded,
+	kInheritanceCycle,
+	kInvalidExtendsPath,
+	kWriteFailed
 };
 
 /// <summary>例外を外へ送出せずに返す、シリアライズ処理の成否と詳細です。</summary>
 struct SceneSerializationResult {
-	SceneSerializationError error = SceneSerializationError::None;
+	SceneSerializationError error = SceneSerializationError::kNone;
 	std::string detail;
 
-	bool Succeeded() const { return error == SceneSerializationError::None; }
+	bool Succeeded() const { return error == SceneSerializationError::kNone; }
 };
 
 /// <summary>シーンJSONのファイルI/Oと継承形式の解決を担当します。</summary>

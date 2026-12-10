@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 
 #include <array>
@@ -18,7 +19,7 @@ private:
 	std::string MakeStageDescription(const std::string& stageId) const;
 
 	std::vector<std::string> stageIds_;
-	int selectedStageIndex_ = 0;
+	int32_t selectedStageIndex_ = 0;
 	std::unique_ptr<SVEngine::Sprite> backgroundSprite_;
 	std::array<std::unique_ptr<SVEngine::Sprite>, 3> frameAccentSprites_;
 	std::vector<std::unique_ptr<SVEngine::Sprite>> cardBorderSprites_;

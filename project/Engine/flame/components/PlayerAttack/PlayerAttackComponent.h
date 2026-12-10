@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include "core/EntityComponent.h"
 #include "data/PlayerAttackDefinition.h"
 #include "Vector.h"
@@ -13,15 +14,15 @@ namespace SVEngine {
 
 /// <summary>プレイヤー弾の移動パターンです。</summary>
 enum class PlayerAttackEntityMotionType {
-	Linear,
-	Magatama,
-	Orbit,
-	PoisonCloud,
-	FlameField,
-	SkyLaser,
-	Boomerang,
-	Ricochet,
-	ClawSlash
+	kLinear,
+	kMagatama,
+	kOrbit,
+	kPoisonCloud,
+	kFlameField,
+	kSkyLaser,
+	kBoomerang,
+	kRicochet,
+	kClawSlash
 };
 
 /// <summary>シーン側で実体の弾へ変換する発射要求です。</summary>
@@ -40,14 +41,14 @@ struct PlayerAttackShotRequest {
 	float speed = 0.3f;
 	float size = 1.0f;
 	float lifeTime = 3.0f;
-	int pierceCount = 0;
-	int knockback = 0;
+	int32_t pierceCount = 0;
+	int32_t knockback = 0;
 	bool infinitePierce = false;
 	float repeatHitInterval = 0.0f;
 	std::string modelFilePath = "sphere.obj";
 	bool homing = false;
 	float homingAccuracy = 1.0f;
-	PlayerAttackEntityMotionType motionType = PlayerAttackEntityMotionType::Linear;
+	PlayerAttackEntityMotionType motionType = PlayerAttackEntityMotionType::kLinear;
 	/// <summary>周回弾や爪攻撃の基準にするGameObjectです。所有権は持ちません。</summary>
 	Entity* motionAnchor = nullptr;
 	/// <summary>キャラクター特性の命中時判定に使う攻撃元です。所有権は持ちません。</summary>
@@ -61,10 +62,10 @@ struct PlayerAttackShotRequest {
 	/// <summary>周回弾の角速度です。</summary>
 	float orbitAngularSpeed = 2.2f;
 	float travelDistance = 6.0f;
-	int clawSlashIndex = 0;
-	int clawSlashCount = 3;
+	int32_t clawSlashIndex = 0;
+	int32_t clawSlashCount = 3;
 	// 勾玉の本体・トレイル・発光へ同じ6色を割り当てる番号。
-	int colorIndex = 0;
+	int32_t colorIndex = 0;
 };
 
 /// <summary>

@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "ShopScene.h"
 #include "AudioManager.h"
 
@@ -15,19 +16,19 @@
 using namespace SVEngine;
 
 namespace {
-using ShopCatalog::kCharacterUpgradeCount;
-using ShopCatalog::kDivineBlessingCount;
-using ShopCatalog::kUpgradeCount;
+using shopCatalog::kCharacterUpgradeCount;
+using shopCatalog::kDivineBlessingCount;
+using shopCatalog::kUpgradeCount;
 
 enum class ShopUpgradeEffect {
-	BaseHealth,
-	AttackPercent,
-	AttackSpeedPercent,
-	DefensePercent,
-	BaseSpeed,
-	ExperienceGain,
-	GoldGain,
-	LevelUpReroll,
+	kBaseHealth,
+	kAttackPercent,
+	kAttackSpeedPercent,
+	kDefensePercent,
+	kBaseSpeed,
+	kExperienceGain,
+	kGoldGain,
+	kLevelUpReroll,
 };
 
 struct ShopUpgradeDefinition {
@@ -36,13 +37,13 @@ struct ShopUpgradeDefinition {
 	const char* amountSuffix;
 	ShopUpgradeEffect effect;
 	float amount;
-	int maxLevel;
-	int fixedPrice;
+	int32_t maxLevel;
+	int32_t fixedPrice;
 };
 
-constexpr int kProgressiveUpgradeBasePrice = 100;
-constexpr int kProgressiveUpgradePricePerLevel = 75;
-constexpr int kNoFixedPrice = -1;
+constexpr int32_t kProgressiveUpgradeBasePrice = 100;
+constexpr int32_t kProgressiveUpgradePricePerLevel = 75;
+constexpr int32_t kNoFixedPrice = -1;
 constexpr const char* kUiFontName = "Yu Gothic UI";
 constexpr float kPrayerEffectDuration = 1.65f;
 
@@ -64,14 +65,14 @@ constexpr std::array<const char*, kUpgradeCount> kUpgradeDescriptions = {{
 
 /// <summary>表示、価格計算、購入効果が参照するショップ商品の単一定義です。</summary>
 constexpr std::array<ShopUpgradeDefinition, kUpgradeCount> kUpgradeDefinitions = {{
-	{"health", "最大HP", "", ShopUpgradeEffect::BaseHealth, 10.0f, 10, kNoFixedPrice},
-	{"attack", "攻撃力", "%", ShopUpgradeEffect::AttackPercent, 5.0f, 10, kNoFixedPrice},
-	{"attack_speed", "攻撃速度", "%", ShopUpgradeEffect::AttackSpeedPercent, 5.0f, 10, kNoFixedPrice},
-	{"defense", "防御力", "%", ShopUpgradeEffect::DefensePercent, 2.0f, 10, kNoFixedPrice},
-	{"speed", "移動速度", "", ShopUpgradeEffect::BaseSpeed, 0.01f, 10, kNoFixedPrice},
-	{"experience_gain", "[全体] 獲得経験値", "%", ShopUpgradeEffect::ExperienceGain, 10.0f, 10, kNoFixedPrice},
-	{"gold_gain", "[全体] 獲得G", "%", ShopUpgradeEffect::GoldGain, 10.0f, 10, kNoFixedPrice},
-	{"level_up_reroll", "[全体] レベルアップリロール解放", "", ShopUpgradeEffect::LevelUpReroll, 0.0f, 1, 300},
+	{"health", "最大HP", "", ShopUpgradeEffect::kBaseHealth, 10.0f, 10, kNoFixedPrice},
+	{"attack", "攻撃力", "%", ShopUpgradeEffect::kAttackPercent, 5.0f, 10, kNoFixedPrice},
+	{"attack_speed", "攻撃速度", "%", ShopUpgradeEffect::kAttackSpeedPercent, 5.0f, 10, kNoFixedPrice},
+	{"defense", "防御力", "%", ShopUpgradeEffect::kDefensePercent, 2.0f, 10, kNoFixedPrice},
+	{"speed", "移動速度", "", ShopUpgradeEffect::kBaseSpeed, 0.01f, 10, kNoFixedPrice},
+	{"experience_gain", "[全体] 獲得経験値", "%", ShopUpgradeEffect::kExperienceGain, 10.0f, 10, kNoFixedPrice},
+	{"gold_gain", "[全体] 獲得G", "%", ShopUpgradeEffect::kGoldGain, 10.0f, 10, kNoFixedPrice},
+	{"level_up_reroll", "[全体] レベルアップリロール解放", "", ShopUpgradeEffect::kLevelUpReroll, 0.0f, 1, 300},
 }};
 
 std::string GetUpgradeDisplayName(const ShopUpgradeDefinition& definition) {
@@ -84,15 +85,15 @@ std::string GetUpgradeDisplayName(const ShopUpgradeDefinition& definition) {
 }
 
 /// <summary>購入済みレベルに応じて次回購入価格を段階的に増加させます。</summary>
-int GetPrice(const ShopUpgradeDefinition& definition, int level) {
+int32_t GetPrice(const ShopUpgradeDefinition& definition, int32_t level) {
 	return definition.fixedPrice >= 0
 		? definition.fixedPrice
 		: kProgressiveUpgradeBasePrice + level * kProgressiveUpgradePricePerLevel;
 }
 
-using SceneUiUtility::CreateColorSprite;
-using SceneUiUtility::DrawColorSprite;
-using SceneUiUtility::DrawRotatedColorSprite;
+using sceneUiUtility::CreateColorSprite;
+using sceneUiUtility::DrawColorSprite;
+using sceneUiUtility::DrawRotatedColorSprite;
 }
 
 void ShopScene::Initialize() {
@@ -137,15 +138,15 @@ void ShopScene::Initialize() {
 		sprite->Initialize("Resources/2d/Sprite/circle.png");
 	}
 	for (auto& sprite : prayerLaserSprites_) sprite = CreateColorSprite();
-	titleTextObject_ = SceneUiUtility::CreateHeadingText("奉納", 42.0f, {1.0f, 0.93f, 0.78f, 1.0f}, DWRITE_FONT_WEIGHT_EXTRA_BOLD);
-	moneyTextObject_ = SceneUiUtility::CreateTextObject("", 22.0f, {1.0f, 0.80f, 0.25f, 1.0f}, kUiFontName);
-	shrineCaptionTextObject_ = SceneUiUtility::CreateTextObject("神楽殿 － 祈祷中", 21.0f, {1.0f, 0.92f, 0.78f, 1.0f}, kUiFontName);
-	categoryTextObjects_[0] = SceneUiUtility::CreateHeadingText("巫女の加護", 20.0f, {0.96f, 0.78f, 0.55f, 1.0f});
-	categoryTextObjects_[1] = SceneUiUtility::CreateHeadingText("神域の加護", 20.0f, {0.96f, 0.78f, 0.55f, 1.0f});
-	for (auto& item : itemTextObjects_) item = SceneUiUtility::CreateTextObject("", 19.0f, TextComponent::Anchor::Center, kUiFontName);
-	detailTextObject_ = SceneUiUtility::CreateTextObject("", 19.0f, {0.90f, 0.91f, 0.87f, 1.0f}, kUiFontName);
-	messageTextObject_ = SceneUiUtility::CreateTextObject("", 19.0f, {0.55f, 1.0f, 0.68f, 1.0f}, kUiFontName);
-	instructionTextObject_ = SceneUiUtility::CreateTextObject(
+	titleTextObject_ = sceneUiUtility::CreateHeadingText("奉納", 42.0f, {1.0f, 0.93f, 0.78f, 1.0f}, DWRITE_FONT_WEIGHT_EXTRA_BOLD);
+	moneyTextObject_ = sceneUiUtility::CreateTextObject("", 22.0f, {1.0f, 0.80f, 0.25f, 1.0f}, kUiFontName);
+	shrineCaptionTextObject_ = sceneUiUtility::CreateTextObject("神楽殿 － 祈祷中", 21.0f, {1.0f, 0.92f, 0.78f, 1.0f}, kUiFontName);
+	categoryTextObjects_[0] = sceneUiUtility::CreateHeadingText("巫女の加護", 20.0f, {0.96f, 0.78f, 0.55f, 1.0f});
+	categoryTextObjects_[1] = sceneUiUtility::CreateHeadingText("神域の加護", 20.0f, {0.96f, 0.78f, 0.55f, 1.0f});
+	for (auto& item : itemTextObjects_) item = sceneUiUtility::CreateTextObject("", 19.0f, TextComponent::Anchor::kCenter, kUiFontName);
+	detailTextObject_ = sceneUiUtility::CreateTextObject("", 19.0f, {0.90f, 0.91f, 0.87f, 1.0f}, kUiFontName);
+	messageTextObject_ = sceneUiUtility::CreateTextObject("", 19.0f, {0.55f, 1.0f, 0.68f, 1.0f}, kUiFontName);
+	instructionTextObject_ = sceneUiUtility::CreateTextObject(
 	    "WASD・方向キー・Pad: 商品    Enter / Pad A: 授かる    Q / Pad B: 戻る", 16.0f,
 	    {0.72f, 0.75f, 0.78f, 1.0f}, kUiFontName);
 	RefreshText();
@@ -158,11 +159,11 @@ void ShopScene::RefreshText() {
 	    "所持金  " + std::to_string(sceneManager_->GetMoney()) + " G     対象  < 全キャラクター共通 >");
 	for (size_t index = 0; index < itemTextObjects_.size(); ++index) {
 		const ShopUpgradeDefinition& definition = kUpgradeDefinitions[index];
-		const int level = sceneManager_->GetGlobalShopUpgradeLevel(definition.id);
+		const int32_t level = sceneManager_->GetGlobalShopUpgradeLevel(definition.id);
 		std::ostringstream stream;
-		const int maxLevel = definition.maxLevel;
+		const int32_t maxLevel = definition.maxLevel;
 		stream << GetUpgradeDisplayName(definition) << "\n";
-		if (definition.effect == ShopUpgradeEffect::LevelUpReroll) {
+		if (definition.effect == ShopUpgradeEffect::kLevelUpReroll) {
 			stream << (level >= maxLevel ? "授与済み" : std::to_string(GetPrice(definition, level)) + " G");
 		} else {
 			stream << "Lv." << level << " / " << maxLevel;
@@ -171,7 +172,7 @@ void ShopScene::RefreshText() {
 		}
 		TextComponent* text = itemTextObjects_[index]->GetComponent<TextComponent>();
 		text->SetText(stream.str());
-		text->SetColor(static_cast<int>(index) == selectedIndex_
+		text->SetColor(static_cast<int32_t>(index) == selectedIndex_
 		    ? Vector4{1.0f, 0.82f, 0.18f, 1.0f} : Vector4{0.88f, 0.92f, 1.0f, 1.0f});
 	}
 	detailTextObject_->GetComponent<TextComponent>()->SetText(
@@ -333,25 +334,25 @@ void ShopScene::PurchaseSelectedUpgrade() {
 	if (!sceneManager_) return;
 	const ShopUpgradeDefinition& definition = kUpgradeDefinitions[static_cast<size_t>(selectedIndex_)];
 	const char* upgradeId = definition.id;
-	const int level = sceneManager_->GetGlobalShopUpgradeLevel(upgradeId);
-	const int maxLevel = definition.maxLevel;
+	const int32_t level = sceneManager_->GetGlobalShopUpgradeLevel(upgradeId);
+	const int32_t maxLevel = definition.maxLevel;
 	if (level >= maxLevel) {
 		message_ = "この強化は最大レベルです";
 		RefreshText();
 		return;
 	}
-	const int price = GetPrice(definition, level);
+	const int32_t price = GetPrice(definition, level);
 	const ShopPurchaseResult purchaseResult = sceneManager_->PurchaseGlobalShopUpgrade(upgradeId, price, maxLevel);
-	if (purchaseResult != ShopPurchaseResult::Purchased) {
-		message_ = purchaseResult == ShopPurchaseResult::InsufficientFunds
+	if (purchaseResult != ShopPurchaseResult::kPurchased) {
+		message_ = purchaseResult == ShopPurchaseResult::kInsufficientFunds
 			? "お金が足りません"
-			: purchaseResult == ShopPurchaseResult::SaveFailed
+			: purchaseResult == ShopPurchaseResult::kSaveFailed
 				? "保存に失敗したため購入を取り消しました"
 				: "購入できませんでした";
 		RefreshText();
 		return;
 	}
-	AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
+	AudioManager::GetInstance().PlayEvent(SoundEvent::kUiDecide);
 	prayerEffectTime_ = 0.0f;
 	message_ = GetUpgradeDisplayName(definition) + " を購入しました";
 	RefreshText();
@@ -429,10 +430,10 @@ void ShopScene::Draw2D() {
 
 	for (size_t index = 0; index < itemTextObjects_.size(); ++index) {
 		const bool isDivineBlessing = index >= kCharacterUpgradeCount;
-		const int row = isDivineBlessing ? static_cast<int>(index) - kCharacterUpgradeCount : static_cast<int>(index);
+		const int32_t row = isDivineBlessing ? static_cast<int32_t>(index) - kCharacterUpgradeCount : static_cast<int32_t>(index);
 		const float cardX = contentX + (isDivineBlessing ? cardWidth + columnGap : 0.0f);
 		const float cardY = gridTop + row * (cardHeight + rowGap);
-		const bool isSelected = static_cast<int>(index) == selectedIndex_;
+		const bool isSelected = static_cast<int32_t>(index) == selectedIndex_;
 		DrawColorSprite(itemPanelSprites_[index].get(), cardX, cardY, cardWidth, cardHeight,
 		    isSelected ? Vector4{0.32f, 0.095f, 0.045f, 0.98f} : Vector4{0.105f, 0.095f, 0.10f, 0.94f});
 		itemTextObjects_[index]->GetTransform().translate = {cardX + cardWidth * 0.5f, cardY + cardHeight * 0.5f, 0.0f};

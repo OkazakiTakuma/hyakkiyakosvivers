@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "AudioManager.h"
 #include "helpers/BaseSceneCollisionHelpers.h"
@@ -197,7 +198,7 @@ void BaseScene::ResolveEnemyLinks() {
 
 void BaseScene::BeginRuntimeBossEncounter(const Entity& boss) {
 	enemySpawnSystem_.BeginBossEncounter(boss.GetName());
-	AudioManager::GetInstance().PlayEvent(SoundEvent::BossAppear);
+	AudioManager::GetInstance().PlayEvent(SoundEvent::kBossAppear);
 }
 
 std::optional<BaseScene::WavePlaytestCamera> BaseScene::GetWavePlaytestCamera() const {
@@ -217,7 +218,7 @@ std::optional<BaseScene::WavePlaytestCamera> BaseScene::GetWavePlaytestCamera() 
 void BaseScene::InitializeWavePlaytest(const EnemyWave& wave, const std::string& playerType,
 	const WavePlaytestCamera& cameraSettings, bool editPlacement) {
 	ModelManager::GetInstance()->LoadModel("terrain.obj", false, "/3d/Stage/Terrain");
-	if (auto* floor = CreateEditorObject(EditorCreateType::LoadedModel, "terrain.obj")) {
+	if (auto* floor = CreateEditorObject(EditorCreateType::kLoadedModel, "terrain.obj")) {
 		// テスト中は地形の衝突を入れず、配置したウェーブの動きを確認できる平面を表示する。
 		float halfExtent = editPlacement ? 160.0f : 40.0f;
 		for (const auto& member : wave) {
@@ -228,7 +229,7 @@ void BaseScene::InitializeWavePlaytest(const EnemyWave& wave, const std::string&
 		floor->Update();
 	}
 
-	Entity* player = CreateEditorObject(EditorCreateType::Player, playerType);
+	Entity* player = CreateEditorObject(EditorCreateType::kPlayer, playerType);
 	if (!player) {
 		return;
 	}
@@ -388,7 +389,7 @@ void BaseScene::BeginBossEntrancePresentation(Entity& boss, Entity* player) {
 
 	EulerTransform entranceTransform = bossEntrancePresentation_.finalTransform;
 	entranceTransform.translate.y += 5.5f;
-	entranceTransform.rotate.y += MathConstants::kPi;
+	entranceTransform.rotate.y += mathConstants::kPi;
 	entranceTransform.scale = 0.22f * entranceTransform.scale;
 	boss.GetTransform() = entranceTransform;
 	if (Object3dComponent* object3d = boss.GetComponent<Object3dComponent>()) {
@@ -396,12 +397,12 @@ void BaseScene::BeginBossEntrancePresentation(Entity& boss, Entity* player) {
 	}
 
 	if (!bossEntranceBarSprite_) {
-		bossEntranceBarSprite_ = SceneUiUtility::CreateColorSprite();
-		bossEntranceAccentSprite_ = SceneUiUtility::CreateColorSprite();
-		bossEntranceTitleTextObject_ = SceneUiUtility::CreateHeadingText(
+		bossEntranceBarSprite_ = sceneUiUtility::CreateColorSprite();
+		bossEntranceAccentSprite_ = sceneUiUtility::CreateColorSprite();
+		bossEntranceTitleTextObject_ = sceneUiUtility::CreateHeadingText(
 			"強敵出現", 52.0f, {1.0f, 0.88f, 0.70f, 1.0f}, DWRITE_FONT_WEIGHT_BOLD);
 	}
-	SetGameplayMode(GameplayMode::Intro);
+	SetGameplayMode(GameplayMode::kIntro);
 }
 
 void BaseScene::UpdateBossEntrancePresentation() {
@@ -416,7 +417,7 @@ void BaseScene::UpdateBossEntrancePresentation() {
 		}
 		bossEntrancePresentation_ = {};
 		PostEffect::GetInstance()->SetCinematicRadialBlur(0.0f);
-		SetGameplayMode(GameplayMode::Playing);
+		SetGameplayMode(GameplayMode::kPlaying);
 		return;
 	}
 
@@ -425,11 +426,11 @@ void BaseScene::UpdateBossEntrancePresentation() {
 		bossEntrancePresentation_.elapsedSeconds / kBossEntranceDuration);
 	const float descent = BossEntranceSmoothStep((normalizedTime - 0.08f) / 0.58f);
 	const float remaining = 1.0f - descent;
-	const float impactPulse = std::sin(BossEntranceSaturate((normalizedTime - 0.58f) / 0.20f) * MathConstants::kPi);
+	const float impactPulse = std::sin(BossEntranceSaturate((normalizedTime - 0.58f) / 0.20f) * mathConstants::kPi);
 
 	EulerTransform transform = bossEntrancePresentation_.finalTransform;
 	transform.translate.y += remaining * remaining * 5.5f;
-	transform.rotate.y += remaining * MathConstants::kPi;
+	transform.rotate.y += remaining * mathConstants::kPi;
 	const float scale = 0.22f + descent * 0.78f + impactPulse * 0.10f;
 	transform.scale = scale * bossEntrancePresentation_.finalTransform.scale;
 	boss->GetTransform() = transform;
@@ -447,7 +448,7 @@ void BaseScene::UpdateBossEntrancePresentation() {
 			? player->GetTransform().translate - bossEntrancePresentation_.finalTransform.translate
 			: Vector3{0.0f, 0.0f, -1.0f};
 		cameraSide.y = 0.0f;
-		if (Length(cameraSide) <= MathConstants::kDirectionEpsilon) {
+		if (Length(cameraSide) <= mathConstants::kDirectionEpsilon) {
 			cameraSide = {0.0f, 0.0f, -1.0f};
 		} else {
 			cameraSide = Normalize(cameraSide);
@@ -474,9 +475,9 @@ void BaseScene::UpdateBossEntrancePresentation() {
 		}
 		bossEntrancePresentation_.active = false;
 		PostEffect::GetInstance()->SetCinematicRadialBlur(0.0f);
-		SetGameplayMode(GameplayMode::Playing);
-		if (Camera* camera = Object3dCommon::GetInstance()->GetDefaultCamera()) {
-			camera->SetFovY(bossEntrancePresentation_.cameraFovY);
+		SetGameplayMode(GameplayMode::kPlaying);
+		if (Camera* defaultCamera = Object3dCommon::GetInstance()->GetDefaultCamera()) {
+			defaultCamera->SetFovY(bossEntrancePresentation_.cameraFovY);
 		}
 		ApplyActiveCamera();
 	}
@@ -497,16 +498,16 @@ void BaseScene::DrawBossEntranceWorldEffect() {
 		return;
 	}
 
-	constexpr int kSegments = 56;
+	constexpr int32_t kSegments = 56;
 	const Vector3 center = bossEntrancePresentation_.finalTransform.translate + Vector3{0.0f, 0.045f, 0.0f};
-	for (int ring = 0; ring < 3; ++ring) {
+	for (int32_t ring = 0; ring < 3; ++ring) {
 		const float localProgress = BossEntranceSaturate(ringProgress - ring * 0.11f);
 		const float radius = 0.7f + localProgress * (4.8f + ring * 0.8f);
 		const float alpha = (1.0f - localProgress) * (0.72f - ring * 0.14f);
 		const Vector4 color{1.0f, 0.24f + ring * 0.12f, 0.08f, alpha};
 		Vector3 previous = center + Vector3{0.0f, 0.0f, radius};
-		for (int segment = 1; segment <= kSegments; ++segment) {
-			const float angle = MathConstants::kTwoPi * segment / kSegments;
+		for (int32_t segment = 1; segment <= kSegments; ++segment) {
+			const float angle = mathConstants::kTwoPi * segment / kSegments;
 			const Vector3 point = center + radius * Vector3{std::sin(angle), 0.0f, std::cos(angle)};
 			LineDrawer::GetInstance()->DrawLine(previous, point, color, true);
 			previous = point;
@@ -533,13 +534,13 @@ void BaseScene::DrawBossEntrancePresentation2D() {
 	const float barHeight = height * 0.105f * fadeIn;
 
 	SpriteCommon::GetInstance()->SetDraw(kBlendModeNormal);
-	SceneUiUtility::DrawColorSprite(
+	sceneUiUtility::DrawColorSprite(
 		bossEntranceBarSprite_.get(), 0.0f, 0.0f, width, barHeight,
 		{0.025f, 0.004f, 0.008f, 0.94f * alpha});
-	SceneUiUtility::DrawColorSprite(
+	sceneUiUtility::DrawColorSprite(
 		bossEntranceBarSprite_.get(), 0.0f, height - barHeight, width, barHeight,
 		{0.025f, 0.004f, 0.008f, 0.94f * alpha});
-	SceneUiUtility::DrawColorSprite(
+	sceneUiUtility::DrawColorSprite(
 		bossEntranceAccentSprite_.get(), width * 0.23f, height * 0.69f,
 		width * 0.54f, 2.0f + 2.0f * fadeIn,
 		{1.0f, 0.18f, 0.05f, 0.82f * alpha});
@@ -607,7 +608,7 @@ void BaseScene::CreateBossArenaWalls(const EnemySpawnPointComponent::BossEncount
 		barrierVisual->GetTransform().translate = placement.position;
 		barrierVisual->GetTransform().rotate = placement.tangent.x != 0.0f
 			? Vector3{}
-			: Vector3{0.0f, MathConstants::kPi * 0.5f, 0.0f};
+			: Vector3{0.0f, mathConstants::kPi * 0.5f, 0.0f};
 		barrierVisual->GetTransform().scale = {barrierHalfLength, height * 0.5f, 1.0f};
 
 		Object3dComponent* visual = barrierVisual->AddComponent<Object3dComponent>();
@@ -775,7 +776,7 @@ void BaseScene::UpdateLoopingTerrain() {
 
 void BaseScene::UpdateEditorObjectPicking() {
 #ifdef USE_IMGUI
-	constexpr int kLeftMouseButton = 0;
+	constexpr int32_t kLeftMouseButton = 0;
 	Input* input = Input::GetInstance();
 	if (!input->TriggerMouseButton(kLeftMouseButton)) {
 		return;
@@ -807,15 +808,15 @@ void BaseScene::UpdateEditorObjectPicking() {
 	const float ndcX = ((mouseX - viewLeft) / width) * 2.0f - 1.0f;
 	const float ndcY = 1.0f - ((mouseY - viewTop) / height) * 2.0f;
 	const Matrix4x4 inverseViewProjection = Inverse(camera->GetViewProjectionMatrix());
-	const Vector3 nearPoint = BaseSceneEditorGeometry::TransformCoord({ndcX, ndcY, 0.0f}, inverseViewProjection);
-	const Vector3 farPoint = BaseSceneEditorGeometry::TransformCoord({ndcX, ndcY, 1.0f}, inverseViewProjection);
+	const Vector3 nearPoint = baseSceneEditorGeometry::TransformCoord({ndcX, ndcY, 0.0f}, inverseViewProjection);
+	const Vector3 farPoint = baseSceneEditorGeometry::TransformCoord({ndcX, ndcY, 1.0f}, inverseViewProjection);
 	const Vector3 rayDirection = Normalize(farPoint - nearPoint);
 
-	int hitIndex = -1;
+	int32_t hitIndex = -1;
 	float nearestDistance = 100000.0f;
-	for (int index = 0; index < static_cast<int>(sceneObjects_.size()); ++index) {
+	for (int32_t index = 0; index < static_cast<int32_t>(sceneObjects_.size()); ++index) {
 		float distance = 0.0f;
-		if (BaseSceneEditorGeometry::IntersectRayToOBB(nearPoint, rayDirection, BaseSceneEditorGeometry::MakePickOBB(sceneObjects_[index].get()), distance) && distance < nearestDistance) {
+		if (baseSceneEditorGeometry::IntersectRayToOBB(nearPoint, rayDirection, baseSceneEditorGeometry::MakePickOBB(sceneObjects_[index].get()), distance) && distance < nearestDistance) {
 			nearestDistance = distance;
 			hitIndex = index;
 		}
@@ -832,8 +833,8 @@ void BaseScene::UpdateEditorObjectPicking() {
 /// </summary>
 void BaseScene::UpdateEditorCameraControl() {
 #ifdef USE_IMGUI
-	constexpr int kLeftMouseButton = 0;
-	constexpr int kMiddleMouseButton = 2;
+	constexpr int32_t kLeftMouseButton = 0;
+	constexpr int32_t kMiddleMouseButton = 2;
 	constexpr float kRotateSpeed = 0.004f;
 	constexpr float kPanSpeed = 0.0015f;
 
@@ -853,7 +854,7 @@ void BaseScene::UpdateEditorCameraControl() {
 		return;
 	}
 
-	const int selectedObjectIndex = sceneEditorState_.GetSelectedObjectIndex();
+	const int32_t selectedObjectIndex = sceneEditorState_.GetSelectedObjectIndex();
 	Entity* selectedObject =
 	    sceneEditorState_.HasValidSelection(sceneObjects_.size())
 	        ? sceneObjects_[selectedObjectIndex].get()
@@ -871,7 +872,7 @@ void BaseScene::UpdateEditorCameraControl() {
 		cameraTransform = &activeCameraObject->GetTransform();
 		cameraPosition = cameraTransform->translate;
 		cameraRotate = cameraTransform->rotate;
-	} else if (BaseSceneEditorGeometry::TryGetCameraTransform(fallbackCamera_, cameraPosition, cameraRotate)) {
+	} else if (baseSceneEditorGeometry::TryGetCameraTransform(fallbackCamera_, cameraPosition, cameraRotate)) {
 		fallbackCamera = fallbackCamera_;
 	} else {
 		return;
@@ -883,13 +884,13 @@ void BaseScene::UpdateEditorCameraControl() {
 		if (selectedObject) {
 			const Vector3 target = selectedObject->GetTransform().translate;
 			Vector3 offset = cameraPosition - target;
-			if (Length(offset) > MathConstants::kDirectionEpsilon) {
+			if (Length(offset) > mathConstants::kDirectionEpsilon) {
 				const Vector3 worldUp{0.0f, 1.0f, 0.0f};
-				offset = BaseSceneEditorGeometry::RotateAroundAxis(offset, worldUp, yawDelta);
+				offset = baseSceneEditorGeometry::RotateAroundAxis(offset, worldUp, yawDelta);
 
 				Vector3 right = Cross(worldUp, Normalize(offset));
-				if (Length(right) > MathConstants::kDirectionEpsilon) {
-					offset = BaseSceneEditorGeometry::RotateAroundAxis(offset, right, pitchDelta);
+				if (Length(right) > mathConstants::kDirectionEpsilon) {
+					offset = baseSceneEditorGeometry::RotateAroundAxis(offset, right, pitchDelta);
 				}
 				cameraPosition = target + offset;
 			}

@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "AudioManager.h"
 #include "SceneManager.h"
 
@@ -104,8 +105,8 @@ void ApplyFadeWhiteFog(float coverage, bool keepBaseFog) {
 /// SceneIndex を検索して取得します。
 /// </summary>
 /// <param name="sceneName">対象となるシーン名を指定します。</param>
-int FindSceneIndex(const std::string& sceneName) {
-	for (int index = 0; index < static_cast<int>(_countof(kSceneNames)); ++index) {
+int32_t FindSceneIndex(const std::string& sceneName) {
+	for (int32_t index = 0; index < static_cast<int32_t>(_countof(kSceneNames)); ++index) {
 		if (sceneName == kSceneNames[index]) {
 			return index;
 		}
@@ -131,24 +132,24 @@ SceneManager::SceneManager() {
 	demoGuideBackgroundSprite_ = std::make_unique<Sprite>();
 	demoGuideBackgroundSprite_->Initialize(kTransitionTextureKey);
 	demoGuideBackgroundSprite_->SetAnchorPoint({0.0f, 0.0f});
-	demoGuideTextObject_ = SceneUiUtility::CreateTextObject(
+	demoGuideTextObject_ = sceneUiUtility::CreateTextObject(
 		"デモプレイ再生中    F1: 停止", 20.0f,
 		Vector4{1.0f, 0.94f, 0.72f, 1.0f}, "Yu Gothic UI");
-	demoParticleGuideTextObject_ = SceneUiUtility::CreateTextObject(
-		"", 19.0f, TextComponent::Anchor::TopLeft, "Yu Gothic UI");
+	demoParticleGuideTextObject_ = sceneUiUtility::CreateTextObject(
+		"", 19.0f, TextComponent::Anchor::kTopLeft, "Yu Gothic UI");
 	demoParticleGuideTextObject_->GetComponent<TextComponent>()->SetColor(
 		{0.90f, 0.96f, 1.0f, 1.0f});
-	demoParticleGuideBackgroundSprite_ = SceneUiUtility::CreateColorSprite();
+	demoParticleGuideBackgroundSprite_ = sceneUiUtility::CreateColorSprite();
 }
 
 void SceneManager::LoadGameProgress() {
 	GameProgressSaveData loaded;
-	const GameProgressLoadStatus status = GameProgressRepository::Load(loaded);
-	if (status == GameProgressLoadStatus::NotFound) {
+	const GameProgressLoadStatus status = gameProgressRepository::Load(loaded);
+	if (status == GameProgressLoadStatus::kNotFound) {
 		// 初回起動では各クラスの初期値をそのまま使用する。
 		return;
 	}
-	if (status == GameProgressLoadStatus::Invalid) {
+	if (status == GameProgressLoadStatus::kInvalid) {
 		// 破損をファイル不在と区別し、安全な新規ゲーム状態へ明示的に戻す。
 		gameProgress_.ResetEconomy();
 		gameProgress_.ResetUnlocks();
@@ -180,7 +181,7 @@ bool SceneManager::SaveGameProgress() const {
 	data.clearedGameplayStageIds = gameProgress_.GetClearedGameplayStageIds();
 	data.unlockedPlayerTypeNames = gameProgress_.GetUnlockedPlayerTypeNames();
 	// SceneManagerは保存形式を知らず、現在の進行値をRepositoryへ渡すだけにする。
-	return GameProgressRepository::Save(data);
+	return gameProgressRepository::Save(data);
 }
 
 bool SceneManager::IsPlayerTypeUnlocked(const std::string& playerTypeName) const {
@@ -195,8 +196,8 @@ std::string SceneManager::GetPlayerUnlockPrerequisiteStage(const std::string& pl
 
 void SceneManager::LoadStageUnlockConditions() {
 	std::unordered_map<std::string, std::string> loadedConditions;
-	const StageUnlockConditionsLoadStatus status = StageUnlockConditionsRepository::Load(loadedConditions);
-	if (status == StageUnlockConditionsLoadStatus::Loaded) {
+	const StageUnlockConditionsLoadStatus status = stageUnlockConditionsRepository::Load(loadedConditions);
+	if (status == StageUnlockConditionsLoadStatus::kLoaded) {
 		// Repositoryが検証した対応表だけを採用し、不在・破損時は既定条件を維持する。
 		stageUnlockCatalog_.ReplaceStagePrerequisites(loadedConditions);
 	}
@@ -204,7 +205,7 @@ void SceneManager::LoadStageUnlockConditions() {
 
 void SceneManager::SaveStageUnlockConditions() const {
 	// SceneManagerは条件表だけを渡し、保存形式と並び順はRepositoryへ任せる。
-	StageUnlockConditionsRepository::Save(stageUnlockCatalog_.GetStagePrerequisites());
+	stageUnlockConditionsRepository::Save(stageUnlockCatalog_.GetStagePrerequisites());
 }
 
 bool SceneManager::IsGameplayStageUnlocked(const std::string& stageId) const {
@@ -240,7 +241,7 @@ void SceneManager::ResetGameProgress() {
 	SaveGameProgress();
 }
 
-void SceneManager::AddMoney(int amount) {
+void SceneManager::AddMoney(int32_t amount) {
 	if (IsWavePlaytestActive() || IsDebugBattleActive()) return;
 	// 金額の妥当性と加算はGameProgressへ委譲し、変更がない場合は保存しない。
 	if (!gameProgress_.AddMoney(amount)) return;
@@ -248,7 +249,7 @@ void SceneManager::AddMoney(int amount) {
 	SaveGameProgress();
 }
 
-bool SceneManager::SpendMoney(int amount) {
+bool SceneManager::SpendMoney(int32_t amount) {
 	// 不正価格と残高判定をGameProgressへ集約し、SceneManagerは永続化だけを担当する。
 	if (!gameProgress_.SpendMoney(amount)) return false;
 	// 購入直後の残高を永続化し、次回起動時の所持金表示へ反映する。
@@ -257,23 +258,23 @@ bool SceneManager::SpendMoney(int amount) {
 }
 
 ShopPurchaseResult SceneManager::PurchaseGlobalShopUpgrade(
-	const std::string& upgradeId, int price, int maxLevel) {
+	const std::string& upgradeId, int32_t price, int32_t maxLevel) {
 	// 保存に失敗した場合にメモリ上の残高と購入レベルも購入前へ戻せるようスナップショットを保持する。
 	const GameProgress previousProgress = gameProgress_;
 	const ShopPurchaseResult result = gameProgress_.PurchaseGlobalUpgrade(upgradeId, price, maxLevel);
-	if (result != ShopPurchaseResult::Purchased) return result;
-	if (SaveGameProgress()) return ShopPurchaseResult::Purchased;
+	if (result != ShopPurchaseResult::kPurchased) return result;
+	if (SaveGameProgress()) return ShopPurchaseResult::kPurchased;
 	gameProgress_ = previousProgress;
-	return ShopPurchaseResult::SaveFailed;
+	return ShopPurchaseResult::kSaveFailed;
 }
 
-int SceneManager::GetShopUpgradeLevelForPlayer(
+int32_t SceneManager::GetShopUpgradeLevelForPlayer(
 	const std::string& playerTypeName, const std::string& upgradeId) const {
 	return gameProgress_.GetPlayerUpgradeLevel(playerTypeName, upgradeId);
 }
 
 void SceneManager::SetShopUpgradeLevelForPlayer(
-	const std::string& playerTypeName, const std::string& upgradeId, int level) {
+	const std::string& playerTypeName, const std::string& upgradeId, int32_t level) {
 	const std::vector<std::string> playerTypeNames = LoadPlayerTypeNames();
 	if (upgradeId.empty() || playerTypeName == "Default" ||
 	    std::find(playerTypeNames.begin(), playerTypeNames.end(), playerTypeName) == playerTypeNames.end()) {
@@ -284,11 +285,11 @@ void SceneManager::SetShopUpgradeLevelForPlayer(
 	SaveGameProgress();
 }
 
-int SceneManager::GetGlobalShopUpgradeLevel(const std::string& upgradeId) const {
+int32_t SceneManager::GetGlobalShopUpgradeLevel(const std::string& upgradeId) const {
 	return gameProgress_.GetGlobalUpgradeLevel(upgradeId);
 }
 
-void SceneManager::SetGlobalShopUpgradeLevel(const std::string& upgradeId, int level) {
+void SceneManager::SetGlobalShopUpgradeLevel(const std::string& upgradeId, int32_t level) {
 	gameProgress_.SetGlobalUpgradeLevel(upgradeId, level);
 	// 購入直後に保存し、ゲームを閉じても全体強化レベルが失われないようにする。
 	SaveGameProgress();
@@ -298,7 +299,7 @@ float SceneManager::GetGlobalExperienceBonusPercent() const {
 	return gameProgress_.GetGlobalExperienceBonusPercent();
 }
 
-int SceneManager::ApplyGlobalGoldBonus(int baseAmount) const {
+int32_t SceneManager::ApplyGlobalGoldBonus(int32_t baseAmount) const {
 	return gameProgress_.ApplyGlobalGoldBonus(baseAmount);
 }
 
@@ -319,7 +320,7 @@ PlayerStats SceneManager::ApplyGlobalShopStatUpgrades(const PlayerStats& stats) 
 void SceneManager::Update() {
 	const bool switchedWaveScene = UpdateWavePlaytest();
 	// 起動直後の最初のシーンだけは演出を待たずに読み込みます。
-	if (nextScene_ && transitionPhase_ == TransitionPhase::Idle) {
+	if (nextScene_ && transitionPhase_ == TransitionPhase::kIdle) {
 		SwitchToNextScene();
 	}
 	UpdateTransition();
@@ -330,15 +331,15 @@ void SceneManager::Update() {
 	if (scene_) {
 		// FadeWhiteのOut中は退出演出を進め、タイトルへ戻るIn中は黒幕を開いて減少する深度霧を見せます。
 		const bool updatesBehindFadeWhite =
-			transitionPhase_ == TransitionPhase::Out && activeTransitionType_ == SceneTransitionType::FadeWhite;
+			transitionPhase_ == TransitionPhase::kOut && activeTransitionType_ == SceneTransitionType::kFadeWhite;
 		const bool revealsTitleBehindFadeWhite =
-			transitionPhase_ == TransitionPhase::In && activeTransitionType_ == SceneTransitionType::FadeWhite &&
+			transitionPhase_ == TransitionPhase::kIn && activeTransitionType_ == SceneTransitionType::kFadeWhite &&
 			currentSceneName_ == "TITLE";
 		const bool revealsDemo = demoDirector_.IsActive() && currentSceneName_ == "GAMEPLAY" &&
-			transitionPhase_ == TransitionPhase::In;
+			transitionPhase_ == TransitionPhase::kIn;
 		const bool shouldUpdateScene =
 			!switchedWaveScene &&
-			(transitionPhase_ == TransitionPhase::Idle || updatesBehindFadeWhite || revealsTitleBehindFadeWhite || revealsDemo) &&
+			(transitionPhase_ == TransitionPhase::kIdle || updatesBehindFadeWhite || revealsTitleBehindFadeWhite || revealsDemo) &&
 		    (isScenePlaying_ || isFrameStepRequested_) &&
 		    !IsWavePlacementEditing() &&
 		    (!IsWavePlaytestActive() || !scene_->IsPlayerDefeated());
@@ -475,7 +476,7 @@ void SceneManager::UpdateDemoPlay() {
 	if (input && input->TriggerKey(DIK_F1)) {
 		demoToggleRequested_ = !demoToggleRequested_;
 	}
-	if (transitionPhase_ != TransitionPhase::Idle || nextScene_) return;
+	if (transitionPhase_ != TransitionPhase::kIdle || nextScene_) return;
 
 	if (demoToggleRequested_) {
 		demoToggleRequested_ = false;
@@ -486,12 +487,12 @@ void SceneManager::UpdateDemoPlay() {
 			SetSelectedGameplayStageId("stage2");
 		} else {
 			SetSelectedGameplayStageId(stageBeforeDemo_);
-			ChangeScene("TITLE", SceneTransitionType::Fade);
+			ChangeScene("TITLE", SceneTransitionType::kFade);
 			return;
 		}
 	}
 	if (demoDirector_.ShouldStartGameplay(currentSceneName_, GameTime::GetUnscaledDeltaTime())) {
-		ChangeScene("GAMEPLAY", SceneTransitionType::Fade, 0.35f, 0.35f);
+		ChangeScene("GAMEPLAY", SceneTransitionType::kFade, 0.35f, 0.35f);
 	}
 }
 
@@ -537,7 +538,7 @@ void SceneManager::DrawDemoPlayGuide() {
 	const bool isGameplay = currentSceneName_ == "GAMEPLAY";
 	const float panelY = isGameplay ? (std::max)(18.0f, screenHeight - panelHeight - 56.0f) : 18.0f;
 	SpriteCommon::GetInstance()->SetDraw(kBlendModeNormal);
-	SceneUiUtility::DrawColorSprite(
+	sceneUiUtility::DrawColorSprite(
 		demoGuideBackgroundSprite_.get(), panelX, panelY, panelWidth, panelHeight,
 		{0.02f, 0.03f, 0.06f, 0.82f});
 	demoGuideTextObject_->GetTransform().translate = {
@@ -593,7 +594,7 @@ void SceneManager::DrawDemoPlayGuide() {
 	constexpr float kParticlePanelY = 70.0f;
 	constexpr float kParticlePanelWidth = 520.0f;
 	const float particlePanelHeight = 76.0f + static_cast<float>((std::min)(activeGroups.size(), size_t{5})) * 25.0f;
-	SceneUiUtility::DrawColorSprite(
+	sceneUiUtility::DrawColorSprite(
 		demoParticleGuideBackgroundSprite_.get(), kParticlePanelX, kParticlePanelY,
 		kParticlePanelWidth, particlePanelHeight, {0.015f, 0.035f, 0.075f, 0.88f});
 	TextComponent* guideTextComponent = demoParticleGuideTextObject_->GetComponent<TextComponent>();
@@ -612,12 +613,12 @@ void SceneManager::Draw3D() {
 		const bool separateCombat = scene_->DrawsGrassBetweenSceneLayers();
 		if (separateCombat) {
 			Object3dCommon::GetInstance()->SetDraw();
-			scene_->DrawSceneObjects3D(BaseScene::SceneDrawLayer::Environment);
+			scene_->DrawSceneObjects3D(BaseScene::SceneDrawLayer::kEnvironment);
 		}
 		scene_->Draw3D();
 		Object3dCommon::GetInstance()->SetDraw();
 		scene_->DrawSceneObjects3D(separateCombat
-			? BaseScene::SceneDrawLayer::Combat : BaseScene::SceneDrawLayer::All);
+			? BaseScene::SceneDrawLayer::kCombat : BaseScene::SceneDrawLayer::kAll);
 		// 個別シーンで描画を呼び忘れないよう、現在のカメラを使ってここで一括描画します。
 		Camera* camera = Object3dCommon::GetInstance()->GetDefaultCamera();
 		if (camera && scene_->IsParticleRenderingEnabled()) {
@@ -685,7 +686,7 @@ void SceneManager::DrawEditorImGui() {
 	if (ImGui::Button("シーンを切り替え")) {
 		const std::string_view destination = kSceneNames[selectedSceneIndex_];
 		if (IsDebugBattleActive() || destination == "DEBUG_BATTLE") {
-			ChangeScene(kSceneNames[selectedSceneIndex_], SceneTransitionType::None);
+			ChangeScene(kSceneNames[selectedSceneIndex_], SceneTransitionType::kNone);
 		} else {
 			ChangeScene(kSceneNames[selectedSceneIndex_]);
 		}
@@ -718,7 +719,7 @@ void SceneManager::DrawEditorImGui() {
 		ImGui::SameLine();
 		ImGui::BeginDisabled(nextScene_ != nullptr || IsTransitioning() || requestedWavePlacementMode_.has_value());
 		if (ImGui::Button("デバッグ戦闘を開く")) {
-			ChangeScene("DEBUG_BATTLE", SceneTransitionType::None);
+			ChangeScene("DEBUG_BATTLE", SceneTransitionType::kNone);
 		}
 		ImGui::EndDisabled();
 	}
@@ -727,18 +728,18 @@ void SceneManager::DrawEditorImGui() {
 		ImGui::End();
 		auto& battle = static_cast<DebugBattleScene&>(*scene_);
 		const auto action = battle.DrawControls(isScenePlaying_, nextScene_ != nullptr || IsTransitioning());
-		if (action != DebugBattleScene::Action::None) {
-			const bool exiting = action == DebugBattleScene::Action::Exit;
-			ChangeScene(exiting ? "TITLE" : "DEBUG_BATTLE", SceneTransitionType::None);
-			if (action == DebugBattleScene::Action::Retry || action == DebugBattleScene::Action::StartPreset) {
+		if (action != DebugBattleScene::Action::kNone) {
+			const bool exiting = action == DebugBattleScene::Action::kExit;
+			ChangeScene(exiting ? "TITLE" : "DEBUG_BATTLE", SceneTransitionType::kNone);
+			if (action == DebugBattleScene::Action::kRetry || action == DebugBattleScene::Action::kStartPreset) {
 				static_cast<DebugBattleScene&>(*nextScene_).QueueReplayFrom(
-					battle, action == DebugBattleScene::Action::StartPreset);
+					battle, action == DebugBattleScene::Action::kStartPreset);
 			}
 		}
 		return;
 	}
 
-	int transitionType = static_cast<int>(transitionSettings_.type);
+	int32_t transitionType = static_cast<int32_t>(transitionSettings_.type);
 	// エディターから既定パターン、往復時間、色を実行中に調整できるようにする。
 	ImGui::SetNextItemWidth(150.0f);
 	if (ImGui::Combo("シーン切り替え演出", &transitionType, kTransitionNames, _countof(kTransitionNames))) {
@@ -773,7 +774,7 @@ void SceneManager::DrawEditorImGui() {
 	ImGui::Text("ステージパターン");
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(180.0f);
-	if (ImGui::Combo("##GameplayStagePattern", &selectedGameplayStageIndex_, stageNames.data(), static_cast<int>(stageNames.size()))) {
+	if (ImGui::Combo("##GameplayStagePattern", &selectedGameplayStageIndex_, stageNames.data(), static_cast<int32_t>(stageNames.size()))) {
 		selectedGameplayStageId_ = gameplayStageIds_[selectedGameplayStageIndex_];
 	}
 	ImGui::SameLine();
@@ -798,10 +799,10 @@ void SceneManager::DrawEditorImGui() {
 		prerequisiteLabelPointers.push_back(label.c_str());
 	}
 	const std::string currentPrerequisite = GetGameplayStageUnlockPrerequisite(selectedGameplayStageId_);
-	int prerequisiteIndex = 0;
+	int32_t prerequisiteIndex = 0;
 	const auto prerequisiteFound = std::find(prerequisiteIds.begin(), prerequisiteIds.end(), currentPrerequisite);
 	if (prerequisiteFound != prerequisiteIds.end()) {
-		prerequisiteIndex = static_cast<int>(std::distance(prerequisiteIds.begin(), prerequisiteFound));
+		prerequisiteIndex = static_cast<int32_t>(std::distance(prerequisiteIds.begin(), prerequisiteFound));
 	}
 	ImGui::SetNextItemWidth(180.0f);
 	if (selectedGameplayStageId_ == "default") {
@@ -809,7 +810,7 @@ void SceneManager::DrawEditorImGui() {
 		ImGui::BeginDisabled();
 	}
 	if (ImGui::Combo("開放に必要なクリア済みステージ", &prerequisiteIndex, prerequisiteLabelPointers.data(),
-	    static_cast<int>(prerequisiteLabelPointers.size()))) {
+	    static_cast<int32_t>(prerequisiteLabelPointers.size()))) {
 		const std::string& newPrerequisite = prerequisiteIds[prerequisiteIndex];
 		if (newPrerequisite.empty()) {
 			// 対応表から削除されたステージは、IsGameplayStageUnlockedで常時開放として扱われる。
@@ -851,7 +852,7 @@ void SceneManager::DrawEditorImGui() {
 			const std::string newStageId = newGameplayStageIdBuffer_.data();
 			if (!IsValidGameplayStageId(newStageId) || newStageId == "default") {
 				gameplayStageMessage_ = "英数字、ハイフン、アンダースコアを使ってください。default は予約済みです。";
-			} else if (std::filesystem::exists(StringUtility::Utf8ToPath(GetGameplayStageJsonPath(newStageId)))) {
+			} else if (std::filesystem::exists(stringUtility::Utf8ToPath(GetGameplayStageJsonPath(newStageId)))) {
 				gameplayStageMessage_ = "同じIDのパターンが存在します：" + newStageId;
 			} else {
 				selectedGameplayStageId_ = newStageId;
@@ -902,13 +903,13 @@ void SceneManager::RefreshGameplayStagePatterns() {
 	gameplayStageIds_.clear();
 	gameplayStageIds_.push_back("default");
 
-	const std::filesystem::path sceneDirectory = StringUtility::Utf8ToPath("Resources/Data/Scenes");
+	const std::filesystem::path sceneDirectory = stringUtility::Utf8ToPath("Resources/Data/Scenes");
 	std::error_code error;
 	for (std::filesystem::directory_iterator iterator(sceneDirectory, error), end; !error && iterator != end; iterator.increment(error)) {
 		if (!iterator->is_regular_file() || iterator->path().extension() != ".json") {
 			continue;
 		}
-		const std::string fileName = StringUtility::PathToUtf8(iterator->path().filename());
+		const std::string fileName = stringUtility::PathToUtf8(iterator->path().filename());
 		constexpr const char* kGameplayFilePrefix = "GAMEPLAY_";
 		constexpr const char* kGameplayFileSuffix = "_objects.json";
 		if (fileName == "GAMEPLAY_objects.json" || fileName.size() <= std::strlen(kGameplayFilePrefix) + std::strlen(kGameplayFileSuffix)) {
@@ -936,7 +937,7 @@ void SceneManager::SetSelectedGameplayStageId(const std::string& stageId) {
 		return;
 	}
 	RefreshGameplayStagePatterns();
-	const int index = FindGameplayStageIndex(stageId);
+	const int32_t index = FindGameplayStageIndex(stageId);
 	if (gameplayStageIds_[index] == stageId) {
 		selectedGameplayStageId_ = stageId;
 		selectedGameplayStageIndex_ = index;
@@ -996,9 +997,9 @@ bool SceneManager::IsValidGameplayStageId(const std::string& stageId) const {
 	});
 }
 
-int SceneManager::FindGameplayStageIndex(const std::string& stageId) const {
+int32_t SceneManager::FindGameplayStageIndex(const std::string& stageId) const {
 	const auto found = std::find(gameplayStageIds_.begin(), gameplayStageIds_.end(), stageId);
-	return found == gameplayStageIds_.end() ? 0 : static_cast<int>(std::distance(gameplayStageIds_.begin(), found));
+	return found == gameplayStageIds_.end() ? 0 : static_cast<int32_t>(std::distance(gameplayStageIds_.begin(), found));
 }
 
 /// <summary>
@@ -1055,11 +1056,11 @@ void SceneManager::ChangeScene(const std::string& sceneName, SceneTransitionType
 	transitionCoverage_ = 0.0f;
 	transitionInWarmupFrames_ = 0;
 	// 初回ロード、演出なし、またはOut時間0の場合はUpdateで即時交換する。
-	if (!scene_ || transitionType == SceneTransitionType::None || activeTransitionOutDuration_ <= 0.0f) {
-		transitionPhase_ = TransitionPhase::Idle;
+	if (!scene_ || transitionType == SceneTransitionType::kNone || activeTransitionOutDuration_ <= 0.0f) {
+		transitionPhase_ = TransitionPhase::kIdle;
 		return;
 	}
-	transitionPhase_ = TransitionPhase::Out;
+	transitionPhase_ = TransitionPhase::kOut;
 }
 
 void SceneManager::SetTransitionSettings(const SceneTransitionSettings& settings) {
@@ -1124,20 +1125,20 @@ void SceneManager::SwitchToNextScene() {
 }
 
 void SceneManager::UpdateTransition() {
-	if (transitionPhase_ == TransitionPhase::Idle) {
+	if (transitionPhase_ == TransitionPhase::kIdle) {
 		return;
 	}
 	const float deltaTime = GameTime::GetDeltaTime();
 	transitionElapsed_ += deltaTime;
 	// フェードの濃さが停止する完全白・準備フレーム中も、霧の流れだけは継続します。
-	if (activeTransitionType_ == SceneTransitionType::FadeWhite) {
+	if (activeTransitionType_ == SceneTransitionType::kFadeWhite) {
 		transitionFogElapsed_ += deltaTime;
 	}
-	if (transitionPhase_ == TransitionPhase::Out) {
+	if (transitionPhase_ == TransitionPhase::kOut) {
 		// Outでは被覆率を0→1へ増やし、完全に隠れたフレームでシーンを交換する。
 		const float duration = (std::max)(activeTransitionOutDuration_, 0.0001f);
 		transitionCoverage_ = std::clamp(transitionElapsed_ / duration, 0.0f, 1.0f);
-		if (activeTransitionType_ == SceneTransitionType::FadeWhite) {
+		if (activeTransitionType_ == SceneTransitionType::kFadeWhite) {
 			ApplyFadeWhiteFog(transitionCoverage_, currentSceneName_ == "TITLE");
 		}
 		if (transitionCoverage_ >= 1.0f) {
@@ -1146,9 +1147,9 @@ void SceneManager::UpdateTransition() {
 			transitionInWarmupFrames_ = 0;
 			if (activeTransitionInDuration_ <= 0.0f) {
 				transitionCoverage_ = 0.0f;
-				transitionPhase_ = TransitionPhase::Idle;
+				transitionPhase_ = TransitionPhase::kIdle;
 			} else {
-				transitionPhase_ = TransitionPhase::In;
+				transitionPhase_ = TransitionPhase::kIn;
 			}
 		}
 	} else {
@@ -1161,19 +1162,19 @@ void SceneManager::UpdateTransition() {
 			return;
 		}
 		// 白い濃霧からの復帰は、霧が薄くなる過程を読める長さへ延ばします。
-		const float requestedDuration = activeTransitionType_ == SceneTransitionType::FadeWhite
+		const float requestedDuration = activeTransitionType_ == SceneTransitionType::kFadeWhite
 			? (std::max)(activeTransitionInDuration_, 1.35f)
 			: activeTransitionInDuration_;
 		const float duration = (std::max)(requestedDuration, 0.0001f);
 		transitionCoverage_ = 1.0f - std::clamp(transitionElapsed_ / duration, 0.0f, 1.0f);
-		if (activeTransitionType_ == SceneTransitionType::FadeWhite) {
+		if (activeTransitionType_ == SceneTransitionType::kFadeWhite) {
 			// Outで増加させた深度霧を、同じcoverageに沿って高密度から通常状態へ減少させます。
 			ApplyFadeWhiteFog(transitionCoverage_, currentSceneName_ == "TITLE");
 		}
 		if (transitionCoverage_ <= 0.0f) {
 			transitionCoverage_ = 0.0f;
-			transitionPhase_ = TransitionPhase::Idle;
-			if (activeTransitionType_ == SceneTransitionType::FadeWhite) {
+			transitionPhase_ = TransitionPhase::kIdle;
+			if (activeTransitionType_ == SceneTransitionType::kFadeWhite) {
 				PostEffect::GetInstance()->SetFogSettings(
 					currentSceneName_ == "TITLE", {0.26f, 0.31f, 0.40f, 0.82f}, 0.68f, 0.54f,
 					3.8f, 0.48f, 0.08f, 0.028f, 4.5f, 52.0f, false);
@@ -1199,7 +1200,7 @@ void SceneManager::SetTransitionSpriteRect(size_t index, float x, float y, float
 }
 
 void SceneManager::DrawTransition() {
-	if (transitionPhase_ == TransitionPhase::Idle || activeTransitionType_ == SceneTransitionType::None || transitionCoverage_ <= 0.0f) {
+	if (transitionPhase_ == TransitionPhase::kIdle || activeTransitionType_ == SceneTransitionType::kNone || transitionCoverage_ <= 0.0f) {
 		return;
 	}
 	DirectXCommon* dxCommon = SpriteCommon::GetInstance()->GetDxCommon();
@@ -1212,7 +1213,7 @@ void SceneManager::DrawTransition() {
 	// Fadeの半透明描画にも対応するため、通常アルファブレンドを使用する。
 	SpriteCommon::GetInstance()->SetDraw(kBlendModeNormal);
 	// 霧境界に使う6枚だけを必要な間テクスチャへ切り替え、他の遷移パターンへ残さないようにします。
-	const bool useFogBoundary = activeTransitionType_ == SceneTransitionType::FadeWhite;
+	const bool useFogBoundary = activeTransitionType_ == SceneTransitionType::kFadeWhite;
 	for (size_t index = 2; index < transitionSprites_.size(); ++index) {
 		const char* desiredTexture = useFogBoundary ? kTransitionFogTexturePath : kTransitionTextureKey;
 		if (transitionSprites_[index]->GetTextureFilePath() != desiredTexture) {
@@ -1221,10 +1222,10 @@ void SceneManager::DrawTransition() {
 	}
 
 	switch (activeTransitionType_) {
-	case SceneTransitionType::Fade:
+	case SceneTransitionType::kFade:
 		SetTransitionSpriteRect(0, 0.0f, 0.0f, width, height, coverage);
 		break;
-	case SceneTransitionType::FadeWhite: {
+	case SceneTransitionType::kFadeWhite: {
 		// OutとInで同じ被覆率を使い、粒状霧の増加と減少を完全に対称にします。
 		const float easedCoverage = coverage * coverage * (3.0f - 2.0f * coverage);
 		const float solidAlpha = SmoothStep(0.70f, 1.0f, easedCoverage);
@@ -1260,21 +1261,21 @@ void SceneManager::DrawTransition() {
 		drawFogLayer(0, solidAlpha, 1.0f, 1.0f, 0.0f, 0.0f);
 		break;
 	}
-	case SceneTransitionType::WipeLeft:
+	case SceneTransitionType::kWipeLeft:
 		SetTransitionSpriteRect(0, 0.0f, 0.0f, width * coverage, height, 1.0f);
 		break;
-	case SceneTransitionType::WipeRight: {
+	case SceneTransitionType::kWipeRight: {
 		const float coveredWidth = width * coverage;
 		SetTransitionSpriteRect(0, width - coveredWidth, 0.0f, coveredWidth, height, 1.0f);
 		break;
 	}
-	case SceneTransitionType::Curtains: {
+	case SceneTransitionType::kCurtains: {
 		const float panelWidth = width * 0.5f * coverage;
 		SetTransitionSpriteRect(0, 0.0f, 0.0f, panelWidth, height, 1.0f);
 		SetTransitionSpriteRect(1, width - panelWidth, 0.0f, panelWidth, height, 1.0f);
 		break;
 	}
-	case SceneTransitionType::HorizontalBars: {
+	case SceneTransitionType::kHorizontalBars: {
 		// 偶数段は左から、奇数段は右から伸ばし、交互方向の動きを作る。
 		const float barHeight = height / static_cast<float>(kTransitionSpriteCount);
 		const float coveredWidth = width * coverage;
@@ -1286,7 +1287,7 @@ void SceneManager::DrawTransition() {
 		}
 		break;
 	}
-	case SceneTransitionType::None:
+	case SceneTransitionType::kNone:
 		break;
 	}
 }

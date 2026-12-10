@@ -46,7 +46,7 @@ void SkyBox::Update() {
 
     Matrix4x4 viewProjectionMatrix = Multiply(viewMatrix, camera_->GetProjectionMatrix());
 
-    transformData_->WVP = Multiply(worldMatrix, viewProjectionMatrix);
+    transformData_->wvp = Multiply(worldMatrix, viewProjectionMatrix);
     transformData_->world = worldMatrix;
 }
 /// <summary>
@@ -142,9 +142,9 @@ void SkyBox::CreateConstantBuffers() {
     transformResource_ = SkyBoxCommon::GetInstance()->GetDxCommon()->CreateBufferResource(sizeof(TransformationMatrix));
     transformResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformData_));
 
-    transformData_->WVP = MakeIdentity4x4();
+    transformData_->wvp = MakeIdentity4x4();
     transformData_->world = MakeIdentity4x4();
-    transformData_->WorldInverseTranspose = MakeIdentity4x4();
+    transformData_->worldInverseTranspose = MakeIdentity4x4();
 }
 
 } // namespace SVEngine

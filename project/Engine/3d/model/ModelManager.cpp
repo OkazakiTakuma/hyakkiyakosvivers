@@ -52,8 +52,8 @@ void ModelManager::EnsureInitialized(DirectXCommon* dxCommon) {
 /// 共有インスタンスを取得します。
 /// </summary>
 ModelManager* ModelManager::GetInstance() {
-	static ModelManager instance;
-	return &instance;
+	static ModelManager sInstance;
+	return &sInstance;
 }
 
 /// <summary>

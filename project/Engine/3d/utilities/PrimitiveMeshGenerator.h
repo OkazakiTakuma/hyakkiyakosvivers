@@ -1,6 +1,6 @@
 #pragma once
 
-#include "struct.h"
+#include "RenderTypes.h"
 #include <cstdint>
 #include <vector>
 
@@ -9,7 +9,7 @@ namespace SVEngine {
 /// <summary>
 /// GPUや描画状態に依存しないプリミティブの頂点・インデックス生成を提供します。
 /// </summary>
-namespace PrimitiveMeshGenerator {
+namespace primitiveMeshGenerator {
 
 struct MeshData {
 	std::vector<VertexData> vertices;

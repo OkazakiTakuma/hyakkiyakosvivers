@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "components/Enemy/EnemyComponent.h"
 #include "AudioManager.h"
 #include "object/Object3dComponent.h"
@@ -29,19 +30,19 @@ Vector3 MakeProjectileDirection(
 	if (const OBBColliderComponent* collider = target->GetComponent<OBBColliderComponent>();
 	    collider && collider->IsEnabled()) {
 		targetPosition = collider->GetWorldOBB().center;
-	} else if (const SphereColliderComponent* collider = target->GetComponent<SphereColliderComponent>();
-	           collider && collider->IsEnabled()) {
-		targetPosition = collider->GetWorldSphere().center;
+	} else if (const SphereColliderComponent* sphereCollider = target->GetComponent<SphereColliderComponent>();
+	           sphereCollider && sphereCollider->IsEnabled()) {
+		targetPosition = sphereCollider->GetWorldSphere().center;
 	}
 
 	const Vector3 toTarget = targetPosition - shotPosition;
-	return Length(toTarget) > MathConstants::kDirectionEpsilon
+	return Length(toTarget) > mathConstants::kDirectionEpsilon
 		? Normalize(toTarget)
 		: fallbackDirection;
 }
 
 /// <summary>頭上カウントダウン用の数字を、カメラ側を向く7セグメント線として描画します。</summary>
-void DrawCountdownDigit(int digit, const Vector3& center, const Vector3& right, float scale, const Vector4& color) {
+void DrawCountdownDigit(int32_t digit, const Vector3& center, const Vector3& right, float scale, const Vector4& color) {
 	static constexpr unsigned char kDigitMasks[10] = {
 		0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f};
 	static constexpr float kSegments[7][4] = {
@@ -53,7 +54,7 @@ void DrawCountdownDigit(int digit, const Vector3& center, const Vector3& right, 
 		return;
 	}
 	const Vector3 up{0.0f, 1.0f, 0.0f};
-	for (int segment = 0; segment < 7; ++segment) {
+	for (int32_t segment = 0; segment < 7; ++segment) {
 		if ((kDigitMasks[digit] & (1u << segment)) == 0) {
 			continue;
 		}
@@ -68,7 +69,7 @@ void DrawCountdownDigit(int digit, const Vector3& center, const Vector3& right, 
 	}
 }
 
-void DrawCountdownNumber(int value, const Vector3& center, const Vector3& right, float scale, const Vector4& color) {
+void DrawCountdownNumber(int32_t value, const Vector3& center, const Vector3& right, float scale, const Vector4& color) {
 	value = (std::clamp)(value, 0, 99);
 	if (value < 10) {
 		DrawCountdownDigit(value, center, right, scale, color);
@@ -82,15 +83,15 @@ void DrawCountdownNumber(int value, const Vector3& center, const Vector3& right,
 void DrawThickPredictionLine(const Vector3& start, const Vector3& end, const Vector4& color) {
 	Vector3 direction = end - start;
 	direction.y = 0.0f;
-	if (Length(direction) <= MathConstants::kDirectionEpsilon) {
+	if (Length(direction) <= mathConstants::kDirectionEpsilon) {
 		return;
 	}
 
 	const Vector3 forward = Normalize(direction);
 	const Vector3 right{forward.z, 0.0f, -forward.x};
 	constexpr float kLineSpacing = 0.035f;
-	constexpr int kHalfLineCount = 2;
-	for (int index = -kHalfLineCount; index <= kHalfLineCount; ++index) {
+	constexpr int32_t kHalfLineCount = 2;
+	for (int32_t index = -kHalfLineCount; index <= kHalfLineCount; ++index) {
 		const Vector3 offset = static_cast<float>(index) * kLineSpacing * right;
 		LineDrawer::GetInstance()->DrawLine(start + offset, end + offset, color, true);
 	}
@@ -110,21 +111,21 @@ struct NightSlashStateContext {
 	float frameScale = 0.0f;
 	float stateTimer = 0.0f;
 	Vector3 dashDirection{};
-	int comboDashIndex = 0;
-	int bossPatternIndex = 0;
-	int rangedWaveIndex = 0;
+	int32_t comboDashIndex = 0;
+	int32_t bossPatternIndex = 0;
+	int32_t rangedWaveIndex = 0;
 };
 
 /// <summary>StateがComponentへ返す状態値と、遷移・攻撃の要求です。</summary>
 struct NightSlashStateUpdate {
 	bool hasTransition = false;
-	NightSlashState nextState = NightSlashState::Approach;
+	NightSlashState nextState = NightSlashState::kApproach;
 	bool beginDash = false;
 	bool emitRangedWave = false;
 	bool resetStateTimer = false;
-	int comboDashIndex = 0;
-	int bossPatternIndex = 0;
-	int rangedWaveIndex = 0;
+	int32_t comboDashIndex = 0;
+	int32_t bossPatternIndex = 0;
+	int32_t rangedWaveIndex = 0;
 };
 
 NightSlashStateUpdate MakeNightSlashUpdate(const NightSlashStateContext& context) {
@@ -156,8 +157,8 @@ public:
 		update.rangedWaveIndex = 0;
 		update.hasTransition = true;
 		update.nextState = context.bossPatternIndex == 0
-			? NightSlashState::Windup
-			: NightSlashState::RangedWindup;
+			? NightSlashState::kWindup
+			: NightSlashState::kRangedWindup;
 		return update;
 	}
 };
@@ -186,7 +187,7 @@ public:
 		context.transform.rotate.y = std::atan2(context.dashDirection.x, context.dashDirection.z);
 		if (context.stateTimer >= context.stats.comboDashDuration) {
 			update.hasTransition = true;
-			update.nextState = NightSlashState::Slashing;
+			update.nextState = NightSlashState::kSlashing;
 		}
 		return update;
 	}
@@ -202,7 +203,7 @@ public:
 		++update.comboDashIndex;
 		if (update.comboDashIndex >= (std::max)(1, context.stats.comboDashCount)) {
 			update.hasTransition = true;
-			update.nextState = NightSlashState::Recovering;
+			update.nextState = NightSlashState::kRecovering;
 		} else {
 			// 次の斬撃ごとに標的位置を取り直し、左右交互のダッシュを開始する。
 			update.beginDash = true;
@@ -220,7 +221,7 @@ public:
 		}
 		update.rangedWaveIndex = 0;
 		update.hasTransition = true;
-		update.nextState = NightSlashState::RangedFiring;
+		update.nextState = NightSlashState::kRangedFiring;
 		// 1ウェーブ目は射撃Stateへ入った瞬間に発射する。
 		update.emitRangedWave = true;
 		return update;
@@ -237,7 +238,7 @@ public:
 		++update.rangedWaveIndex;
 		if (update.rangedWaveIndex >= (std::max)(1, context.stats.bossRangedWaves)) {
 			update.hasTransition = true;
-			update.nextState = NightSlashState::Recovering;
+			update.nextState = NightSlashState::kRecovering;
 			return update;
 		}
 		// 同じState内で次のウェーブを待つため、経過時間だけをリセットする。
@@ -257,7 +258,7 @@ public:
 		// 0=連続斬り、1=全方位弾幕、2=扇状連射を固定順で循環する。
 		update.bossPatternIndex = (context.bossPatternIndex + 1) % 3;
 		update.hasTransition = true;
-		update.nextState = NightSlashState::Approach;
+		update.nextState = NightSlashState::kApproach;
 		return update;
 	}
 };
@@ -289,13 +290,13 @@ void EnemyComponent::SetBossShadowSummon(bool enabled) {
 	// 分身も本体と同じState処理を通す。開始パターンだけ、召喚演出に対応する攻撃へ固定する。
 	stateTimer_ = 0.0f;
 	knockbackActive_ = false;
-	if (stats_.behavior == EnemyBehaviorType::NightSlashBoss) {
+	if (stats_.behavior == EnemyBehaviorType::kNightSlashBoss) {
 		bossPatternIndex_ = 0;
 		comboDashIndex_ = 0;
-		ChangeNightSlashState(NightSlashState::Approach);
-	} else if (stats_.behavior == EnemyBehaviorType::TornadoBoss) {
+		ChangeNightSlashState(NightSlashState::kApproach);
+	} else if (stats_.behavior == EnemyBehaviorType::kTornadoBoss) {
 		tornadoPatternIndex_ = 2;
-		tornadoBossState_ = TornadoBossState::Approach;
+		tornadoBossState_ = TornadoBossState::kApproach;
 	}
 }
 
@@ -304,7 +305,7 @@ void EnemyComponent::UpdateWaveMotion(EulerTransform& transform, float moveDelta
 	const Vector3 next = AdvanceEnemyWaveMotion(
 		*waveMotion_, transform.translate, waveInitialOffset_, player, stats_.speed, moveDelta, moveElapsed);
 	const Vector3 direction = next - transform.translate;
-	if (Length(direction) > MathConstants::kDirectionEpsilon) {
+	if (Length(direction) > mathConstants::kDirectionEpsilon) {
 		transform.rotate.y = std::atan2(direction.x, direction.z);
 	}
 	transform.translate = next;
@@ -357,38 +358,38 @@ void EnemyComponent::Update() {
 	Vector3 direction = targetPosition - transform.translate;
 	direction.y = 0.0f;
 	const float distance = Length(direction);
-	const Vector3 normalized = distance > MathConstants::kDirectionEpsilon ? Normalize(direction) : Vector3{0.0f, 0.0f, 1.0f};
+	const Vector3 normalized = distance > mathConstants::kDirectionEpsilon ? Normalize(direction) : Vector3{0.0f, 0.0f, 1.0f};
 	transform.rotate.y = std::atan2(normalized.x, normalized.z);
 
 	switch (stats_.behavior) {
-	case EnemyBehaviorType::Shooter:
+	case EnemyBehaviorType::kShooter:
 		UpdateShooter(transform, normalized, distance);
 		break;
-	case EnemyBehaviorType::Charger:
+	case EnemyBehaviorType::kCharger:
 		UpdateCharger(transform, normalized, distance);
 		break;
-	case EnemyBehaviorType::NightSlashBoss:
+	case EnemyBehaviorType::kNightSlashBoss:
 		UpdateNightSlashBoss(transform, normalized, distance);
 		UpdateNightSlashBossMotion(transform);
 		break;
-	case EnemyBehaviorType::SelfDestruct:
+	case EnemyBehaviorType::kSelfDestruct:
 		UpdateSelfDestruct(transform, normalized, distance);
 		break;
-	case EnemyBehaviorType::TornadoBoss:
+	case EnemyBehaviorType::kTornadoBoss:
 		UpdateTornadoBoss(transform, normalized, distance);
 		break;
-	case EnemyBehaviorType::DoppelgangerBoss:
+	case EnemyBehaviorType::kDoppelgangerBoss:
 		UpdateDoppelgangerBoss(transform, normalized, distance);
 		break;
-	case EnemyBehaviorType::BurstShooter:
+	case EnemyBehaviorType::kBurstShooter:
 		UpdateBurstShooter(transform, normalized, distance);
 		break;
-	case EnemyBehaviorType::BarrierBoss:
+	case EnemyBehaviorType::kBarrierBoss:
 		UpdateBarrierBoss(transform, normalized, distance);
 		break;
-	case EnemyBehaviorType::Chase:
+	case EnemyBehaviorType::kChase:
 	default:
-		if (distance > MathConstants::kDirectionEpsilon) {
+		if (distance > mathConstants::kDirectionEpsilon) {
 			transform.translate = transform.translate +
 				(stats_.speed * GameTime::GetFrameScale60()) * normalized;
 		}
@@ -402,16 +403,16 @@ void EnemyComponent::Draw3D() {
 			const float progress = (std::clamp)(deathEffectTimer_ / GetDeathEffectDuration(), 0.0f, 1.0f);
 			const float alpha = (1.0f - progress) * (1.0f - progress);
 			const Vector3 center = deathStartPosition_ + Vector3{0.0f, 0.18f, 0.0f};
-			constexpr int kSegments = 28;
-			for (int ringIndex = 0; ringIndex < 2; ++ringIndex) {
+			constexpr int32_t kSegments = 28;
+			for (int32_t ringIndex = 0; ringIndex < 2; ++ringIndex) {
 				const float delayedProgress = (std::clamp)(progress * 1.25f - 0.18f * ringIndex, 0.0f, 1.0f);
 				const float radius = stats_.sizeScale * (0.25f + (1.25f + 0.35f * ringIndex) * delayedProgress);
 				const Vector4 color = ringIndex == 0
 					? Vector4{1.0f, 0.88f, 0.28f, alpha}
 					: Vector4{1.0f, 0.34f, 0.08f, alpha * 0.72f};
-				for (int index = 0; index < kSegments; ++index) {
-					const float angleA = MathConstants::kTwoPi * static_cast<float>(index) / kSegments;
-					const float angleB = MathConstants::kTwoPi * static_cast<float>(index + 1) / kSegments;
+				for (int32_t index = 0; index < kSegments; ++index) {
+					const float angleA = mathConstants::kTwoPi * static_cast<float>(index) / kSegments;
+					const float angleB = mathConstants::kTwoPi * static_cast<float>(index + 1) / kSegments;
 					LineDrawer::GetInstance()->DrawLine(
 						center + Vector3{std::cos(angleA) * radius, 0.0f, std::sin(angleA) * radius},
 						center + Vector3{std::cos(angleB) * radius, 0.0f, std::sin(angleB) * radius},
@@ -429,23 +430,23 @@ void EnemyComponent::Draw3D() {
 			return;
 		}
 		Vector3 center = GetOwner()->GetTransform().translate + Vector3{0.0f, 0.06f, 0.0f};
-		const bool isNightSlash = stats_.behavior == EnemyBehaviorType::NightSlashBoss;
-		const bool isSelfDestruct = stats_.behavior == EnemyBehaviorType::SelfDestruct;
-		const bool isTornadoBoss = stats_.behavior == EnemyBehaviorType::TornadoBoss;
-		const bool isBarrierBoss = stats_.behavior == EnemyBehaviorType::BarrierBoss;
+		const bool isNightSlash = stats_.behavior == EnemyBehaviorType::kNightSlashBoss;
+		const bool isSelfDestruct = stats_.behavior == EnemyBehaviorType::kSelfDestruct;
+		const bool isTornadoBoss = stats_.behavior == EnemyBehaviorType::kTornadoBoss;
+		const bool isBarrierBoss = stats_.behavior == EnemyBehaviorType::kBarrierBoss;
 		if (isSelfDestruct && IsSelfDestructArmed()) {
 			Vector3 toTarget = target_
 				? target_->GetTransform().translate - GetOwner()->GetTransform().translate
 				: Vector3{0.0f, 0.0f, -1.0f};
 			toTarget.y = 0.0f;
-			const Vector3 facing = Length(toTarget) > MathConstants::kDirectionEpsilon
+			const Vector3 facing = Length(toTarget) > mathConstants::kDirectionEpsilon
 				? Normalize(toTarget) : Vector3{0.0f, 0.0f, -1.0f};
 			const Vector3 right{facing.z, 0.0f, -facing.x};
 			const float remainingSeconds = (std::max)(0.0f, stats_.selfDestructFuseDuration - stateTimer_);
-			const int displayedSeconds = static_cast<int>(std::ceil(remainingSeconds));
+			const int32_t displayedSeconds = static_cast<int32_t>(std::ceil(remainingSeconds));
 			const Vector3 timerCenter = GetOwner()->GetTransform().translate +
 				Vector3{0.0f, 1.35f * stats_.sizeScale, 0.0f};
-			const float warningPulse = 0.65f + 0.35f * std::sin(GetSelfDestructProgress() * 20.0f * MathConstants::kPi);
+			const float warningPulse = 0.65f + 0.35f * std::sin(GetSelfDestructProgress() * 20.0f * mathConstants::kPi);
 			DrawCountdownNumber(
 				displayedSeconds, timerCenter, right, 0.34f * stats_.sizeScale,
 				{1.0f, 0.12f + 0.62f * (1.0f - warningPulse), 0.02f, 1.0f});
@@ -484,10 +485,10 @@ void EnemyComponent::Draw3D() {
 			        ? Vector4{0.75f + 0.25f * progress, 0.25f, 1.0f, 1.0f}
 			        : Vector4{0.20f, 1.0f, 0.40f + 0.35f * progress, 1.0f})
 			: Vector4{1.0f, 0.05f + 0.25f * progress, 0.02f, 1.0f};
-		constexpr int kSegmentCount = 24;
-		for (int index = 0; index < kSegmentCount; ++index) {
-			const float angleA = static_cast<float>(index) * (2.0f * MathConstants::kPi / static_cast<float>(kSegmentCount));
-			const float angleB = static_cast<float>(index + 1) * (2.0f * MathConstants::kPi / static_cast<float>(kSegmentCount));
+		constexpr int32_t kSegmentCount = 24;
+		for (int32_t index = 0; index < kSegmentCount; ++index) {
+			const float angleA = static_cast<float>(index) * (2.0f * mathConstants::kPi / static_cast<float>(kSegmentCount));
+			const float angleB = static_cast<float>(index + 1) * (2.0f * mathConstants::kPi / static_cast<float>(kSegmentCount));
 			const Vector3 pointA = center + Vector3{std::cos(angleA) * radius, 0.0f, std::sin(angleA) * radius};
 			const Vector3 pointB = center + Vector3{std::cos(angleB) * radius, 0.0f, std::sin(angleB) * radius};
 			LineDrawer::GetInstance()->DrawLine(pointA, pointB, color, true);
@@ -495,13 +496,13 @@ void EnemyComponent::Draw3D() {
 		if (target_) {
 			Vector3 direction = target_->GetTransform().translate - center;
 			direction.y = 0.0f;
-			if (Length(direction) > MathConstants::kDirectionEpsilon) {
+			if (Length(direction) > mathConstants::kDirectionEpsilon) {
 				DrawThickPredictionLine(center, center + 5.0f * Normalize(direction), color);
 				if (isNightSlash && !isRangedPattern) {
 					// 連続斬りでは標的を中心としたX字を表示し、斬撃範囲と回避タイミングを伝える。
 					const Vector3 targetCenter = target_->GetTransform().translate + Vector3{0.0f, 0.08f, 0.0f};
 					const Vector3 right{direction.z, 0.0f, -direction.x};
-					const Vector3 normalizedRight = Length(right) > MathConstants::kDirectionEpsilon ? Normalize(right) : Vector3{1.0f, 0.0f, 0.0f};
+					const Vector3 normalizedRight = Length(right) > mathConstants::kDirectionEpsilon ? Normalize(right) : Vector3{1.0f, 0.0f, 0.0f};
 					const float slashRadius = 1.25f + 0.35f * progress;
 					LineDrawer::GetInstance()->DrawLine(
 						targetCenter - slashRadius * normalizedRight - Vector3{0.0f, 0.0f, slashRadius},
@@ -529,20 +530,20 @@ void EnemyComponent::ApplyStats(const EnemyStats& stats) {
 		if (behaviorChanged) {
 			shootTimer_ = 0.0f;
 			stateTimer_ = 0.0f;
-			chargeState_ = ChargeState::Approach;
-			nightSlashState_ = NightSlashState::Approach;
+			chargeState_ = ChargeState::kApproach;
+			nightSlashState_ = NightSlashState::kApproach;
 			// 行動種別を戻した場合も必ずApproach Stateから再構築する。
 			nightSlashStateObject_ = nullptr;
-			previousNightSlashMotionState_ = NightSlashState::Approach;
+			previousNightSlashMotionState_ = NightSlashState::kApproach;
 			nightSlashMotionInitialized_ = false;
 			nightSlashMotionTime_ = 0.0f;
-			tornadoBossState_ = TornadoBossState::Approach;
-			barrierBossState_ = BarrierBossState::Approach;
+			tornadoBossState_ = TornadoBossState::kApproach;
+			barrierBossState_ = BarrierBossState::kApproach;
 			tornadoPatternIndex_ = 0;
 			comboDashIndex_ = 0;
 			bossPatternIndex_ = 0;
 			rangedWaveIndex_ = 0;
-			doppelgangerAttack_ = DoppelgangerAttack::SkyLaser;
+			doppelgangerAttack_ = DoppelgangerAttack::kSkyLaser;
 			doppelgangerAttackCooldown_ = 0.9f;
 			doppelgangerAttackStep_ = 0;
 			summonTenguNext_ = false;
@@ -587,22 +588,22 @@ void EnemyComponent::TakeDamage(float damage) {
 	}
 	SetCurrentHealth(currentHealth_ - damage);
 	damageFlashTimer_ = kDamageFlashDuration;
-	AudioManager::GetInstance().PlayEvent(currentHealth_ <= 0.0f ? SoundEvent::EnemyDefeated : SoundEvent::EnemyHit);
+	AudioManager::GetInstance().PlayEvent(currentHealth_ <= 0.0f ? SoundEvent::kEnemyDefeated : SoundEvent::kEnemyHit);
 }
 
-void EnemyComponent::ApplyKnockback(const Vector3& direction, int level) {
+void EnemyComponent::ApplyKnockback(const Vector3& direction, int32_t level) {
 	if (bossShadowSummon_) {
 		return;
 	}
 	Entity* owner = GetOwner();
-	const int effectiveLevel = (std::clamp)(level - stats_.knockbackResistance, 0, 3);
+	const int32_t effectiveLevel = (std::clamp)(level - stats_.knockbackResistance, 0, 3);
 	if (!owner || currentHealth_ <= 0.0f || effectiveLevel == 0) {
 		return;
 	}
 
 	Vector3 horizontalDirection = direction;
 	horizontalDirection.y = 0.0f;
-	if (Length(horizontalDirection) <= MathConstants::kDirectionEpsilon) {
+	if (Length(horizontalDirection) <= mathConstants::kDirectionEpsilon) {
 		return;
 	}
 
@@ -635,9 +636,9 @@ bool EnemyComponent::IsDeathEffectFinished() const {
 
 bool EnemyComponent::IsBoss() const {
 	return stats_.dropsBossUpgrade ||
-		stats_.behavior == EnemyBehaviorType::NightSlashBoss ||
-		stats_.behavior == EnemyBehaviorType::TornadoBoss ||
-		stats_.behavior == EnemyBehaviorType::DoppelgangerBoss;
+		stats_.behavior == EnemyBehaviorType::kNightSlashBoss ||
+		stats_.behavior == EnemyBehaviorType::kTornadoBoss ||
+		stats_.behavior == EnemyBehaviorType::kDoppelgangerBoss;
 }
 
 float EnemyComponent::GetDeathEffectDuration() const {
@@ -646,9 +647,9 @@ float EnemyComponent::GetDeathEffectDuration() const {
 
 bool EnemyComponent::UsesDefeatCinematic() const {
 	// dropsBossUpgradeだけを持つ中ボスは、倒れ込みを等速再生して戦闘テンポを維持する。
-	return stats_.behavior == EnemyBehaviorType::NightSlashBoss ||
-		stats_.behavior == EnemyBehaviorType::TornadoBoss ||
-		stats_.behavior == EnemyBehaviorType::DoppelgangerBoss;
+	return stats_.behavior == EnemyBehaviorType::kNightSlashBoss ||
+		stats_.behavior == EnemyBehaviorType::kTornadoBoss ||
+		stats_.behavior == EnemyBehaviorType::kDoppelgangerBoss;
 }
 
 void EnemyComponent::ApplyDefeatBlur(float strength) const {
@@ -752,7 +753,7 @@ void EnemyComponent::UpdateDeathEffect(EulerTransform& transform) {
 		const float smoothFall = fallProgress * fallProgress * (3.0f - 2.0f * fallProgress);
 		const float vanishProgress = (std::clamp)((progress - 0.68f) / 0.32f, 0.0f, 1.0f);
 		const float smoothVanish = vanishProgress * vanishProgress * (3.0f - 2.0f * vanishProgress);
-		const float recoilScale = 1.0f + 0.10f * std::sin(MathConstants::kPi * recoilProgress);
+		const float recoilScale = 1.0f + 0.10f * std::sin(mathConstants::kPi * recoilProgress);
 		const float remainScale = (std::max)(0.015f, 1.0f - smoothVanish);
 
 		if (usesAuthoredDeathAnimation_) {
@@ -775,7 +776,7 @@ void EnemyComponent::UpdateDeathEffect(EulerTransform& transform) {
 				1.32f * smoothFall};
 			transform.translate = deathStartPosition_ + Vector3{
 				0.18f * stats_.sizeScale * smoothFall,
-				0.20f * std::sin(MathConstants::kPi * recoilProgress) - 0.48f * smoothFall,
+				0.20f * std::sin(mathConstants::kPi * recoilProgress) - 0.48f * smoothFall,
 				-0.12f * stats_.sizeScale * recoilProgress};
 		}
 
@@ -793,7 +794,7 @@ void EnemyComponent::UpdateDeathEffect(EulerTransform& transform) {
 		return;
 	}
 
-	const float flashScale = 1.0f + 0.12f * std::sin(MathConstants::kPi * (std::min)(progress / 0.22f, 1.0f));
+	const float flashScale = 1.0f + 0.12f * std::sin(mathConstants::kPi * (std::min)(progress / 0.22f, 1.0f));
 	const float disappearScale = (std::max)(0.015f, 1.0f - smoothProgress);
 
 	transform.scale = {
@@ -803,7 +804,7 @@ void EnemyComponent::UpdateDeathEffect(EulerTransform& transform) {
 	transform.rotate = deathStartRotation_ + Vector3{progress * 0.55f, progress * 5.4f, progress * 1.15f};
 	transform.translate = deathStartPosition_ + Vector3{
 		0.0f,
-		0.30f * std::sin(MathConstants::kPi * progress) - 0.42f * smoothProgress,
+		0.30f * std::sin(mathConstants::kPi * progress) - 0.42f * smoothProgress,
 		0.0f};
 
 	if (Object3dComponent* object3d = GetOwner()->GetComponent<Object3dComponent>()) {
@@ -823,13 +824,13 @@ std::vector<EnemyShotRequest> EnemyComponent::ConsumeShotRequests() {
 		return requests;
 	}
 
-bool EnemyComponent::IsChargeWarningActive() const { return chargeState_ == ChargeState::Charging; }
+bool EnemyComponent::IsChargeWarningActive() const { return chargeState_ == ChargeState::kCharging; }
 
 float EnemyComponent::GetChargeProgress() const {
 		return stats_.chargeDuration > 0.0f ? (std::min)(1.0f, stateTimer_ / stats_.chargeDuration) : 1.0f;
 	}
 
-bool EnemyComponent::IsNightSlashWarningActive() const { return nightSlashState_ == NightSlashState::Windup; }
+bool EnemyComponent::IsNightSlashWarningActive() const { return nightSlashState_ == NightSlashState::kWindup; }
 
 bool EnemyComponent::IsSelfDestructArmed() const { return selfDestructArmed_; }
 
@@ -839,9 +840,9 @@ float EnemyComponent::GetSelfDestructProgress() const {
 		    : 1.0f;
 	}
 
-bool EnemyComponent::IsTornadoWarningActive() const { return tornadoBossState_ == TornadoBossState::Windup; }
+bool EnemyComponent::IsTornadoWarningActive() const { return tornadoBossState_ == TornadoBossState::kWindup; }
 
-int EnemyComponent::GetTornadoPatternIndex() const { return tornadoPatternIndex_; }
+int32_t EnemyComponent::GetTornadoPatternIndex() const { return tornadoPatternIndex_; }
 
 float EnemyComponent::GetTornadoWarningProgress() const {
 		return stats_.bossTornadoWindup > 0.0f
@@ -849,7 +850,7 @@ float EnemyComponent::GetTornadoWarningProgress() const {
 		    : 1.0f;
 	}
 
-bool EnemyComponent::IsBarrierWarningActive() const { return barrierBossState_ == BarrierBossState::Windup; }
+bool EnemyComponent::IsBarrierWarningActive() const { return barrierBossState_ == BarrierBossState::kWindup; }
 
 float EnemyComponent::GetBarrierWarningProgress() const {
 	return stats_.bossTornadoWindup > 0.0f
@@ -866,12 +867,12 @@ bool EnemyComponent::ConsumeSelfDestructRequest() {
 		return true;
 	}
 
-bool EnemyComponent::IsBossRangedWarningActive() const { return nightSlashState_ == NightSlashState::RangedWindup; }
+bool EnemyComponent::IsBossRangedWarningActive() const { return nightSlashState_ == NightSlashState::kRangedWindup; }
 
-bool EnemyComponent::IsBossRangedAttacking() const { return nightSlashState_ == NightSlashState::RangedFiring; }
+bool EnemyComponent::IsBossRangedAttacking() const { return nightSlashState_ == NightSlashState::kRangedFiring; }
 
 float EnemyComponent::GetBossRangedProgress() const {
-		if (nightSlashState_ == NightSlashState::RangedWindup) {
+		if (nightSlashState_ == NightSlashState::kRangedWindup) {
 			return stats_.bossRangedWindup > 0.0f
 			    ? (std::min)(1.0f, stateTimer_ / stats_.bossRangedWindup)
 			    : 1.0f;
@@ -883,11 +884,11 @@ float EnemyComponent::GetBossRangedProgress() const {
 
 bool EnemyComponent::IsNightSlashAttacking() const {
 		// Dashingと直後のSlashingだけを近接攻撃判定として扱う。
-		return nightSlashState_ == NightSlashState::Dashing || nightSlashState_ == NightSlashState::Slashing;
+		return nightSlashState_ == NightSlashState::kDashing || nightSlashState_ == NightSlashState::kSlashing;
 	}
 
 float EnemyComponent::GetNightSlashProgress() const {
-		if (nightSlashState_ == NightSlashState::Windup) {
+		if (nightSlashState_ == NightSlashState::kWindup) {
 			return stats_.comboWindup > 0.0f ? (std::min)(1.0f, stateTimer_ / stats_.comboWindup) : 1.0f;
 		}
 		return stats_.comboDashCount > 0
@@ -899,52 +900,52 @@ bool EnemyComponent::CanDealContactDamage() const {
 	if (waveMotion_) {
 		return !waveExpired_;
 	}
-	if (stats_.behavior == EnemyBehaviorType::SelfDestruct || stats_.behavior == EnemyBehaviorType::TornadoBoss ||
-		stats_.behavior == EnemyBehaviorType::BarrierBoss || stats_.behavior == EnemyBehaviorType::DoppelgangerBoss) {
+	if (stats_.behavior == EnemyBehaviorType::kSelfDestruct || stats_.behavior == EnemyBehaviorType::kTornadoBoss ||
+		stats_.behavior == EnemyBehaviorType::kBarrierBoss || stats_.behavior == EnemyBehaviorType::kDoppelgangerBoss) {
 		return false;
 	}
-	return stats_.behavior != EnemyBehaviorType::NightSlashBoss || IsNightSlashAttacking();
+	return stats_.behavior != EnemyBehaviorType::kNightSlashBoss || IsNightSlashAttacking();
 }
 
 float EnemyComponent::GetContactAttackDamage() const {
 	const bool isNightSlashFinisher =
-		stats_.behavior == EnemyBehaviorType::NightSlashBoss && IsNightSlashAttacking() &&
+		stats_.behavior == EnemyBehaviorType::kNightSlashBoss && IsNightSlashAttacking() &&
 		comboDashIndex_ + 1 >= (std::max)(1, stats_.comboDashCount);
 	return stats_.attack * (isNightSlashFinisher ? 1.6f : 1.0f);
 }
 
 EnemyBehaviorPresentation EnemyComponent::GetBehaviorPresentation() {
 	switch (stats_.behavior) {
-	case EnemyBehaviorType::DoppelgangerBoss:
+	case EnemyBehaviorType::kDoppelgangerBoss:
 		return MakeColoredPresentation("doppelganger.gltf", {0.85f, 0.69f, 1.0f, 1.0f});
-	case EnemyBehaviorType::Shooter:
+	case EnemyBehaviorType::kShooter:
 		return MakeColoredPresentation("enemy_shooter.gltf", {0.25f, 0.55f, 1.0f, 1.0f});
-	case EnemyBehaviorType::Charger: {
+	case EnemyBehaviorType::kCharger: {
 		if (IsChargeWarningActive()) {
-			const float pulse = 0.45f + 0.55f * std::sin(GetChargeProgress() * 18.0f * MathConstants::kPi);
+			const float pulse = 0.45f + 0.55f * std::sin(GetChargeProgress() * 18.0f * mathConstants::kPi);
 			return MakeColoredPresentation("enemy_charger.gltf", {1.0f, 0.05f + 0.25f * pulse, 0.02f, 1.0f});
 		}
 		return MakeColoredPresentation("enemy_charger.gltf", {1.0f, 0.35f, 0.08f, 1.0f});
 	}
-	case EnemyBehaviorType::BurstShooter:
+	case EnemyBehaviorType::kBurstShooter:
 		return MakeColoredPresentation("enemy_shooter.gltf", {0.08f, 0.86f, 0.62f, 1.0f});
-	case EnemyBehaviorType::BarrierBoss: {
+	case EnemyBehaviorType::kBarrierBoss: {
 		const float pulse = IsBarrierWarningActive()
-			? 0.45f + 0.55f * std::sin(GetBarrierWarningProgress() * 14.0f * MathConstants::kPi)
+			? 0.45f + 0.55f * std::sin(GetBarrierWarningProgress() * 14.0f * mathConstants::kPi)
 			: 0.0f;
 		return MakeColoredPresentation("enemy_shooter.gltf", {0.62f + 0.30f * pulse, 0.08f, 0.92f, 1.0f});
 	}
-	case EnemyBehaviorType::SelfDestruct: {
+	case EnemyBehaviorType::kSelfDestruct: {
 		const float pulse = IsSelfDestructArmed()
-			? 0.45f + 0.55f * std::sin(GetSelfDestructProgress() * 20.0f * MathConstants::kPi)
+			? 0.45f + 0.55f * std::sin(GetSelfDestructProgress() * 20.0f * mathConstants::kPi)
 			: 0.0f;
 		return MakeColoredPresentation("enemy_bomber.gltf", {1.0f, 0.72f * (1.0f - pulse), 0.02f, 1.0f});
 	}
-	case EnemyBehaviorType::TornadoBoss: {
+	case EnemyBehaviorType::kTornadoBoss: {
 		if (!IsTornadoWarningActive()) {
 			return MakeColoredPresentation("enemy_shooter.gltf", {0.08f, 0.48f, 0.78f, 1.0f});
 		}
-		const float pulse = 0.45f + 0.55f * std::sin(GetTornadoWarningProgress() * 16.0f * MathConstants::kPi);
+		const float pulse = 0.45f + 0.55f * std::sin(GetTornadoWarningProgress() * 16.0f * mathConstants::kPi);
 		const Vector4 color = tornadoPatternIndex_ == 0
 			? Vector4{0.08f, 0.60f + 0.35f * pulse, 1.0f, 1.0f}
 			: tornadoPatternIndex_ == 1
@@ -952,15 +953,15 @@ EnemyBehaviorPresentation EnemyComponent::GetBehaviorPresentation() {
 				: Vector4{0.08f, 0.65f + 0.30f * pulse, 0.30f, 1.0f};
 		return MakeColoredPresentation("enemy_shooter.gltf", color);
 	}
-	case EnemyBehaviorType::NightSlashBoss: {
+	case EnemyBehaviorType::kNightSlashBoss: {
 		Vector4 color{0.42f, 0.06f, 0.62f, 1.0f};
 		if (IsBossRangedWarningActive()) {
-			const float pulse = 0.45f + 0.55f * std::sin(GetBossRangedProgress() * 14.0f * MathConstants::kPi);
+			const float pulse = 0.45f + 0.55f * std::sin(GetBossRangedProgress() * 14.0f * mathConstants::kPi);
 			color = {0.05f, 0.35f + 0.35f * pulse, 1.0f, 1.0f};
 		} else if (IsBossRangedAttacking()) {
 			color = {0.12f, 0.70f, 1.0f, 1.0f};
 		} else if (IsNightSlashWarningActive()) {
-			const float pulse = 0.45f + 0.55f * std::sin(GetNightSlashProgress() * 14.0f * MathConstants::kPi);
+			const float pulse = 0.45f + 0.55f * std::sin(GetNightSlashProgress() * 14.0f * mathConstants::kPi);
 			color = {0.62f + 0.28f * pulse, 0.04f, 0.82f + 0.18f * pulse, 1.0f};
 		} else if (IsNightSlashAttacking()) {
 			color = {0.95f, 0.18f, 1.0f, 1.0f};
@@ -970,7 +971,7 @@ EnemyBehaviorPresentation EnemyComponent::GetBehaviorPresentation() {
 		result.attackTrailEmitting = IsNightSlashAttacking();
 		return result;
 	}
-	case EnemyBehaviorType::Chase:
+	case EnemyBehaviorType::kChase:
 	default:
 		EnemyBehaviorPresentation result;
 		result.modelFilePath = "enemy_chaser.gltf";
@@ -990,7 +991,7 @@ void EnemyComponent::UpdateShooter(EulerTransform& transform, const Vector3& dir
 		}
 
 		// 射程へ到達する前はタイマーを進めず、画面外から弾が飛んでくる状況を避ける。
-		if (stats_.shootingInterval <= 0.0f || distance <= MathConstants::kDirectionEpsilon || distance > maximumDistance) {
+		if (stats_.shootingInterval <= 0.0f || distance <= mathConstants::kDirectionEpsilon || distance > maximumDistance) {
 			return;
 		}
 		shootTimer_ += GameTime::GetDeltaTime();
@@ -1016,34 +1017,34 @@ void EnemyComponent::UpdateCharger(EulerTransform& transform, const Vector3& dir
 		const float frameScale = GameTime::GetFrameScale60();
 		stateTimer_ += deltaTime;
 		switch (chargeState_) {
-		case ChargeState::Approach:
+		case ChargeState::kApproach:
 			if (distance <= stats_.chargeTriggerDistance) {
-				chargeState_ = ChargeState::Charging;
+				chargeState_ = ChargeState::kCharging;
 				stateTimer_ = 0.0f;
 			} else {
 				transform.translate = transform.translate + (stats_.speed * frameScale) * direction;
 			}
 			break;
-		case ChargeState::Charging:
+		case ChargeState::kCharging:
 			if (stateTimer_ >= stats_.chargeDuration) {
 				// 溜め完了時の方向を固定し、突進中にプレイヤーを追尾しない回避可能な攻撃にする。
 				dashDirection_ = direction;
-				chargeState_ = ChargeState::Dashing;
+				chargeState_ = ChargeState::kDashing;
 				stateTimer_ = 0.0f;
 			}
 			break;
-		case ChargeState::Dashing:
+		case ChargeState::kDashing:
 			transform.translate = transform.translate + (stats_.dashSpeed * frameScale) * dashDirection_;
 			transform.rotate.y = std::atan2(dashDirection_.x, dashDirection_.z);
 			if (stateTimer_ >= stats_.dashDuration) {
-				chargeState_ = ChargeState::Recovering;
+				chargeState_ = ChargeState::kRecovering;
 				stateTimer_ = 0.0f;
 			}
 			break;
-		case ChargeState::Recovering:
+		case ChargeState::kRecovering:
 			// 突進直後に反撃できる時間を保証してから、再び接近状態へ戻す。
 			if (stateTimer_ >= stats_.dashRecovery) {
-				chargeState_ = ChargeState::Approach;
+				chargeState_ = ChargeState::kApproach;
 				stateTimer_ = 0.0f;
 			}
 			break;
@@ -1060,7 +1061,7 @@ void EnemyComponent::UpdateBurstShooter(EulerTransform& transform, const Vector3
 			transform.translate = transform.translate - (stats_.speed * frameScale) * direction;
 		}
 
-		if (stats_.shootingInterval <= 0.0f || distance <= MathConstants::kDirectionEpsilon || distance > maximumDistance) {
+		if (stats_.shootingInterval <= 0.0f || distance <= mathConstants::kDirectionEpsilon || distance > maximumDistance) {
 			return;
 		}
 		shootTimer_ += GameTime::GetDeltaTime();
@@ -1070,12 +1071,12 @@ void EnemyComponent::UpdateBurstShooter(EulerTransform& transform, const Vector3
 		shootTimer_ = 0.0f;
 
 		// 奇数・偶数のどちらでもプレイヤー方向を扇の中央として等間隔に配置する。
-		const int shotCount = (std::max)(1, stats_.burstShotCount);
+		const int32_t shotCount = (std::max)(1, stats_.burstShotCount);
 		const float centerIndex = static_cast<float>(shotCount - 1) * 0.5f;
 		const Vector3 shotPosition =
 			transform.translate + Vector3{0.0f, 0.35f, 0.0f} + 0.8f * direction;
 		const Vector3 centerDirection = MakeProjectileDirection(shotPosition, target_, direction);
-		for (int index = 0; index < shotCount; ++index) {
+		for (int32_t index = 0; index < shotCount; ++index) {
 			const float angle = (static_cast<float>(index) - centerIndex) * stats_.burstSpreadAngle;
 			const float sine = std::sin(angle);
 			const float cosine = std::cos(angle);
@@ -1104,7 +1105,7 @@ void EnemyComponent::UpdateSelfDestruct(EulerTransform& transform, const Vector3
 			if (distance <= stats_.selfDestructTriggerDistance) {
 				selfDestructArmed_ = true;
 				stateTimer_ = 0.0f;
-			} else if (distance > MathConstants::kDirectionEpsilon) {
+			} else if (distance > mathConstants::kDirectionEpsilon) {
 				transform.translate = transform.translate + (stats_.speed * GameTime::GetFrameScale60()) * direction;
 			}
 			return;
@@ -1120,15 +1121,15 @@ void EnemyComponent::UpdateTornadoBoss(EulerTransform& transform, const Vector3&
 		// 接近 -> 予告 -> 攻撃後硬直を全パターンで共有し、攻撃内容だけを順番に切り替える。
 		stateTimer_ += GameTime::GetDeltaTime();
 		switch (tornadoBossState_) {
-		case TornadoBossState::Approach:
+		case TornadoBossState::kApproach:
 			if (distance <= stats_.bossTornadoTriggerDistance) {
-				tornadoBossState_ = TornadoBossState::Windup;
+				tornadoBossState_ = TornadoBossState::kWindup;
 				stateTimer_ = 0.0f;
 			} else {
 				transform.translate = transform.translate + (stats_.speed * GameTime::GetFrameScale60()) * direction;
 			}
 			break;
-		case TornadoBossState::Windup:
+		case TornadoBossState::kWindup:
 			if (stateTimer_ >= stats_.bossTornadoWindup) {
 				// 0: 拡散、1: 包囲収束、2: 巨大追尾の固定順で繰り返す。
 				if (tornadoPatternIndex_ == 0) {
@@ -1139,17 +1140,17 @@ void EnemyComponent::UpdateTornadoBoss(EulerTransform& transform, const Vector3&
 					EmitBossGiantTornadoPattern(transform);
 				}
 				tornadoPatternIndex_ = (tornadoPatternIndex_ + 1) % 3;
-				tornadoBossState_ = TornadoBossState::Recovering;
+				tornadoBossState_ = TornadoBossState::kRecovering;
 				stateTimer_ = 0.0f;
 			}
 			break;
-		case TornadoBossState::Recovering:
+		case TornadoBossState::kRecovering:
 			if (stateTimer_ >= stats_.bossTornadoRecovery) {
 				if (bossShadowSummon_) {
 					bossShadowExpired_ = true;
 					return;
 				}
-				tornadoBossState_ = TornadoBossState::Approach;
+				tornadoBossState_ = TornadoBossState::kApproach;
 				stateTimer_ = 0.0f;
 			}
 			break;
@@ -1159,35 +1160,35 @@ void EnemyComponent::UpdateTornadoBoss(EulerTransform& transform, const Vector3&
 void EnemyComponent::UpdateBarrierBoss(EulerTransform& transform, const Vector3& direction, float distance) {
 	stateTimer_ += GameTime::GetDeltaTime();
 	switch (barrierBossState_) {
-	case BarrierBossState::Approach:
+	case BarrierBossState::kApproach:
 		if (distance <= stats_.bossTornadoTriggerDistance) {
-			barrierBossState_ = BarrierBossState::Windup;
+			barrierBossState_ = BarrierBossState::kWindup;
 			stateTimer_ = 0.0f;
 			shootTimer_ = 0.0f;
 		} else {
 			transform.translate = transform.translate + (stats_.speed * GameTime::GetFrameScale60()) * direction;
 		}
 		break;
-	case BarrierBossState::Windup:
+	case BarrierBossState::kWindup:
 		if (stateTimer_ >= stats_.bossTornadoWindup) {
 			// 発動時のプレイヤー位置を収束弾で囲み、徐々に狭くなる戦闘領域を作る。
 			EmitBossConvergingTornadoPattern(transform);
-			barrierBossState_ = BarrierBossState::Active;
+			barrierBossState_ = BarrierBossState::kActive;
 			stateTimer_ = 0.0f;
 			shootTimer_ = 0.0f;
 		}
 		break;
-	case BarrierBossState::Active:
+	case BarrierBossState::kActive:
 		// 結界が縮む間は距離を保ち、内側へ扇状弾を撃って回避経路を制限する。
 		UpdateBurstShooter(transform, direction, distance);
 		if (stateTimer_ >= stats_.bossConvergingTornadoLifeTime) {
-			barrierBossState_ = BarrierBossState::Recovering;
+			barrierBossState_ = BarrierBossState::kRecovering;
 			stateTimer_ = 0.0f;
 		}
 		break;
-	case BarrierBossState::Recovering:
+	case BarrierBossState::kRecovering:
 		if (stateTimer_ >= stats_.bossTornadoRecovery) {
-			barrierBossState_ = BarrierBossState::Approach;
+			barrierBossState_ = BarrierBossState::kApproach;
 			stateTimer_ = 0.0f;
 		}
 		break;
@@ -1197,7 +1198,7 @@ void EnemyComponent::UpdateBarrierBoss(EulerTransform& transform, const Vector3&
 void EnemyComponent::UpdateNightSlashBoss(EulerTransform& transform, const Vector3& direction, float distance) {
 	// 夜叉ボスだけは状態数と責務が多いため、状態固有処理をStateオブジェクトへ委譲する。
 	if (!nightSlashStateObject_) {
-		ChangeNightSlashState(NightSlashState::Approach);
+		ChangeNightSlashState(NightSlashState::kApproach);
 	}
 	stateTimer_ += GameTime::GetDeltaTime();
 	const NightSlashStateContext context{
@@ -1220,8 +1221,8 @@ void EnemyComponent::UpdateNightSlashBoss(EulerTransform& transform, const Vecto
 	if (update.resetStateTimer) {
 		stateTimer_ = 0.0f;
 	}
-	if (bossShadowSummon_ && nightSlashState_ == NightSlashState::Recovering &&
-		update.hasTransition && update.nextState == NightSlashState::Approach) {
+	if (bossShadowSummon_ && nightSlashState_ == NightSlashState::kRecovering &&
+		update.hasTransition && update.nextState == NightSlashState::kApproach) {
 		bossShadowExpired_ = true;
 		return;
 	}
@@ -1248,13 +1249,13 @@ void EnemyComponent::ChangeNightSlashState(NightSlashState state) {
 	nightSlashState_ = state;
 	stateTimer_ = 0.0f;
 	switch (state) {
-	case NightSlashState::Approach: nightSlashStateObject_ = &kApproachState; break;
-	case NightSlashState::Windup: nightSlashStateObject_ = &kWindupState; break;
-	case NightSlashState::Dashing: nightSlashStateObject_ = &kDashingState; break;
-	case NightSlashState::Slashing: nightSlashStateObject_ = &kSlashingState; break;
-	case NightSlashState::RangedWindup: nightSlashStateObject_ = &kRangedWindupState; break;
-	case NightSlashState::RangedFiring: nightSlashStateObject_ = &kRangedFiringState; break;
-	case NightSlashState::Recovering: nightSlashStateObject_ = &kRecoveringState; break;
+	case NightSlashState::kApproach: nightSlashStateObject_ = &kApproachState; break;
+	case NightSlashState::kWindup: nightSlashStateObject_ = &kWindupState; break;
+	case NightSlashState::kDashing: nightSlashStateObject_ = &kDashingState; break;
+	case NightSlashState::kSlashing: nightSlashStateObject_ = &kSlashingState; break;
+	case NightSlashState::kRangedWindup: nightSlashStateObject_ = &kRangedWindupState; break;
+	case NightSlashState::kRangedFiring: nightSlashStateObject_ = &kRangedFiringState; break;
+	case NightSlashState::kRecovering: nightSlashStateObject_ = &kRecoveringState; break;
 	}
 }
 
@@ -1270,7 +1271,7 @@ void EnemyComponent::UpdateNightSlashBossMotion(EulerTransform& transform) {
 		Object3dComponent* object3d = GetOwner() ? GetOwner()->GetComponent<Object3dComponent>() : nullptr;
 		if (object3d && stateChanged) {
 			// 高速行動へ入る瞬間に歩行クリップを先頭へ戻し、踏み込みのタイミングを揃える。
-			if (nightSlashState_ == NightSlashState::Dashing || nightSlashState_ == NightSlashState::RangedFiring) {
+			if (nightSlashState_ == NightSlashState::kDashing || nightSlashState_ == NightSlashState::kRangedFiring) {
 				object3d->RestartAnimation();
 			}
 		}
@@ -1290,7 +1291,7 @@ void EnemyComponent::UpdateNightSlashBossMotion(EulerTransform& transform) {
 		transform.rotate.z = 0.0f;
 
 		switch (nightSlashState_) {
-		case NightSlashState::Approach: {
+		case NightSlashState::kApproach: {
 			// 歩行クリップに呼吸と足取りの上下動を足し、接近中も大型の猫らしい重さを出す。
 			if (object3d) object3d->SetAnimationPlaying(true);
 			const float stride = std::sin(nightSlashMotionTime_ * 7.0f);
@@ -1300,7 +1301,7 @@ void EnemyComponent::UpdateNightSlashBossMotion(EulerTransform& transform) {
 			transform.rotate.z = std::sin(nightSlashMotionTime_ * 3.5f) * 0.025f;
 			break;
 		}
-		case NightSlashState::Windup: {
+		case NightSlashState::kWindup: {
 			// 連続斬りの直前は地面へ伏せ、左右どちらへ飛ぶかを体の傾きで予告する。
 			if (object3d) object3d->SetAnimationPlaying(false);
 			const float progress = smoothStep(normalizedProgress(stats_.comboWindup));
@@ -1311,11 +1312,11 @@ void EnemyComponent::UpdateNightSlashBossMotion(EulerTransform& transform) {
 			transform.rotate.z = side * 0.10f * progress;
 			break;
 		}
-		case NightSlashState::Dashing: {
+		case NightSlashState::kDashing: {
 			// 突進方向へ胴体を伸ばし、通常斬りより最終斬りを大きく傾ける。
 			if (object3d) object3d->SetAnimationPlaying(true);
 			const float progress = normalizedProgress(stats_.comboDashDuration);
-			const float stretch = std::sin(progress * MathConstants::kPi);
+			const float stretch = std::sin(progress * mathConstants::kPi);
 			const bool isFinisher = comboDashIndex_ + 1 >= (std::max)(1, stats_.comboDashCount);
 			transform.scale.x *= 1.0f - 0.10f * stretch;
 			transform.scale.y *= 1.0f - 0.08f * stretch;
@@ -1324,11 +1325,11 @@ void EnemyComponent::UpdateNightSlashBossMotion(EulerTransform& transform) {
 			transform.rotate.z = side * 0.12f * stretch;
 			break;
 		}
-		case NightSlashState::Slashing: {
+		case NightSlashState::kSlashing: {
 			// ダッシュ直後に上体を左右へ鋭く返し、交互の爪振りとフィニッシュを見せる。
 			if (object3d) object3d->SetAnimationPlaying(false);
 			const float progress = normalizedProgress(stats_.comboSlashPause);
-			const float snap = std::sin(progress * MathConstants::kPi);
+			const float snap = std::sin(progress * mathConstants::kPi);
 			const bool isFinisher = comboDashIndex_ + 1 >= (std::max)(1, stats_.comboDashCount);
 			transform.scale.x *= 1.0f + (isFinisher ? 0.20f : 0.12f) * snap;
 			transform.scale.z *= 1.0f - 0.08f * snap;
@@ -1336,22 +1337,22 @@ void EnemyComponent::UpdateNightSlashBossMotion(EulerTransform& transform) {
 			transform.rotate.z = side * (isFinisher ? 0.42f : 0.28f) * snap;
 			break;
 		}
-		case NightSlashState::RangedWindup: {
+		case NightSlashState::kRangedWindup: {
 			// 弾幕前は体を高く起こして溜め、近接攻撃とは異なる予備動作にする。
 			if (object3d) object3d->SetAnimationPlaying(false);
 			const float progress = smoothStep(normalizedProgress(stats_.bossRangedWindup));
-			const float pulse = std::sin(progress * MathConstants::kPi * 3.0f) * 0.025f;
+			const float pulse = std::sin(progress * mathConstants::kPi * 3.0f) * 0.025f;
 			transform.scale.x *= 1.0f - 0.06f * progress + pulse;
 			transform.scale.y *= 1.0f + 0.18f * progress;
 			transform.scale.z *= 1.0f - 0.08f * progress + pulse;
 			transform.rotate.x = 0.20f * progress;
 			break;
 		}
-		case NightSlashState::RangedFiring: {
+		case NightSlashState::kRangedFiring: {
 			// 各ウェーブの発射間隔に同期して前後へ反動を付ける。
 			if (object3d) object3d->SetAnimationPlaying(true);
 			const float progress = normalizedProgress(stats_.bossRangedInterval);
-			const float recoil = std::sin(progress * MathConstants::kPi);
+			const float recoil = std::sin(progress * mathConstants::kPi);
 			transform.scale.x *= 1.0f + 0.08f * recoil;
 			transform.scale.y *= 1.0f + 0.10f * recoil;
 			transform.scale.z *= 1.0f - 0.14f * recoil;
@@ -1359,7 +1360,7 @@ void EnemyComponent::UpdateNightSlashBossMotion(EulerTransform& transform) {
 			transform.rotate.z = (rangedWaveIndex_ % 2 == 0 ? 1.0f : -1.0f) * 0.07f * recoil;
 			break;
 		}
-		case NightSlashState::Recovering: {
+		case NightSlashState::kRecovering: {
 			// 攻撃後は低く沈んで息を整え、プレイヤーの反撃時間を姿勢でも示す。
 			if (object3d) object3d->SetAnimationPlaying(false);
 			const float remaining = 1.0f - smoothStep(normalizedProgress(stats_.comboRecovery));
@@ -1378,11 +1379,11 @@ void EnemyComponent::EmitBossRangedWave(const EulerTransform& transform) {
 		const float shotAttack = stats_.attack * stats_.bossProjectileAttackMultiplier;
 		if (bossPatternIndex_ == 1) {
 			// ウェーブごとに角度を少しずらし、同じ射線が重なり続けない全方位弾幕を作る。
-			const int shotCount = (std::max)(1, stats_.bossRadialShotCount);
+			const int32_t shotCount = (std::max)(1, stats_.bossRadialShotCount);
 			const float waveRotation = static_cast<float>(rangedWaveIndex_) * 0.16f;
-			for (int index = 0; index < shotCount; ++index) {
+			for (int32_t index = 0; index < shotCount; ++index) {
 				const float angle =
-				    (static_cast<float>(index) / static_cast<float>(shotCount)) * 2.0f * MathConstants::kPi + waveRotation;
+				    (static_cast<float>(index) / static_cast<float>(shotCount)) * 2.0f * mathConstants::kPi + waveRotation;
 				const Vector3 direction{std::sin(angle), 0.0f, std::cos(angle)};
 				pendingShotRequests_.push_back({
 					shotPosition, direction, stats_.projectileSpeed, shotAttack,
@@ -1395,12 +1396,12 @@ void EnemyComponent::EmitBossRangedWave(const EulerTransform& transform) {
 		// パターン2は発射時点のプレイヤー方向を中心として、左右対称の扇状弾を生成する。
 		Vector3 forward = target_->GetTransform().translate - transform.translate;
 		forward.y = 0.0f;
-		forward = Length(forward) > MathConstants::kDirectionEpsilon
+		forward = Length(forward) > mathConstants::kDirectionEpsilon
 		    ? Normalize(forward)
 		    : Vector3{0.0f, 0.0f, 1.0f};
-		const int shotCount = (std::max)(1, stats_.bossAimedShotCount);
+		const int32_t shotCount = (std::max)(1, stats_.bossAimedShotCount);
 		const float centerIndex = static_cast<float>(shotCount - 1) * 0.5f;
-		for (int index = 0; index < shotCount; ++index) {
+		for (int32_t index = 0; index < shotCount; ++index) {
 			const float angle = (static_cast<float>(index) - centerIndex) * stats_.bossAimedSpreadAngle;
 			const float sine = std::sin(angle);
 			const float cosine = std::cos(angle);
@@ -1432,10 +1433,10 @@ void EnemyComponent::UpdateDoppelgangerBoss(EulerTransform& transform, const Vec
 	shot.position = transform.translate + 0.9f * direction + Vector3{0.0f, 0.45f, 0.0f};
 	shot.direction = direction;
 	switch (doppelgangerAttack_) {
-	case DoppelgangerAttack::SkyLaser:
+	case DoppelgangerAttack::kSkyLaser:
 		// 毎回その瞬間の座標を記録し、警告中は着弾地点を固定する。
 		shot.position = target_->GetTransform().translate;
-		shot.appearance = EnemyAttackAppearance::SkyLaser;
+		shot.appearance = EnemyAttackAppearance::kSkyLaser;
 		shot.attack = stats_.attack * 0.72f;
 		shot.speed = 0.0f;
 		shot.size = 1.25f;
@@ -1443,13 +1444,13 @@ void EnemyComponent::UpdateDoppelgangerBoss(EulerTransform& transform, const Vec
 		shot.lifeTime = 0.88f;
 		pendingShotRequests_.push_back(shot);
 		if (++doppelgangerAttackStep_ == 4) {
-			nextAttack(DoppelgangerAttack::SplitShots, 1.12f);
+			nextAttack(DoppelgangerAttack::kSplitShots, 1.12f);
 		} else {
 			doppelgangerAttackCooldown_ = 0.43f;
 		}
 		break;
-	case DoppelgangerAttack::SplitShots: {
-		shot.appearance = EnemyAttackAppearance::SplitSeed;
+	case DoppelgangerAttack::kSplitShots: {
+		shot.appearance = EnemyAttackAppearance::kSplitSeed;
 		shot.attack = stats_.attack * 0.50f;
 		shot.speed = 0.095f;
 		shot.size = 0.48f;
@@ -1460,13 +1461,13 @@ void EnemyComponent::UpdateDoppelgangerBoss(EulerTransform& transform, const Vec
 			shot.direction = {std::sin(angle), 0.0f, std::cos(angle)};
 			pendingShotRequests_.push_back(shot);
 		}
-		nextAttack(DoppelgangerAttack::SummonShadow, 2.05f);
+		nextAttack(DoppelgangerAttack::kSummonShadow, 2.05f);
 		break;
 	}
-	case DoppelgangerAttack::SummonShadow:
+	case DoppelgangerAttack::kSummonShadow:
 		if (doppelgangerAttackStep_ == 0) {
 			shot.position = transform.translate + 1.5f * direction;
-			shot.appearance = summonTenguNext_ ? EnemyAttackAppearance::TenguShadow : EnemyAttackAppearance::CatShadow;
+			shot.appearance = summonTenguNext_ ? EnemyAttackAppearance::kTenguShadow : EnemyAttackAppearance::kCatShadow;
 			shot.attack = stats_.attack * 0.93f;
 			shot.speed = summonTenguNext_ ? 0.0f : 0.46f;
 			shot.size = 0.78f;
@@ -1478,16 +1479,16 @@ void EnemyComponent::UpdateDoppelgangerBoss(EulerTransform& transform, const Vec
 			doppelgangerAttackCooldown_ = 3.5f;
 		} else {
 			summonTenguNext_ = !summonTenguNext_;
-			nextAttack(DoppelgangerAttack::Magatama, 0.9f);
+			nextAttack(DoppelgangerAttack::kMagatama, 0.9f);
 		}
 		break;
-	case DoppelgangerAttack::Magatama: {
-		shot.appearance = EnemyAttackAppearance::PurpleMagatama;
+	case DoppelgangerAttack::kMagatama: {
+		shot.appearance = EnemyAttackAppearance::kPurpleMagatama;
 		shot.attack = stats_.attack * 0.47f;
 		shot.speed = 0.135f;
 		shot.size = 0.46f;
 		shot.lifeTime = 3.2f;
-		shot.motionType = EnemyAttackEntityMotionType::Homing;
+		shot.motionType = EnemyAttackEntityMotionType::kHoming;
 		shot.homingTarget = target_;
 		shot.homingTurnRate = 2.15f;
 		const float aim = std::atan2(direction.x, direction.z);
@@ -1496,7 +1497,7 @@ void EnemyComponent::UpdateDoppelgangerBoss(EulerTransform& transform, const Vec
 			shot.direction = {std::sin(angle), 0.0f, std::cos(angle)};
 			pendingShotRequests_.push_back(shot);
 		}
-		nextAttack(DoppelgangerAttack::SkyLaser, 2.0f);
+		nextAttack(DoppelgangerAttack::kSkyLaser, 2.0f);
 		break;
 	}
 	}
@@ -1504,10 +1505,10 @@ void EnemyComponent::UpdateDoppelgangerBoss(EulerTransform& transform, const Vec
 
 void EnemyComponent::EmitBossTornadoPattern(const EulerTransform& transform) {
 		// ボスを中心に等角度で配置し、同じ向きへ回転しながら外側へ広げる。
-		const int tornadoCount = (std::max)(1, stats_.bossTornadoCount);
-		for (int index = 0; index < tornadoCount; ++index) {
+		const int32_t tornadoCount = (std::max)(1, stats_.bossTornadoCount);
+		for (int32_t index = 0; index < tornadoCount; ++index) {
 			const float angle =
-			    (static_cast<float>(index) / static_cast<float>(tornadoCount)) * 2.0f * MathConstants::kPi;
+			    (static_cast<float>(index) / static_cast<float>(tornadoCount)) * 2.0f * mathConstants::kPi;
 			EnemyShotRequest request{};
 			request.position = transform.translate + Vector3{
 				std::sin(angle) * stats_.bossTornadoInitialRadius,
@@ -1518,7 +1519,7 @@ void EnemyComponent::EmitBossTornadoPattern(const EulerTransform& transform) {
 			request.attack = stats_.attack * stats_.bossTornadoAttackMultiplier;
 			request.size = stats_.bossTornadoSize;
 			request.lifeTime = stats_.bossTornadoLifeTime;
-			request.motionType = EnemyAttackEntityMotionType::ExpandingOrbit;
+			request.motionType = EnemyAttackEntityMotionType::kExpandingOrbit;
 			request.orbitCenter = transform.translate;
 			request.orbitAngle = angle;
 			request.orbitInitialRadius = stats_.bossTornadoInitialRadius;
@@ -1533,10 +1534,10 @@ void EnemyComponent::EmitBossConvergingTornadoPattern(const EulerTransform& tran
 		// 発動時点のプレイヤー位置を中心として固定し、包囲した竜巻を内側へ収束させる。
 		// 発動後にプレイヤーが移動しても収束中心は追従しないため、回避経路を確保できる。
 		const Vector3 center = target_ ? target_->GetTransform().translate : transform.translate;
-		const int tornadoCount = (std::max)(1, stats_.bossConvergingTornadoCount);
-		for (int index = 0; index < tornadoCount; ++index) {
+		const int32_t tornadoCount = (std::max)(1, stats_.bossConvergingTornadoCount);
+		for (int32_t index = 0; index < tornadoCount; ++index) {
 			const float angle =
-			    (static_cast<float>(index) / static_cast<float>(tornadoCount)) * 2.0f * MathConstants::kPi;
+			    (static_cast<float>(index) / static_cast<float>(tornadoCount)) * 2.0f * mathConstants::kPi;
 			EnemyShotRequest request{};
 			request.position = center + Vector3{
 				std::sin(angle) * stats_.bossConvergingTornadoInitialRadius,
@@ -1547,7 +1548,7 @@ void EnemyComponent::EmitBossConvergingTornadoPattern(const EulerTransform& tran
 			request.attack = stats_.attack * stats_.bossConvergingTornadoAttackMultiplier;
 			request.size = stats_.bossConvergingTornadoSize;
 			request.lifeTime = stats_.bossConvergingTornadoLifeTime;
-			request.motionType = EnemyAttackEntityMotionType::ContractingOrbit;
+			request.motionType = EnemyAttackEntityMotionType::kContractingOrbit;
 			request.orbitCenter = center;
 			request.orbitAngle = angle;
 			request.orbitInitialRadius = stats_.bossConvergingTornadoInitialRadius;
@@ -1562,7 +1563,7 @@ void EnemyComponent::EmitBossGiantTornadoPattern(const EulerTransform& transform
 		// ボスの正面へ1つだけ生成し、弾側でプレイヤーの現在位置を継続追跡する。
 		Vector3 direction = target_ ? target_->GetTransform().translate - transform.translate : Vector3{0.0f, 0.0f, 1.0f};
 		direction.y = 0.0f;
-		direction = Length(direction) > MathConstants::kDirectionEpsilon
+		direction = Length(direction) > mathConstants::kDirectionEpsilon
 		    ? Normalize(direction)
 		    : Vector3{0.0f, 0.0f, 1.0f};
 		EnemyShotRequest request{};
@@ -1572,7 +1573,7 @@ void EnemyComponent::EmitBossGiantTornadoPattern(const EulerTransform& transform
 		request.attack = stats_.attack * stats_.bossGiantTornadoAttackMultiplier;
 		request.size = stats_.bossGiantTornadoSize;
 		request.lifeTime = stats_.bossGiantTornadoLifeTime;
-		request.motionType = EnemyAttackEntityMotionType::Homing;
+		request.motionType = EnemyAttackEntityMotionType::kHoming;
 		request.homingTarget = target_;
 		pendingShotRequests_.push_back(request);
 	}
@@ -1581,7 +1582,7 @@ void EnemyComponent::BeginNightSlashDash(const EulerTransform& transform) {
 		// 標的への前方ベクトルから水平な右方向を作り、偶数回と奇数回で左右を切り替える。
 		Vector3 toTarget = target_->GetTransform().translate - transform.translate;
 		toTarget.y = 0.0f;
-		const Vector3 forward = Length(toTarget) > MathConstants::kDirectionEpsilon
+		const Vector3 forward = Length(toTarget) > mathConstants::kDirectionEpsilon
 			? Normalize(toTarget)
 			: Vector3{0.0f, 0.0f, 1.0f};
 		const Vector3 right{forward.z, 0.0f, -forward.x};
@@ -1593,8 +1594,8 @@ void EnemyComponent::BeginNightSlashDash(const EulerTransform& transform) {
 		}
 		Vector3 dashVector = dashTarget - transform.translate;
 		dashVector.y = 0.0f;
-		dashDirection_ = Length(dashVector) > MathConstants::kDirectionEpsilon ? Normalize(dashVector) : forward;
-		ChangeNightSlashState(NightSlashState::Dashing);
+		dashDirection_ = Length(dashVector) > mathConstants::kDirectionEpsilon ? Normalize(dashVector) : forward;
+		ChangeNightSlashState(NightSlashState::kDashing);
 	}
 
 } // namespace SVEngine

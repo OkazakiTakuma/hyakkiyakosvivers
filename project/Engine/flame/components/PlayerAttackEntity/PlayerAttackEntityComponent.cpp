@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "components/PlayerAttackEntity/PlayerAttackEntityComponent.h"
 #include "core/Entity.h"
 #include "MathConstants.h"
@@ -21,10 +22,10 @@ void PlayerAttackEntityComponent::Update() {
 
 	// プレイヤー弾も大量生成されるため、弾ごとのStrategy確保を行わず種類で直接振り分ける。
 	switch (motionType_) {
-	case PlayerAttackEntityMotionType::Magatama:
+	case PlayerAttackEntityMotionType::kMagatama:
 		UpdateLinearMotion(owner, deltaTime, frameScale, true);
 		break;
-	case PlayerAttackEntityMotionType::Orbit: {
+	case PlayerAttackEntityMotionType::kOrbit: {
 		if (!motionAnchor_) {
 			lifeTime_ = 0.0f;
 			break;
@@ -43,7 +44,7 @@ void PlayerAttackEntityComponent::Update() {
 		owner->GetTransform().scale = {visualSize, visualSize, visualSize};
 		break;
 	}
-	case PlayerAttackEntityMotionType::PoisonCloud: {
+	case PlayerAttackEntityMotionType::kPoisonCloud: {
 		if (!motionAnchor_) {
 			lifeTime_ = 0.0f;
 			break;
@@ -54,23 +55,23 @@ void PlayerAttackEntityComponent::Update() {
 		lifeTime_ -= deltaTime;
 		break;
 	}
-	case PlayerAttackEntityMotionType::FlameField:
+	case PlayerAttackEntityMotionType::kFlameField:
 		// 炎は生成時に決めたランダム地点へ留まる円形フィールド。
 		lifeTime_ -= deltaTime;
 		break;
-	case PlayerAttackEntityMotionType::SkyLaser:
+	case PlayerAttackEntityMotionType::kSkyLaser:
 		lifeTime_ -= deltaTime;
 		break;
-	case PlayerAttackEntityMotionType::Boomerang:
+	case PlayerAttackEntityMotionType::kBoomerang:
 		UpdateBoomerang(owner, deltaTime, frameScale);
 		break;
-	case PlayerAttackEntityMotionType::Ricochet:
+	case PlayerAttackEntityMotionType::kRicochet:
 		UpdateLinearMotion(owner, deltaTime, frameScale, false);
 		break;
-	case PlayerAttackEntityMotionType::ClawSlash:
+	case PlayerAttackEntityMotionType::kClawSlash:
 		UpdateClawSlash(owner, deltaTime);
 		break;
-	case PlayerAttackEntityMotionType::Linear:
+	case PlayerAttackEntityMotionType::kLinear:
 	default:
 		UpdateLinearMotion(owner, deltaTime, frameScale, false);
 		break;
@@ -85,7 +86,7 @@ void PlayerAttackEntityComponent::SetLevel(const std::string& level) { level_ = 
 
 const std::string& PlayerAttackEntityComponent::GetLevel() const { return level_; }
 
-void PlayerAttackEntityComponent::SetDirection(const Vector3& direction) { direction_ = Length(direction) > MathConstants::kDirectionEpsilon ? Normalize(direction) : Vector3{0.0f, 0.0f, 1.0f}; }
+void PlayerAttackEntityComponent::SetDirection(const Vector3& direction) { direction_ = Length(direction) > mathConstants::kDirectionEpsilon ? Normalize(direction) : Vector3{0.0f, 0.0f, 1.0f}; }
 
 const Vector3& PlayerAttackEntityComponent::GetDirection() const { return direction_; }
 
@@ -121,12 +122,12 @@ PlayerAttackEntityPresentation PlayerAttackEntityComponent::GetMotionPresentatio
 		PlayerAttackEntityPresentation presentation;
 	};
 	static const MotionAppearance kPresentations[] = {
-		{PlayerAttackEntityMotionType::Magatama, {
+		{PlayerAttackEntityMotionType::kMagatama, {
 			.useMagatamaPalette = true,
 			.addGlowEmitter = true,
 		}},
 		// 本体は生成側で陰陽の白黒二層へ塗り分け、青は周回軌跡へ残す。
-		{PlayerAttackEntityMotionType::Orbit, {
+		{PlayerAttackEntityMotionType::kOrbit, {
 			.scaleMultiplier = {0.96f, 0.96f, 0.96f},
 			.trailWidthMultiplier = 0.22f,
 			.minimumTrailWidth = 0.08f,
@@ -138,7 +139,7 @@ PlayerAttackEntityPresentation PlayerAttackEntityComponent::GetMotionPresentatio
 			.repeatHitInterval = 0.75f,
 			.expiresOutsideView = false,
 		}},
-		{PlayerAttackEntityMotionType::PoisonCloud, {
+		{PlayerAttackEntityMotionType::kPoisonCloud, {
 			.modelVisible = false,
 			.addTrail = false,
 			.trailLifeTime = 0.60f,
@@ -150,7 +151,7 @@ PlayerAttackEntityPresentation PlayerAttackEntityComponent::GetMotionPresentatio
 			.trailTailColor = {0.05f, 0.35f, 0.02f, 0.0f},
 			.expiresOutsideView = false,
 		}},
-		{PlayerAttackEntityMotionType::FlameField, {
+		{PlayerAttackEntityMotionType::kFlameField, {
 			.modelVisible = false,
 			.addTrail = false,
 			.trailLifeTime = 0.35f,
@@ -162,7 +163,7 @@ PlayerAttackEntityPresentation PlayerAttackEntityComponent::GetMotionPresentatio
 			.trailTailColor = {0.85f, 0.03f, 0.0f, 0.0f},
 			.expiresOutsideView = false,
 		}},
-		{PlayerAttackEntityMotionType::SkyLaser, {
+		{PlayerAttackEntityMotionType::kSkyLaser, {
 			.scaleMultiplier = {0.30f, 5.0f, 0.30f},
 			.modelVisible = false,
 			.addSkyLaserVisual = true,
@@ -171,7 +172,7 @@ PlayerAttackEntityPresentation PlayerAttackEntityComponent::GetMotionPresentatio
 			.expiresOutsideView = false,
 		}},
 		// 本体は生成側で木の柄・白い紙垂・赤い結び目に塗り分ける。
-		{PlayerAttackEntityMotionType::Boomerang, {
+		{PlayerAttackEntityMotionType::kBoomerang, {
 			.overrideTrailColors = true,
 			.trailHeadColor = {1.0f, 0.96f, 0.78f, 0.90f},
 			.trailTailColor = {0.85f, 0.12f, 0.05f, 0.0f},
@@ -179,7 +180,7 @@ PlayerAttackEntityPresentation PlayerAttackEntityComponent::GetMotionPresentatio
 			.expiresOutsideView = false,
 		}},
 		// 本体は生成側で生成り紙と朱色の印面へ塗り分ける。
-		{PlayerAttackEntityMotionType::Ricochet, {
+		{PlayerAttackEntityMotionType::kRicochet, {
 			.scaleMultiplier = {0.92f, 0.92f, 0.92f},
 			.trailWidthMultiplier = 0.24f,
 			.minimumTrailWidth = 0.08f,
@@ -190,7 +191,7 @@ PlayerAttackEntityPresentation PlayerAttackEntityComponent::GetMotionPresentatio
 			.ricochets = true,
 			.expiresOutsideView = false,
 		}},
-		{PlayerAttackEntityMotionType::ClawSlash, {
+		{PlayerAttackEntityMotionType::kClawSlash, {
 			.scaleMultiplier = {0.18f, 0.18f, 0.18f},
 			.modelVisible = false,
 			.trailWidthMultiplier = 0.30f,
@@ -226,9 +227,9 @@ void PlayerAttackEntityComponent::SetTravelDistance(float distance) { travelDist
 
 void PlayerAttackEntityComponent::SetTravelOrigin(const Vector3& origin) { travelOrigin_ = origin; }
 
-void PlayerAttackEntityComponent::SetClawSlashIndex(int index) { clawSlashIndex_ = (std::max)(0, index); }
+void PlayerAttackEntityComponent::SetClawSlashIndex(int32_t index) { clawSlashIndex_ = (std::max)(0, index); }
 
-void PlayerAttackEntityComponent::SetClawSlashCount(int count) { clawSlashCount_ = (std::max)(1, count); }
+void PlayerAttackEntityComponent::SetClawSlashCount(int32_t count) { clawSlashCount_ = (std::max)(1, count); }
 
 void PlayerAttackEntityComponent::SetHomingTarget(Entity* target) { homingTarget_ = target; }
 
@@ -240,13 +241,13 @@ void PlayerAttackEntityComponent::Expire() { lifeTime_ = 0.0f; }
 
 bool PlayerAttackEntityComponent::IsExpired() const { return lifeTime_ <= 0.0f; }
 
-void PlayerAttackEntityComponent::SetPierceCount(int pierceCount) { pierceCount_ = pierceCount < 0 ? 0 : pierceCount; }
+void PlayerAttackEntityComponent::SetPierceCount(int32_t pierceCount) { pierceCount_ = pierceCount < 0 ? 0 : pierceCount; }
 
-int PlayerAttackEntityComponent::GetPierceCount() const { return pierceCount_; }
+int32_t PlayerAttackEntityComponent::GetPierceCount() const { return pierceCount_; }
 
-void PlayerAttackEntityComponent::SetKnockback(int knockback) { knockback_ = (std::clamp)(knockback, 0, 3); }
+void PlayerAttackEntityComponent::SetKnockback(int32_t knockback) { knockback_ = (std::clamp)(knockback, 0, 3); }
 
-int PlayerAttackEntityComponent::GetKnockback() const { return knockback_; }
+int32_t PlayerAttackEntityComponent::GetKnockback() const { return knockback_; }
 
 void PlayerAttackEntityComponent::SetInfinitePierce(bool infinitePierce) { infinitePierce_ = infinitePierce; }
 
@@ -300,7 +301,7 @@ void PlayerAttackEntityComponent::UpdateLinearMotion(Entity* owner, float deltaT
 	if (homingEnabled_ && homingTarget_) {
 		Vector3 toTarget = homingTarget_->GetTransform().translate - owner->GetTransform().translate;
 		toTarget.y = 0.0f;
-		if (Length(toTarget) > MathConstants::kDirectionEpsilon) {
+		if (Length(toTarget) > mathConstants::kDirectionEpsilon) {
 			const Vector3 targetDirection = Normalize(toTarget);
 			float homingRate = (std::clamp)(homingAccuracy_, 0.0f, 1.0f);
 			if (rampHoming) {
@@ -334,7 +335,7 @@ void PlayerAttackEntityComponent::UpdateBoomerang(Entity* owner, float deltaTime
 				returnTarget_ = motionAnchor_->GetTransform().translate;
 				returnTarget_.y = position.y;
 				const Vector3 toPlayer = returnTarget_ - position;
-				if (Length(toPlayer) <= MathConstants::kDirectionEpsilon) {
+				if (Length(toPlayer) <= mathConstants::kDirectionEpsilon) {
 					lifeTime_ = 0.0f;
 					return;
 				}
@@ -357,10 +358,10 @@ void PlayerAttackEntityComponent::UpdateBoomerang(Entity* owner, float deltaTime
 		position = position + movement * direction_;
 		// 大幣を水平面で回転させながら飛ばす。進行方向とは別に角度を積算することで、
 		// 帰還へ切り替わった瞬間にも回転が巻き戻ったり停止したりしないようにする。
-		constexpr float kBoomerangSpinRadiansPerSecond = MathConstants::kTwoPi * 2.25f;
+		constexpr float kBoomerangSpinRadiansPerSecond = mathConstants::kTwoPi * 2.25f;
 		boomerangSpinAngleRadians_ = std::fmod(
 		    boomerangSpinAngleRadians_ + kBoomerangSpinRadiansPerSecond * deltaTime,
-		    MathConstants::kTwoPi);
+		    mathConstants::kTwoPi);
 		owner->GetTransform().rotate.y =
 		    std::atan2(direction_.x, direction_.z) + boomerangSpinAngleRadians_;
 		lifeTime_ -= deltaTime;

@@ -24,8 +24,8 @@ Vector4 LerpColor(const Vector4& from, const Vector4& to, float t) {
 }
 
 TrailRenderer* TrailRenderer::GetInstance() {
-	static TrailRenderer instance;
-	return &instance;
+	static TrailRenderer sInstance;
+	return &sInstance;
 }
 
 void TrailRenderer::Initialize(DirectXCommon* dxCommon) {
@@ -194,7 +194,7 @@ void TrailRenderer::CreateRootSignature() {
 	desc.pParameters = &rootParameter;
 	desc.NumParameters = 1;
 
-	rootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), desc);
+	rootSignature_ = pipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), desc);
 }
 
 void TrailRenderer::CreatePipelineState() {
@@ -209,14 +209,14 @@ void TrailRenderer::CreatePipelineState() {
 
 	// 発光する軌跡として背景へ光を重ねる。中間部のアルファを二重減衰させないことで、
 	// 加算合成の見栄えを維持しながら明所でも帯の長さを読み取りやすくする。
-	const D3D12_BLEND_DESC blendDesc = PipelineStateUtility::MakeBlendDesc(
+	const D3D12_BLEND_DESC blendDesc = pipelineStateUtility::MakeBlendDesc(
 	    TRUE, D3D12_BLEND_SRC_ALPHA, D3D12_BLEND_ONE);
 	const D3D12_RASTERIZER_DESC rasterizerDesc =
-	    PipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE, TRUE);
+	    pipelineStateUtility::MakeRasterizerDesc(D3D12_CULL_MODE_NONE, TRUE);
 	// 既に描画済みの3Dオブジェクトより奥にあるトレイル画素は深度テストで破棄する。
 	// 深度への書き込みは行わないため、トレイル同士や後続の描画へ深度を残さない。
 	const D3D12_DEPTH_STENCIL_DESC depthDesc =
-	    PipelineStateUtility::MakeDepthStencilDesc(TRUE, D3D12_DEPTH_WRITE_MASK_ZERO);
+	    pipelineStateUtility::MakeDepthStencilDesc(TRUE, D3D12_DEPTH_WRITE_MASK_ZERO);
 
 	auto vertexShader = dxCommon_->CompileShader(L"Resources/Shader/Line.VS.hlsl", L"vs_6_0");
 	auto pixelShader = dxCommon_->CompileShader(L"Resources/Shader/Line.PS.hlsl", L"ps_6_0");
@@ -244,12 +244,12 @@ void TrailRenderer::CreatePipelineState() {
 	auto outlineMaskShader = dxCommon_->TryCompileShader(
 	    L"Resources/Shader/TrailOutlineMask.PS.hlsl", L"ps_6_0", shaderError);
 	if (!outlineMaskShader) {
-		Logger::Log(shaderError);
+		logger::Log(shaderError);
 		return;
 	}
 	desc.PS = {outlineMaskShader->GetBufferPointer(), outlineMaskShader->GetBufferSize()};
 	// HDRターゲットはバインドしたまま、ステンシルだけを書き込む。
-	desc.BlendState = PipelineStateUtility::MakeBlendDesc();
+	desc.BlendState = pipelineStateUtility::MakeBlendDesc();
 	desc.BlendState.RenderTarget[0].RenderTargetWriteMask = 0;
 	desc.DepthStencilState.StencilEnable = TRUE;
 	desc.DepthStencilState.StencilReadMask = D3D12_DEFAULT_STENCIL_READ_MASK;
@@ -260,7 +260,7 @@ void TrailRenderer::CreatePipelineState() {
 	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&outlineMaskPipelineState_));
 	if (FAILED(hr)) {
 		outlineMaskPipelineState_.Reset();
-		Logger::Log("Trail outline pipeline creation failed (HRESULT " +
+		logger::Log("Trail outline pipeline creation failed (HRESULT " +
 		    std::to_string(static_cast<unsigned long>(hr)) + ").\n");
 	}
 }

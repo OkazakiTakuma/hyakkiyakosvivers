@@ -1,3 +1,4 @@
+#include <cstdint>
 #include "components/PlayerAttack/PlayerAttackComponent.h"
 #include "data/PlayerAttackLevel.h"
 #include "core/Entity.h"
@@ -14,7 +15,7 @@ namespace SVEngine {
 
 namespace {
 Vector3 RotateYaw(const Vector3& direction, float degrees) {
-	const float radians = degrees * MathConstants::kDegreesToRadians;
+	const float radians = degrees * mathConstants::kDegreesToRadians;
 	const float c = std::cos(radians);
 	const float s = std::sin(radians);
 	return Normalize(Vector3{
@@ -23,9 +24,9 @@ Vector3 RotateYaw(const Vector3& direction, float degrees) {
 		-direction.x * s + direction.z * c});
 }
 
-Vector3 GetShotSpawnOffset(const PlayerAttackLevelStats& levelStats, int shotIndex) {
+Vector3 GetShotSpawnOffset(const PlayerAttackLevelStats& levelStats, int32_t shotIndex) {
 	// 弾番号に対応する値を優先し、不足時は末尾値を複製したものとして扱う。
-	if (shotIndex >= 0 && shotIndex < static_cast<int>(levelStats.spawnOffsets.size())) {
+	if (shotIndex >= 0 && shotIndex < static_cast<int32_t>(levelStats.spawnOffsets.size())) {
 		return levelStats.spawnOffsets[shotIndex];
 	}
 	if (!levelStats.spawnOffsets.empty()) {
@@ -40,7 +41,7 @@ PlayerAttackShotRequest CreateShotRequest(
 	const PlayerAttackLevelStats& levelStats,
 	const std::string& currentLevel,
 	float angleDegrees,
-	int shotIndex,
+	int32_t shotIndex,
 	bool alignSpawnToShotAngle = false) {
 	const Vector3 spawnOffset = GetShotSpawnOffset(levelStats, shotIndex);
 	Vector3 forward = Normalize(Vector3{
@@ -84,10 +85,10 @@ std::vector<PlayerAttackShotRequest> CreateSpreadRequests(
 	const std::string& currentLevel,
 	bool alignSpawnToShotAngle = false) {
 	std::vector<PlayerAttackShotRequest> requests;
-	const int shotCount = (std::max)(1, levelStats.shotCount);
+	const int32_t shotCount = (std::max)(1, levelStats.shotCount);
 	requests.reserve(shotCount);
-	for (int index = 0; index < shotCount; ++index) {
-		const float angle = index < static_cast<int>(levelStats.angles.size())
+	for (int32_t index = 0; index < shotCount; ++index) {
+		const float angle = index < static_cast<int32_t>(levelStats.angles.size())
 			? levelStats.angles[index]
 			: 0.0f;
 		requests.push_back(CreateShotRequest(
@@ -120,7 +121,7 @@ public:
 		std::vector<PlayerAttackShotRequest> requests = CreateSpreadRequests(
 			context, attackStats, levelStats, currentLevel, true);
 		for (PlayerAttackShotRequest& request : requests) {
-			request.motionType = PlayerAttackEntityMotionType::Magatama;
+			request.motionType = PlayerAttackEntityMotionType::kMagatama;
 		}
 		return requests;
 	}
@@ -137,17 +138,17 @@ public:
 		const PlayerAttackLevelStats& levelStats,
 		const std::string& currentLevel) const override {
 		std::vector<PlayerAttackShotRequest> requests;
-		const int shotCount = (std::max)(1, levelStats.shotCount);
+		const int32_t shotCount = (std::max)(1, levelStats.shotCount);
 		requests.reserve(shotCount);
-		for (int index = 0; index < shotCount; ++index) {
+		for (int32_t index = 0; index < shotCount; ++index) {
 			PlayerAttackShotRequest request = CreateShotRequest(
 				context, attackStats, levelStats, currentLevel, 0.0f, index);
 			const Vector3 spawnOffset = GetShotSpawnOffset(levelStats, index);
 			const float horizontalRadius = std::sqrt(
 				spawnOffset.x * spawnOffset.x + spawnOffset.z * spawnOffset.z);
-			const float localStartAngle = horizontalRadius > MathConstants::kDirectionEpsilon
+			const float localStartAngle = horizontalRadius > mathConstants::kDirectionEpsilon
 				? std::atan2(spawnOffset.z, spawnOffset.x)
-				: MathConstants::kTwoPi * static_cast<float>(index) / static_cast<float>(shotCount);
+				: mathConstants::kTwoPi * static_cast<float>(index) / static_cast<float>(shotCount);
 			request.motionType = motionType_;
 			request.motionAnchor = context.motionAnchor;
 			request.orbitAngleRadians = localStartAngle - context.ownerRotationY;
@@ -155,9 +156,9 @@ public:
 			request.orbitHeight = spawnOffset.y;
 			request.orbitAngularSpeed = (std::max)(0.1f, levelStats.speed);
 			request.speed = 0.0f;
-			if (motionType_ == PlayerAttackEntityMotionType::FlameField) {
+			if (motionType_ == PlayerAttackEntityMotionType::kFlameField) {
 				static std::mt19937 randomEngine(std::random_device{}());
-				std::uniform_real_distribution<float> angleDistribution(0.0f, MathConstants::kTwoPi);
+				std::uniform_real_distribution<float> angleDistribution(0.0f, mathConstants::kTwoPi);
 				std::uniform_real_distribution<float> distanceDistribution(2.5f, 7.0f);
 				const float angle = angleDistribution(randomEngine);
 				const float distance = distanceDistribution(randomEngine);
@@ -184,12 +185,12 @@ public:
 		const PlayerAttackLevelStats& levelStats,
 		const std::string& currentLevel) const override {
 		std::vector<PlayerAttackShotRequest> requests;
-		const int targetCount = (std::max)(1, levelStats.shotCount);
+		const int32_t targetCount = (std::max)(1, levelStats.shotCount);
 		requests.reserve(targetCount);
-		for (int index = 0; index < targetCount; ++index) {
+		for (int32_t index = 0; index < targetCount; ++index) {
 			PlayerAttackShotRequest request = CreateShotRequest(
 				context, attackStats, levelStats, currentLevel, 0.0f, index);
-			request.motionType = PlayerAttackEntityMotionType::SkyLaser;
+			request.motionType = PlayerAttackEntityMotionType::kSkyLaser;
 			request.direction = {0.0f, -1.0f, 0.0f};
 			request.speed = 0.0f;
 			requests.push_back(std::move(request));
@@ -207,7 +208,7 @@ public:
 		const std::string& currentLevel) const override {
 		PlayerAttackShotRequest request = CreateShotRequest(
 			context, attackStats, levelStats, currentLevel, 0.0f, 0);
-		request.motionType = PlayerAttackEntityMotionType::Boomerang;
+		request.motionType = PlayerAttackEntityMotionType::kBoomerang;
 		request.motionAnchor = context.motionAnchor;
 		request.travelDistance = levelStats.travelDistance;
 		request.homing = false;
@@ -226,7 +227,7 @@ public:
 		std::vector<PlayerAttackShotRequest> requests = CreateSpreadRequests(
 			context, attackStats, levelStats, currentLevel);
 		for (PlayerAttackShotRequest& request : requests) {
-			request.motionType = PlayerAttackEntityMotionType::Ricochet;
+			request.motionType = PlayerAttackEntityMotionType::kRicochet;
 			request.homing = false;
 			request.modelFilePath = "ricochet_ofuda_paper.obj";
 		}
@@ -242,12 +243,12 @@ public:
 		const PlayerAttackLevelStats& levelStats,
 		const std::string& currentLevel) const override {
 		std::vector<PlayerAttackShotRequest> requests;
-		const int slashCount = (std::max)(3, levelStats.shotCount);
+		const int32_t slashCount = (std::max)(3, levelStats.shotCount);
 		requests.reserve(slashCount);
-		for (int index = 0; index < slashCount; ++index) {
+		for (int32_t index = 0; index < slashCount; ++index) {
 			PlayerAttackShotRequest request = CreateShotRequest(
 				context, attackStats, levelStats, currentLevel, 0.0f, index);
-			request.motionType = PlayerAttackEntityMotionType::ClawSlash;
+			request.motionType = PlayerAttackEntityMotionType::kClawSlash;
 			request.motionAnchor = context.motionAnchor;
 			request.speed = 0.0f;
 			request.homing = false;
@@ -336,7 +337,7 @@ std::vector<PlayerAttackShotRequest> PlayerAttackComponent::ConsumeShotRequests(
 
 std::string PlayerAttackComponent::NormalizeLevel(const std::string& level) {
 		// Repositoryと同じ値定義を使い、Component側で有効レベルを重複列挙しない。
-		return PlayerAttackLevel::Normalize(level);
+		return playerAttackLevel::Normalize(level);
 	}
 
 PlayerAttackLevelStats PlayerAttackComponent::FindCurrentLevelStats(const AttackSlotRuntime& slot, const std::string& level) const {
@@ -378,11 +379,11 @@ void PlayerAttackComponent::RegisterAttackPatterns() {
 	attackPatterns_.clear();
 	attackPatterns_.emplace("magatama", std::make_unique<MagatamaPlayerAttackPattern>());
 	attackPatterns_.emplace(
-		"orbit", std::make_unique<OrbitPlayerAttackPattern>(PlayerAttackEntityMotionType::Orbit));
+		"orbit", std::make_unique<OrbitPlayerAttackPattern>(PlayerAttackEntityMotionType::kOrbit));
 	attackPatterns_.emplace(
-		"poison_cloud", std::make_unique<OrbitPlayerAttackPattern>(PlayerAttackEntityMotionType::PoisonCloud));
+		"poison_cloud", std::make_unique<OrbitPlayerAttackPattern>(PlayerAttackEntityMotionType::kPoisonCloud));
 	attackPatterns_.emplace(
-		"flame_field", std::make_unique<OrbitPlayerAttackPattern>(PlayerAttackEntityMotionType::FlameField));
+		"flame_field", std::make_unique<OrbitPlayerAttackPattern>(PlayerAttackEntityMotionType::kFlameField));
 	attackPatterns_.emplace("sky_laser", std::make_unique<SkyLaserPlayerAttackPattern>());
 	attackPatterns_.emplace("boomerang", std::make_unique<BoomerangPlayerAttackPattern>());
 	attackPatterns_.emplace("ricochet", std::make_unique<RicochetPlayerAttackPattern>());

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include "base_scene/BaseScene.h"
 #include "DemoSceneControl.h"
 
@@ -38,9 +39,9 @@ private:
 	/// <summary>Defaultを除いた、画面上で選択できるプレイヤータイプ一覧です。</summary>
 	std::vector<std::string> playerTypeNames_;
 	/// <summary>入力で現在フォーカスしているタイプの位置です。</summary>
-	int selectedPlayerIndex_ = 0;
+	int32_t selectedPlayerIndex_ = 0;
 	/// <summary>モデルと詳細表示へ最後に反映した位置です。</summary>
-	int presentedPlayerIndex_ = -1;
+	int32_t presentedPlayerIndex_ = -1;
 	/// <summary>プレビューモデルを緩やかに振るための経過時間です。</summary>
 	float previewTime_ = 0.0f;
 	/// <summary>決定演出中は選択移動と戻る入力を受け付けません。</summary>

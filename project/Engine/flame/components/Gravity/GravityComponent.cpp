@@ -20,13 +20,13 @@ void GravityComponent::ApplyCollisionResponse(const Vector3& collisionNormal) {
 		return;
 	}
 	const float normalLength = Length(collisionNormal);
-	if (normalLength <= MathConstants::kNormalizationEpsilon) {
+	if (normalLength <= mathConstants::kNormalizationEpsilon) {
 		return;
 	}
 	const Vector3 normal = Normalize(collisionNormal);
 	const float upwardRate = normal.y < 0.0f ? 0.0f : normal.y;
 	velocity_ *= 1.0f - upwardRate;
-	if (velocity_ < MathConstants::kDirectionEpsilon) {
+	if (velocity_ < mathConstants::kDirectionEpsilon) {
 		velocity_ = 0.0f;
 	}
 }
