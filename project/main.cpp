@@ -7,7 +7,7 @@
 /// </summary>
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 
-	std::unique_ptr<FlameWork> game = std::make_unique<Game>();
+	std::unique_ptr<SVEngine::FlameWork> game = std::make_unique<SVEngine::Game>();
 	game->Run();
 
 	return 0;

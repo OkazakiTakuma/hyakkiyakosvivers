@@ -13,39 +13,42 @@
 #include <cassert>
 #include <cstdio>
 #include <fstream>
+#include <memory>
 #include <sstream>
+namespace SVEngine {
+
 using namespace Logger;
 using StringUtility::PathToUtf8;
 using StringUtility::Utf8ToPath;
 
 namespace {
+struct FileCloser {
+	void operator()(FILE* file) const noexcept { std::fclose(file); }
+};
+using FileHandle = std::unique_ptr<FILE, FileCloser>;
+
 class Utf8AssimpStream final : public Assimp::IOStream {
 public:
-	explicit Utf8AssimpStream(FILE* file) : file_(file) {}
-	~Utf8AssimpStream() override {
-		if (file_) {
-			std::fclose(file_);
-		}
-	}
+	explicit Utf8AssimpStream(FileHandle&& file) : file_(std::move(file)) {}
 
-	size_t Read(void* buffer, size_t size, size_t count) override { return std::fread(buffer, size, count, file_); }
-	size_t Write(const void* buffer, size_t size, size_t count) override { return std::fwrite(buffer, size, count, file_); }
+	size_t Read(void* buffer, size_t size, size_t count) override { return std::fread(buffer, size, count, file_.get()); }
+	size_t Write(const void* buffer, size_t size, size_t count) override { return std::fwrite(buffer, size, count, file_.get()); }
 	aiReturn Seek(size_t offset, aiOrigin origin) override {
 		const int origins[] = {SEEK_SET, SEEK_CUR, SEEK_END};
-		return _fseeki64(file_, static_cast<__int64>(offset), origins[origin]) == 0 ? aiReturn_SUCCESS : aiReturn_FAILURE;
+		return _fseeki64(file_.get(), static_cast<__int64>(offset), origins[origin]) == 0 ? aiReturn_SUCCESS : aiReturn_FAILURE;
 	}
-	size_t Tell() const override { return static_cast<size_t>(_ftelli64(file_)); }
+	size_t Tell() const override { return static_cast<size_t>(_ftelli64(file_.get())); }
 	size_t FileSize() const override {
-		const __int64 position = _ftelli64(file_);
-		_fseeki64(file_, 0, SEEK_END);
-		const __int64 size = _ftelli64(file_);
-		_fseeki64(file_, position, SEEK_SET);
+		const __int64 position = _ftelli64(file_.get());
+		_fseeki64(file_.get(), 0, SEEK_END);
+		const __int64 size = _ftelli64(file_.get());
+		_fseeki64(file_.get(), position, SEEK_SET);
 		return size >= 0 ? static_cast<size_t>(size) : 0;
 	}
-	void Flush() override { std::fflush(file_); }
+	void Flush() override { std::fflush(file_.get()); }
 
 private:
-	FILE* file_ = nullptr;
+	FileHandle file_;
 };
 
 // Assimp's default Windows backend uses fopen(), which interprets filenames in
@@ -67,13 +70,18 @@ public:
 		if (_wfopen_s(&handle, Utf8ToPath(file).c_str(), nativeMode.c_str()) != 0) {
 			return nullptr;
 		}
-		return new Utf8AssimpStream(handle);
+		FileHandle ownedFile(handle);
+		// Assimpにストリームを渡し、Closeで所有権を引き取る。
+		return std::make_unique<Utf8AssimpStream>(std::move(ownedFile)).release();
 	}
-	void Close(Assimp::IOStream* file) override { delete file; }
+	void Close(Assimp::IOStream* file) override {
+		const std::unique_ptr<Assimp::IOStream> stream(file);
+	}
 };
 
 void EnableUtf8Paths(Assimp::Importer& importer) {
-	importer.SetIOHandler(new Utf8AssimpIOSystem());
+	// SetIOHandlerはハンドラーの所有権を引き取る。
+	importer.SetIOHandler(std::make_unique<Utf8AssimpIOSystem>().release());
 }
 
 // OBJの四角形・多角形も既存の三角形描画処理で扱えるよう、読み込み時に三角形化する。
@@ -268,19 +276,19 @@ void RebuildJointWeightsFromVertexInfluences(ModelData& modelData) {
 void Model::Initialize(ModelCommon* modelCommon, const std::string& directoryPath, const std::string& filename, const bool isAnimation) {
 	this->modelCommon_ = modelCommon;
 	this->isAnimation_ = isAnimation;
-	modelData = LoadModelFile(directoryPath, filename);
+	modelData_ = LoadModelFile(directoryPath, filename);
 	if (isAnimation) {
 		// 1ファイル内の全クリップを読み込み、従来API向けの既定クリップには先頭を使用する。
 		animations_ = LoadAnimations(directoryPath, filename);
 		if (!animationNames_.empty()) {
-			animation = animations_.at(animationNames_.front());
+			animation_ = animations_.at(animationNames_.front());
 		}
 	}
 	CreateVertexdata();
 	CreateIndexData();
 	CreateMaterialData();
-	TextureManager::GetInstance()->LoadTexture(modelData.material.textureFilePath);
-	modelData.material.textureIndex = TextureManager::GetInstance()->GetTextureIndexByFilePath(modelData.material.textureFilePath);
+	TextureManager::GetInstance()->LoadTexture(modelData_.material.textureFilePath);
+	modelData_.material.textureIndex = TextureManager::GetInstance()->GetTextureIndexByFilePath(modelData_.material.textureFilePath);
 }
 
 /// <summary>
@@ -294,41 +302,41 @@ Model::~Model() {
 /// 確保したリソースを解放し、終了処理を行います。
 /// </summary>
 void Model::Finalize() {
-	if (vertexResource) {
-		vertexResource->Unmap(0, nullptr);
+	if (vertexResource_) {
+		vertexResource_->Unmap(0, nullptr);
 	}
-	if (materialResource) {
-		materialResource->Unmap(0, nullptr);
+	if (materialResource_) {
+		materialResource_->Unmap(0, nullptr);
 	}
-	if (indexResource) {
-		indexResource->Unmap(0, nullptr);
+	if (indexResource_) {
+		indexResource_->Unmap(0, nullptr);
 	}
 
-	vertexResource.Reset();
-	indexResource.Reset();
-	materialResource.Reset();
+	vertexResource_.Reset();
+	indexResource_.Reset();
+	materialResource_.Reset();
 
-	materialData = nullptr;
-	vertexData = nullptr;
+	materialData_ = nullptr;
+	vertexData_ = nullptr;
 	modelCommon_ = nullptr;
 
-	vertexBufferView = {};
-	indexBufferView = {};
+	vertexBufferView_ = {};
+	indexBufferView_ = {};
 }
 
 /// <summary>
 /// 現在の状態をもとに描画処理を行います。
 /// </summary>
 void Model::Draw(D3D12_GPU_VIRTUAL_ADDRESS overrideMaterialAddress, const std::string& overrideTextureFilePath) {
-	modelCommon_->GetDxCommon()->GetCommandList()->IASetVertexBuffers(0, 1, &vertexBufferView);
-	modelCommon_->GetDxCommon()->GetCommandList()->IASetIndexBuffer(&indexBufferView);
+	modelCommon_->GetDxCommon()->GetCommandList()->IASetVertexBuffers(0, 1, &vertexBufferView_);
+	modelCommon_->GetDxCommon()->GetCommandList()->IASetIndexBuffer(&indexBufferView_);
 	const D3D12_GPU_VIRTUAL_ADDRESS activeMaterialAddress =
-		overrideMaterialAddress != 0 ? overrideMaterialAddress : materialResource->GetGPUVirtualAddress();
+		overrideMaterialAddress != 0 ? overrideMaterialAddress : materialResource_->GetGPUVirtualAddress();
 	modelCommon_->GetDxCommon()->GetCommandList()->SetGraphicsRootConstantBufferView(0, activeMaterialAddress);
-	const std::string& activeTextureFilePath = overrideTextureFilePath.empty() ? modelData.material.textureFilePath : overrideTextureFilePath;
+	const std::string& activeTextureFilePath = overrideTextureFilePath.empty() ? modelData_.material.textureFilePath : overrideTextureFilePath;
 	modelCommon_->GetDxCommon()->GetCommandList()->SetGraphicsRootDescriptorTable(3, TextureManager::GetInstance()->GetSRVHandleGPU(activeTextureFilePath));
 
-	modelCommon_->GetDxCommon()->GetCommandList()->DrawIndexedInstanced(UINT(modelData.indices.size()), 1, 0, 0, 0);
+	modelCommon_->GetDxCommon()->GetCommandList()->DrawIndexedInstanced(UINT(modelData_.indices.size()), 1, 0, 0, 0);
 }
 
 /// <summary>
@@ -341,8 +349,8 @@ void Model::SetTextureFilePath(const std::string& textureFilePath) {
 	}
 
 	TextureManager::GetInstance()->LoadTexture(textureFilePath);
-	modelData.material.textureFilePath = textureFilePath;
-	modelData.material.textureIndex = TextureManager::GetInstance()->GetTextureIndexByFilePath(textureFilePath);
+	modelData_.material.textureFilePath = textureFilePath;
+	modelData_.material.textureIndex = TextureManager::GetInstance()->GetTextureIndexByFilePath(textureFilePath);
 }
 
 /// <summary>
@@ -568,54 +576,54 @@ MaterialData Model::LoadMaterialTemplateFile(const std::string& directoryPath, c
 /// Vertexdata を作成し、利用できる状態にします。
 /// </summary>
 void Model::CreateVertexdata() {
-	originalVertices_ = modelData.vertices;
+	originalVertices_ = modelData_.vertices;
 	skinnedVertices_ = originalVertices_;
 	skinWeights_.assign(originalVertices_.size(), 0.0f);
-	vertexResource = modelCommon_->GetDxCommon()->CreateBufferResource(sizeof(VertexData) * modelData.vertices.size());
+	vertexResource_ = modelCommon_->GetDxCommon()->CreateBufferResource(sizeof(VertexData) * modelData_.vertices.size());
 
 
-	vertexBufferView.BufferLocation = vertexResource->GetGPUVirtualAddress();
-	vertexBufferView.SizeInBytes = UINT(sizeof(VertexData) * modelData.vertices.size());
-	vertexBufferView.StrideInBytes = sizeof(VertexData);
+	vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
+	vertexBufferView_.SizeInBytes = UINT(sizeof(VertexData) * modelData_.vertices.size());
+	vertexBufferView_.StrideInBytes = sizeof(VertexData);
 
-	vertexResource->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
-	std::memcpy(vertexData, modelData.vertices.data(), sizeof(VertexData) * modelData.vertices.size());
+	vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
+	std::memcpy(vertexData_, modelData_.vertices.data(), sizeof(VertexData) * modelData_.vertices.size());
 }
 
 /// <summary>
 /// IndexData を作成し、利用できる状態にします。
 /// </summary>
 void Model::CreateIndexData() {
-	indexResource = modelCommon_->GetDxCommon()->CreateBufferResource(sizeof(uint32_t) * modelData.indices.size());
+	indexResource_ = modelCommon_->GetDxCommon()->CreateBufferResource(sizeof(uint32_t) * modelData_.indices.size());
 
-	indexBufferView.BufferLocation = indexResource->GetGPUVirtualAddress();
-	indexBufferView.SizeInBytes = UINT(sizeof(uint32_t) * modelData.indices.size());
-	indexBufferView.Format = DXGI_FORMAT_R32_UINT;
+	indexBufferView_.BufferLocation = indexResource_->GetGPUVirtualAddress();
+	indexBufferView_.SizeInBytes = UINT(sizeof(uint32_t) * modelData_.indices.size());
+	indexBufferView_.Format = DXGI_FORMAT_R32_UINT;
 
-	uint32_t* indexDataModel = nullptr;
-	indexResource->Map(0, nullptr, reinterpret_cast<void**>(&indexDataModel));
-	std::memcpy(indexDataModel, modelData.indices.data(), sizeof(uint32_t) * modelData.indices.size());
+	uint32_t* indexData_ = nullptr;
+	indexResource_->Map(0, nullptr, reinterpret_cast<void**>(&indexData_));
+	std::memcpy(indexData_, modelData_.indices.data(), sizeof(uint32_t) * modelData_.indices.size());
 }
 
 /// <summary>
 /// MaterialData を作成し、利用できる状態にします。
 /// </summary>
 void Model::CreateMaterialData() {
-	materialResource = modelCommon_->GetDxCommon()->CreateBufferResource(sizeof(Material));
+	materialResource_ = modelCommon_->GetDxCommon()->CreateBufferResource(sizeof(Material));
 
-	materialResource->Map(0, nullptr, reinterpret_cast<void**>(&materialData));
+	materialResource_->Map(0, nullptr, reinterpret_cast<void**>(&materialData_));
 
-	materialData->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-	materialData->enableLighting = 1;
-	materialData->uvTransform = MakeIdentity4x4();
+	materialData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
+	materialData_->enableLighting = 1;
+	materialData_->uvTransform = MakeIdentity4x4();
 
-	materialData->shininess = 20.0f;
-	materialData->emissiveColor = {0.0f, 0.0f, 0.0f};
-	materialData->emissiveIntensity = 0.0f;
+	materialData_->shininess = 20.0f;
+	materialData_->emissiveColor = {0.0f, 0.0f, 0.0f};
+	materialData_->emissiveIntensity = 0.0f;
 }
 
 uint32_t Model::GetSkinningPaletteSize() const {
-	return modelData.skinClusterData.empty() ? 1u : static_cast<uint32_t>(modelData.skinClusterData.size());
+	return modelData_.skinClusterData.empty() ? 1u : static_cast<uint32_t>(modelData_.skinClusterData.size());
 }
 
 /// <summary>
@@ -630,7 +638,7 @@ void Model::BuildSkinningPalette(const Skeleton& skeleton, std::vector<Matrix4x4
 		matrix = MakeIdentity4x4();
 	}
 
-	for (const auto& [jointName, jointWeightData] : modelData.skinClusterData) {
+	for (const auto& [jointName, jointWeightData] : modelData_.skinClusterData) {
 		if (jointWeightData.paletteIndex >= palette.size()) {
 			continue;
 		}
@@ -656,7 +664,7 @@ void Model::BuildSkinningPalette(const Skeleton& skeleton, std::vector<Matrix4x4
 /// Skinning を現在の状態へ反映します。
 /// </summary>
 void Model::ApplySkinning(const Skeleton& skeleton) {
-	if (modelData.skinClusterData.empty() || originalVertices_.empty() || !vertexData) {
+	if (modelData_.skinClusterData.empty() || originalVertices_.empty() || !vertexData_) {
 		return;
 	}
 
@@ -675,7 +683,7 @@ void Model::ApplySkinning(const Skeleton& skeleton) {
 		vertex.normal = {0.0f, 0.0f, 0.0f};
 	}
 
-	for (const auto& [jointName, jointWeightData] : modelData.skinClusterData) {
+	for (const auto& [jointName, jointWeightData] : modelData_.skinClusterData) {
 		const auto jointItr = skeleton.jointMap.find(jointName);
 		if (jointItr == skeleton.jointMap.end()) {
 			continue;
@@ -724,5 +732,7 @@ void Model::ApplySkinning(const Skeleton& skeleton) {
 		skinnedVertices_[vertexIndex].normal = Normalize(skinnedVertices_[vertexIndex].normal);
 	}
 
-	std::memcpy(vertexData, skinnedVertices_.data(), sizeof(VertexData) * skinnedVertices_.size());
+	std::memcpy(vertexData_, skinnedVertices_.data(), sizeof(VertexData) * skinnedVertices_.size());
 }
+
+} // namespace SVEngine

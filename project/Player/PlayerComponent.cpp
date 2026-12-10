@@ -17,6 +17,8 @@
 #include <limits>
 #include <dinput.h>
 
+using namespace SVEngine;
+
 namespace {
 constexpr float kHealthRegenerationInterval = 6.0f;
 constexpr float kHealthRegenerationAmount = 1.0f;
@@ -377,7 +379,8 @@ int PlayerComponent::TakeDamage(float rawDamage) {
 	}
 
 	// 防御力1につき被ダメージを1%下げ、最終ダメージは仕様どおり切り上げる。
-	const float damageRate = 1.0f - (effectiveStats_.defense * 0.01f);
+	constexpr float kDamageReductionPerDefensePoint = 0.01f;
+	const float damageRate = 1.0f - effectiveStats_.defense * kDamageReductionPerDefensePoint;
 	const float clampedRate = damageRate < 0.0f ? 0.0f : damageRate;
 	const int damage = static_cast<int>(std::ceil(rawDamage * clampedRate));
 	if (damage <= 0) {
@@ -401,49 +404,51 @@ void PlayerComponent::AddExperience(int experience) {
 	// 例: 通常100% + 全体強化30%なら、10EXP取得時にceil(10 * 1.3) = 13EXPを加算する。
 	const float correctionRate = (effectiveStats_.experienceCorrection + globalExperienceBonusPercent_) / 100.0f;
 	const double correctedValue = std::ceil(static_cast<double>(experience) * static_cast<double>(correctionRate));
-	constexpr int maxExperience = (std::numeric_limits<int>::max)();
-	const int correctedExperience = correctedValue >= static_cast<double>(maxExperience)
-	                                    ? maxExperience
+	constexpr int kMaxExperience = (std::numeric_limits<int>::max)();
+	const int correctedExperience = correctedValue >= static_cast<double>(kMaxExperience)
+	                                    ? kMaxExperience
 	                                    : static_cast<int>(correctedValue);
 	if (correctedExperience <= 0) {
 		return;
 	}
-	stats_.experience = correctedExperience > maxExperience - stats_.experience
-	                        ? maxExperience
+	stats_.experience = correctedExperience > kMaxExperience - stats_.experience
+	                        ? kMaxExperience
 	                        : stats_.experience + correctedExperience;
 	effectiveStats_.experience = stats_.experience;
 	UpdateLevelFromExperience();
 }
 
 int PlayerComponent::GetRequiredExperienceForNextLevel(int level) {
-	// Lv1から順に必要値を倍増させる。int上限を超える場合は最大値で打ち止めにする。
+	// Lv1から順に必要値を増やす。int上限を超える場合は最大値で打ち止めにする。
 	const int safeLevel = level < 1 ? 1 : level;
-	constexpr long long maxExperience = static_cast<long long>((std::numeric_limits<int>::max)());
+	constexpr float kExperienceGrowthRate = 1.8f;
+	constexpr long long kMaxExperience = static_cast<long long>((std::numeric_limits<int>::max)());
 	long long requiredExperience = 0;
 	long long levelExperience = 4;
 	for (int currentLevel = 1; currentLevel <= safeLevel; ++currentLevel) {
 		requiredExperience += levelExperience;
-		if (requiredExperience >= maxExperience) {
-			return static_cast<int>(maxExperience);
+		if (requiredExperience >= kMaxExperience) {
+			return static_cast<int>(kMaxExperience);
 		}
 		if (currentLevel == safeLevel) {
 			return static_cast<int>(requiredExperience);
 		}
-		if (levelExperience > maxExperience / 2) {
-			return static_cast<int>(maxExperience);
+		if (levelExperience > kMaxExperience / 2) {
+			return static_cast<int>(kMaxExperience);
 		}
-		levelExperience *= (1.8f);
+		// 従来どおりfloatで倍率を掛け、小数部を切り捨てる。
+		levelExperience = static_cast<long long>(static_cast<float>(levelExperience) * kExperienceGrowthRate);
 	}
 	return static_cast<int>(requiredExperience);
 }
 
 void PlayerComponent::UpdateLevelFromExperience() {
 	// 現在経験値で到達済みのレベルまで一気に上げ、後続の報酬選択処理へ回数を渡す。
-	constexpr int maxExperience = (std::numeric_limits<int>::max)();
+	constexpr int kMaxExperience = (std::numeric_limits<int>::max)();
 	const int previousLevel = stats_.level;
 	while (true) {
 		const int requiredExperience = GetRequiredExperienceForNextLevel(stats_.level);
-		if (requiredExperience == maxExperience || stats_.experience < requiredExperience) {
+		if (requiredExperience == kMaxExperience || stats_.experience < requiredExperience) {
 			break;
 		}
 		++stats_.level;

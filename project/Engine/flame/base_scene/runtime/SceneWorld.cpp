@@ -1,5 +1,7 @@
 #include "base_scene/runtime/SceneWorld.h"
 
+namespace SVEngine {
+
 void SceneWorld::Update() {
 	for (const auto& entity : entities_) {
 		entity->Update();
@@ -42,13 +44,13 @@ void SceneWorld::push_back(std::unique_ptr<Entity> entity) {
 	IndexEntity(rawEntity);
 }
 
-SceneWorld::iterator SceneWorld::erase(iterator position) {
+SceneWorld::iterator SceneWorld::erase(const iterator& position) {
 	const iterator next = entities_.erase(position);
 	RebuildIndexes();
 	return next;
 }
 
-SceneWorld::iterator SceneWorld::erase(iterator first, iterator last) {
+SceneWorld::iterator SceneWorld::erase(const iterator& first, const iterator& last) {
 	const iterator next = entities_.erase(first, last);
 	RebuildIndexes();
 	return next;
@@ -84,3 +86,5 @@ std::string SceneWorld::MakeUniqueName(const std::string& baseName) const {
 		}
 	}
 }
+
+} // namespace SVEngine

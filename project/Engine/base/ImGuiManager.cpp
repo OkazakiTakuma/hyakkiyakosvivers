@@ -23,6 +23,8 @@
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 #endif
 
+namespace SVEngine {
+
 namespace {
 float ClampLayoutValue(float value, float minValue, float maxValue) {
 	if (maxValue < minValue) {
@@ -88,7 +90,7 @@ ImGuiManager* ImGuiManager::GetInstance() {
 /// <param name="dxCommon">DirectX 共通処理へアクセスするための参照を指定します。</param>
 void ImGuiManager::Initialize([[maybe_unused]] WinApp* winApp, [[maybe_unused]] DirectXCommon* dxCommon) {
 #ifdef USE_IMGUI
-	dxcommon = dxCommon;
+	dxCommon_ = dxCommon;
 	gameWindowHandle_ = winApp->GetHwnd();
 
 	ImGui::CreateContext();
@@ -206,7 +208,7 @@ void ImGuiManager::Finalize() {
 	ImGui_ImplDX12_Shutdown();
 	ImGui_ImplWin32_Shutdown();
 	ImGui::DestroyContext();
-	dxcommon = nullptr;
+	dxCommon_ = nullptr;
 	gameWindowHandle_ = nullptr;
 #endif
 }
@@ -373,9 +375,9 @@ void ImGuiManager::DrawGameViewWindow() {
 			// テストでサイドパネルが隠れても、描画領域だけを開始前と同じ縦横比に保つ。
 			float screenAspect = gameViewAspectOverride_;
 			const ImGuiViewport* viewport = ImGui::GetMainViewport();
-			if (dxcommon && viewport->Size.y > 0.0f && dxcommon->GetRenderWidth() > 0) {
-				screenAspect *= (viewport->Size.x * static_cast<float>(dxcommon->GetRenderHeight())) /
-					(viewport->Size.y * static_cast<float>(dxcommon->GetRenderWidth()));
+			if (dxCommon_ && viewport->Size.y > 0.0f && dxCommon_->GetRenderWidth() > 0) {
+				screenAspect *= (viewport->Size.x * static_cast<float>(dxCommon_->GetRenderHeight())) /
+					(viewport->Size.y * static_cast<float>(dxCommon_->GetRenderWidth()));
 			}
 			if (screenAspect > 0.0f) {
 				const float width = (std::min)(gameViewContentSize_.x, gameViewContentSize_.y * screenAspect);
@@ -457,15 +459,15 @@ void ImGuiManager::EndWaveWorkspacePanel() {
 
 bool ImGuiManager::CalculateGameViewRenderRect(float& left, float& top, float& width, float& height) const {
 #ifdef USE_IMGUI
-	if (!dxcommon || !isGameViewVisible_) {
+	if (!dxCommon_ || !isGameViewVisible_) {
 		return false;
 	}
 	ImGuiViewport* viewport = ImGui::GetMainViewport();
 	if (!viewport || viewport->Size.x <= 1.0f || viewport->Size.y <= 1.0f) {
 		return false;
 	}
-	const float renderWidth = static_cast<float>(dxcommon->GetRenderWidth());
-	const float renderHeight = static_cast<float>(dxcommon->GetRenderHeight());
+	const float renderWidth = static_cast<float>(dxCommon_->GetRenderWidth());
+	const float renderHeight = static_cast<float>(dxCommon_->GetRenderHeight());
 	const float scaleX = renderWidth / viewport->Size.x;
 	const float scaleY = renderHeight / viewport->Size.y;
 	left = (std::clamp)((gameViewContentPosition_.x - viewport->Pos.x) * scaleX, 0.0f, renderWidth);
@@ -501,7 +503,7 @@ bool ImGuiManager::ApplyGameViewRenderArea() {
 	if (!CalculateGameViewRenderRect(left, top, width, height)) {
 		return false;
 	}
-	auto commandList = dxcommon->GetCommandList();
+	auto commandList = dxCommon_->GetCommandList();
 	D3D12_VIEWPORT viewport{};
 	viewport.TopLeftX = left;
 	viewport.TopLeftY = top;
@@ -524,18 +526,18 @@ bool ImGuiManager::ApplyGameViewRenderArea() {
 
 void ImGuiManager::RestoreFullRenderArea() {
 #ifdef USE_IMGUI
-	if (!dxcommon) {
+	if (!dxCommon_) {
 		return;
 	}
-	auto commandList = dxcommon->GetCommandList();
+	auto commandList = dxCommon_->GetCommandList();
 	D3D12_VIEWPORT viewport{};
-	viewport.Width = static_cast<float>(dxcommon->GetRenderWidth());
-	viewport.Height = static_cast<float>(dxcommon->GetRenderHeight());
+	viewport.Width = static_cast<float>(dxCommon_->GetRenderWidth());
+	viewport.Height = static_cast<float>(dxCommon_->GetRenderHeight());
 	viewport.MinDepth = 0.0f;
 	viewport.MaxDepth = 1.0f;
 	D3D12_RECT scissor{};
-	scissor.right = dxcommon->GetRenderWidth();
-	scissor.bottom = dxcommon->GetRenderHeight();
+	scissor.right = dxCommon_->GetRenderWidth();
+	scissor.bottom = dxCommon_->GetRenderHeight();
 	commandList->RSSetViewports(1, &viewport);
 	commandList->RSSetScissorRects(1, &scissor);
 #endif
@@ -656,7 +658,7 @@ bool ImGuiManager::DetectFileChanges(
 
 bool ImGuiManager::ReloadShaders() {
 #ifdef USE_IMGUI
-	if (!dxcommon) {
+	if (!dxCommon_) {
 		return false;
 	}
 
@@ -671,7 +673,7 @@ bool ImGuiManager::ReloadShaders() {
 		const std::wstring fileName = entry.path().filename().wstring();
 		const wchar_t* profile = fileName.find(L".VS.") != std::wstring::npos ? L"vs_6_0" : L"ps_6_0";
 		std::string compileError;
-		if (!dxcommon->TryCompileShader(entry.path().wstring(), profile, compileError)) {
+		if (!dxCommon_->TryCompileShader(entry.path().wstring(), profile, compileError)) {
 			hotReloadError_ = compileError.empty() ? "シェーダーのコンパイルに失敗しました。" : compileError;
 			hotReloadStatus_ = "シェーダーの再読み込みに失敗しました";
 			return false;
@@ -679,7 +681,7 @@ bool ImGuiManager::ReloadShaders() {
 	}
 
 	// GPUが古いPSOを参照している間にComPtrを差し替えないよう、先に完了を待つ。
-	dxcommon->FlushGPU();
+	dxCommon_->FlushGPU();
 	// 共通HLSLを複数の描画系が共有しているため、関連するPSOをまとめて再生成する。
 	SpriteCommon::GetInstance()->ReloadPipelineState();
 	LineCommon::GetInstance()->ReloadPipelineState();
@@ -697,11 +699,11 @@ bool ImGuiManager::ReloadShaders() {
 
 bool ImGuiManager::ReloadTextures() {
 #ifdef USE_IMGUI
-	if (!dxcommon) {
+	if (!dxCommon_) {
 		return false;
 	}
 	// 既存SRVが参照する旧リソースを破棄する前に、GPU側の利用完了を保証する。
-	dxcommon->FlushGPU();
+	dxCommon_->FlushGPU();
 	const size_t count = TextureManager::GetInstance()->ReloadAllTextures();
 	hotReloadStatus_ = "再読み込みしたテクスチャ数：" + std::to_string(count);
 	hotReloadError_.clear();
@@ -904,7 +906,7 @@ void ImGuiManager::End() {
 /// </summary>
 void ImGuiManager::Draw() {
 #ifdef USE_IMGUI
-	auto commandList = dxcommon->GetCommandList();
+	auto commandList = dxCommon_->GetCommandList();
 
 	ID3D12DescriptorHeap* ppHeaps[] = { SrvManager::GetInstance()->GetDescriptorHeap().Get() };
 	commandList->SetDescriptorHeaps(_countof(ppHeaps), ppHeaps);
@@ -923,3 +925,5 @@ void ImGuiManager::DrawPlatformWindows() {
 	}
 #endif
 }
+
+} // namespace SVEngine

@@ -12,6 +12,8 @@
 #include <sstream>
 #include <Xinput.h>
 
+using namespace SVEngine;
+
 namespace {
 using SceneUiUtility::CreateColorSprite;
 using SceneUiUtility::CreateTextObject;

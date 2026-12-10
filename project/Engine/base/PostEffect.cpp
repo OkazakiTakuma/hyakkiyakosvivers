@@ -12,6 +12,8 @@
 #include <cmath>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>
 /// 共有インスタンスを取得します。
 /// </summary>
@@ -216,10 +218,10 @@ void PostEffect::CreateDissolveMask() {
 		return;
 	}
 
-	constexpr uint32_t maskSize = 256;
+	constexpr uint32_t kMaskSize = 256;
 	D3D12_RESOURCE_DESC textureDesc{};
-	textureDesc.Width = maskSize;
-	textureDesc.Height = maskSize;
+	textureDesc.Width = kMaskSize;
+	textureDesc.Height = kMaskSize;
 	textureDesc.MipLevels = 1;
 	textureDesc.DepthOrArraySize = 1;
 	textureDesc.Format = DXGI_FORMAT_R8_UNORM;
@@ -241,18 +243,18 @@ void PostEffect::CreateDissolveMask() {
 	);
 	assert(SUCCEEDED(hr));
 
-	std::vector<uint8_t> mask(maskSize * maskSize);
-	for (uint32_t y = 0; y < maskSize; ++y) {
-		for (uint32_t x = 0; x < maskSize; ++x) {
+	std::vector<uint8_t> mask(kMaskSize * kMaskSize);
+	for (uint32_t y = 0; y < kMaskSize; ++y) {
+		for (uint32_t x = 0; x < kMaskSize; ++x) {
 			const float wave = std::sin(static_cast<float>(x) * 0.13f) + std::sin(static_cast<float>(y) * 0.17f);
 			const uint32_t hash = (x * 1973u) ^ (y * 9277u) ^ ((x + y) * 26699u);
 			const float noise = static_cast<float>((hash ^ (hash >> 13)) & 0xffu) / 255.0f;
 			const float value = std::clamp((wave * 0.18f) + (noise * 0.82f), 0.0f, 1.0f);
-			mask[(y * maskSize) + x] = static_cast<uint8_t>(value * 255.0f);
+			mask[(y * kMaskSize) + x] = static_cast<uint8_t>(value * 255.0f);
 		}
 	}
 
-	hr = dissolveMaskResource_->WriteToSubresource(0, nullptr, mask.data(), maskSize, maskSize * maskSize);
+	hr = dissolveMaskResource_->WriteToSubresource(0, nullptr, mask.data(), kMaskSize, kMaskSize * kMaskSize);
 	assert(SUCCEEDED(hr));
 
 	SrvManager* srvManager = SrvManager::GetInstance();
@@ -1251,3 +1253,5 @@ void PostEffect::Finalize() {
 	fogPipelineState_.Reset();
 	colorBuffer_.Reset();
 }
+
+} // namespace SVEngine

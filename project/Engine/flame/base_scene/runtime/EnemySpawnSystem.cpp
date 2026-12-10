@@ -6,6 +6,8 @@
 #include "repositories/EnemyWaveRepository.h"
 #include "repositories/EnemyStatusRepository.h"
 
+namespace SVEngine {
+
 void EnemySpawnSystem::Reset() {
 	activeBossObjectName_.clear();
 }
@@ -119,3 +121,5 @@ EnemySpawnUpdateResult EnemySpawnSystem::Update(
 	}
 	return result;
 }
+
+} // namespace SVEngine

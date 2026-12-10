@@ -1,5 +1,7 @@
 #include "StringUtility.h"
 
+namespace SVEngine {
+
 namespace StringUtility{
 std::string ConvertString(const std::wstring& wstr) {
 	if (wstr.empty())
@@ -20,7 +22,7 @@ std::wstring ConvertString(const std::string& str) {
 	return result;
 }
 
-std::filesystem::path Utf8ToPath(std::string_view utf8Path) {
+std::filesystem::path Utf8ToPath(const std::string_view& utf8Path) {
 	return std::filesystem::path(ConvertString(std::string(utf8Path)));
 }
 
@@ -28,3 +30,5 @@ std::string PathToUtf8(const std::filesystem::path& path) {
 	return ConvertString(path.generic_wstring());
 }
 }
+
+} // namespace SVEngine

@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace SVEngine {
+
 /// <summary>敵弾が使用する移動軌道です。</summary>
 enum class EnemyAttackEntityMotionType {
 	/// <summary>生成時に決めた方向へ直進します。</summary>
@@ -95,4 +97,6 @@ private:
 	/// <summary>衝突処理済みかを表します。</summary>
 	bool hit_ = false;
 };
+
+} // namespace SVEngine
 

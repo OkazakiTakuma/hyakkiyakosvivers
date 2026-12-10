@@ -10,6 +10,8 @@
 #include <random>
 #include <utility>
 
+namespace SVEngine {
+
 namespace {
 Vector3 RotateYaw(const Vector3& direction, float degrees) {
 	const float radians = degrees * MathConstants::kDegreesToRadians;
@@ -386,4 +388,6 @@ void PlayerAttackComponent::RegisterAttackPatterns() {
 	attackPatterns_.emplace("ricochet", std::make_unique<RicochetPlayerAttackPattern>());
 	attackPatterns_.emplace("claw_slash", std::make_unique<ClawSlashPlayerAttackPattern>());
 }
+
+} // namespace SVEngine
 

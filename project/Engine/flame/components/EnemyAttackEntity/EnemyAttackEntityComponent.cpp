@@ -1,5 +1,7 @@
 #include "components/EnemyAttackEntity/EnemyAttackEntityComponent.h"
 
+namespace SVEngine {
+
 void EnemyAttackEntityComponent::Initialize() {}
 
 void EnemyAttackEntityComponent::Update() {
@@ -133,4 +135,6 @@ bool EnemyAttackEntityComponent::IsExpired() const {
 }
 
 void EnemyAttackEntityComponent::MarkHit() { hit_ = true; }
+
+} // namespace SVEngine
 

@@ -7,6 +7,8 @@
 #include <filesystem>
 #include <fstream>
 
+namespace SVEngine {
+
 namespace {
 // お金は敵データに確率を持たない共通ドロップとして扱う。
 constexpr float kMoneyItemDropChance = 0.20f;
@@ -47,11 +49,13 @@ LootDropResult LootDropService::Roll(const EnemyComponent& enemy, const Vector3&
 		const float tripleWeight = (std::max)(0.0f, bossRewardSettings_.tripleRewardWeight);
 		const float quintupleWeight = (std::max)(0.0f, bossRewardSettings_.quintupleRewardWeight);
 		const float totalWeight = singleWeight + tripleWeight + quintupleWeight;
-		int rewardCount = 1;
+		int rewardCount = BossRewardSettings::kSingleRewardCount;
 		if (totalWeight > 0.0f) {
 			std::uniform_real_distribution<float> rewardDistribution(0.0f, totalWeight);
 			const float roll = rewardDistribution(randomEngine_);
-			rewardCount = roll < singleWeight ? 1 : (roll < singleWeight + tripleWeight ? 3 : 5);
+			rewardCount = roll < singleWeight ? BossRewardSettings::kSingleRewardCount
+			    : (roll < singleWeight + tripleWeight
+			        ? BossRewardSettings::kTripleRewardCount : BossRewardSettings::kQuintupleRewardCount);
 		}
 		result.hasBossUpgrade = true;
 		result.bossUpgrade = {
@@ -116,7 +120,9 @@ bool LootDropService::SaveBossRewardSettings() const {
 }
 
 int LootDropService::GetBossRewardMoney(int rewardCount) const {
-	if (rewardCount >= 5) return bossRewardSettings_.quintupleRewardMoney;
-	if (rewardCount >= 3) return bossRewardSettings_.tripleRewardMoney;
+	if (rewardCount >= BossRewardSettings::kQuintupleRewardCount) return bossRewardSettings_.quintupleRewardMoney;
+	if (rewardCount >= BossRewardSettings::kTripleRewardCount) return bossRewardSettings_.tripleRewardMoney;
 	return bossRewardSettings_.singleRewardMoney;
 }
+
+} // namespace SVEngine

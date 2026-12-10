@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace SVEngine {
+
 namespace {
 float MoveTowards(float current, float target, float maxDelta)
 {
@@ -75,7 +77,7 @@ void Object3d::Initialize() {
 		return;
 	}
 
-	environmentMultiplier = 0.0f;
+	environmentMultiplier_ = 0.0f;
 
 	CreateCombinedBufferResource();
 	materialOverrideData_->color = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -85,22 +87,22 @@ void Object3d::Initialize() {
 	materialOverrideData_->emissiveColor = {0.0f, 0.0f, 0.0f};
 	materialOverrideData_->emissiveIntensity = 0.0f;
 
-	transform = {
+	transform_ = {
 		{1.0f, 1.0f, 1.0f},
 		{0.0f, 0.0f, 0.0f},
 		{0.0f, 0.0f, 0.0f}
 	};
 
-	this->camera = common->GetDefaultCamera();
-	TextureManager::GetInstance()->LoadTexture(envMapTexturePath);
+	this->camera_ = common->GetDefaultCamera();
+	TextureManager::GetInstance()->LoadTexture(envMapTexturePath_);
 }
 /// <param name="textureFilePath">使用するテクスチャまたはモデルのファイルパスを指定します。</param>
 void Object3d::SetEnvironmentMap(const std::string& textureFilePath) {
-	envMapTexturePath = textureFilePath;
+	envMapTexturePath_ = textureFilePath;
 
 	// =======================================================
 	// =======================================================
-	environmentMultiplier = 1.0f;
+	environmentMultiplier_ = 1.0f;
 }
 /// <summary>
 /// WVPResource を作成し、利用できる状態にします。
@@ -108,35 +110,35 @@ void Object3d::SetEnvironmentMap(const std::string& textureFilePath) {
 void Object3d::CreateCombinedBufferResource() {
 	combinedBufferResource_ = dxCommon_->CreateBufferResource(kCombinedBufferSize);
 	combinedBufferResource_->Map(0, nullptr, reinterpret_cast<void**>(&combinedBufferData_));
-	transformationMatrix = reinterpret_cast<TransformationMatrix*>(combinedBufferData_ + kWvpOffset);
-	directionallightData = reinterpret_cast<DirectionalLight*>(combinedBufferData_ + kLightOffset);
-	cameraData = reinterpret_cast<CameraForGPU*>(combinedBufferData_ + kCameraOffset);
-	pointLightData = reinterpret_cast<PointLight*>(combinedBufferData_ + kPointLightOffset);
+	transformationMatrix_ = reinterpret_cast<TransformationMatrix*>(combinedBufferData_ + kWvpOffset);
+	directionalLightData_ = reinterpret_cast<DirectionalLight*>(combinedBufferData_ + kLightOffset);
+	cameraData_ = reinterpret_cast<CameraForGPU*>(combinedBufferData_ + kCameraOffset);
+	pointLightData_ = reinterpret_cast<PointLight*>(combinedBufferData_ + kPointLightOffset);
 	materialOverrideData_ = reinterpret_cast<MaterialData*>(combinedBufferData_ + kMaterialOffset);
 	shadowMapTransformationMatrix_ = reinterpret_cast<TransformationMatrix*>(combinedBufferData_ + kShadowMapWvpOffset);
 	auto* identitySkinning = reinterpret_cast<Matrix4x4*>(combinedBufferData_ + kIdentitySkinningOffset);
 	*identitySkinning = MakeIdentity4x4();
 
-	transformationMatrix->WVP = MakeIdentity4x4();
-	transformationMatrix->world = MakeIdentity4x4();
-	transformationMatrix->WorldInverseTranspose = MakeIdentity4x4();
-	transformationMatrix->lightWVP = MakeIdentity4x4();
-	*shadowMapTransformationMatrix_ = *transformationMatrix;
+	transformationMatrix_->WVP = MakeIdentity4x4();
+	transformationMatrix_->world = MakeIdentity4x4();
+	transformationMatrix_->WorldInverseTranspose = MakeIdentity4x4();
+	transformationMatrix_->lightWVP = MakeIdentity4x4();
+	*shadowMapTransformationMatrix_ = *transformationMatrix_;
 
-	cameraData->worldPosition = {0.0f, 0.0f, 0.0f};
-	cameraData->environmentMultiplier = environmentMultiplier;
+	cameraData_->worldPosition = {0.0f, 0.0f, 0.0f};
+	cameraData_->environmentMultiplier = environmentMultiplier_;
 	// 共通GPU型を値初期化し、未設定時は大気遠近法を無効にする。
-	cameraData->atmosphere = {};
+	cameraData_->atmosphere = {};
 
-	directionallightData->color = {1.0f, 1.0f, 1.0f, 1.0f};
-	directionallightData->direction = Normalize(Vector3(0.0f, -1.0f, 0.0f));
-	directionallightData->intensity = 1.0f;
+	directionalLightData_->color = {1.0f, 1.0f, 1.0f, 1.0f};
+	directionalLightData_->direction = Normalize(Vector3(0.0f, -1.0f, 0.0f));
+	directionalLightData_->intensity = 1.0f;
 
-	pointLightData->color = {1.0f, 1.0f, 1.0f, 1.0f};
-	pointLightData->position = {0.0f, 0.0f, 0.0f};
-	pointLightData->intensity = 1.0f;
-	pointLightData->radius = 10.0f;
-	pointLightData->decay = 1.0f;
+	pointLightData_->color = {1.0f, 1.0f, 1.0f, 1.0f};
+	pointLightData_->position = {0.0f, 0.0f, 0.0f};
+	pointLightData_->intensity = 1.0f;
+	pointLightData_->radius = 10.0f;
+	pointLightData_->decay = 1.0f;
 }
 
 D3D12_GPU_VIRTUAL_ADDRESS Object3d::GetCombinedGpuAddress(size_t offset) const {
@@ -162,39 +164,39 @@ void Object3d::CreateSkinningPaletteResource(uint32_t paletteCount) {
 		newPaletteData[index] = MakeIdentity4x4();
 	}
 
-	if (skinningPaletteResource && skinningPaletteData) {
-		skinningPaletteResource->Unmap(0, nullptr);
+	if (skinningPaletteResource_ && skinningPaletteData_) {
+		skinningPaletteResource_->Unmap(0, nullptr);
 	}
-	skinningPaletteResource = std::move(newResource);
-	skinningPaletteData = newPaletteData;
+	skinningPaletteResource_ = std::move(newResource);
+	skinningPaletteData_ = newPaletteData;
 	skinningPaletteCapacity_ = paletteCount;
 }
 
 void Object3d::UpdateSkinningPaletteResource() {
-	if (!model || !model->HasSkinCluster()) {
+	if (!model_ || !model_->HasSkinCluster()) {
 		return;
 	}
-	if (!skinningPaletteData) {
-		CreateSkinningPaletteResource(model->GetSkinningPaletteSize());
+	if (!skinningPaletteData_) {
+		CreateSkinningPaletteResource(model_->GetSkinningPaletteSize());
 	}
-	if (!skinningPaletteData || skinningPaletteCapacity_ == 0) {
+	if (!skinningPaletteData_ || skinningPaletteCapacity_ == 0) {
 		return;
 	}
 
-	const uint32_t requiredPaletteCount = model->GetSkinningPaletteSize();
+	const uint32_t requiredPaletteCount = model_->GetSkinningPaletteSize();
 	if (requiredPaletteCount > skinningPaletteCapacity_) {
 		CreateSkinningPaletteResource(requiredPaletteCount);
 	}
-	if (!skinningPaletteData || requiredPaletteCount > skinningPaletteCapacity_) {
+	if (!skinningPaletteData_ || requiredPaletteCount > skinningPaletteCapacity_) {
 		return;
 	}
 
-	model->BuildSkinningPalette(skeleton, skinningPalette_);
+	model_->BuildSkinningPalette(skeleton_, skinningPalette_);
 	const size_t copyCount = (std::min)(skinningPalette_.size(), static_cast<size_t>(skinningPaletteCapacity_));
 	if (copyCount == 0) {
 		return;
 	}
-	std::copy_n(skinningPalette_.begin(), copyCount, skinningPaletteData);
+	std::copy_n(skinningPalette_.begin(), copyCount, skinningPaletteData_);
 }
 
 /// <summary>
@@ -217,11 +219,11 @@ void Object3d::CreatePrimitiveMesh(
 	const std::vector<VertexData>& vertices,
 	const std::vector<uint32_t>& indices) {
 	if (vertices.empty() || indices.empty()) {
-		cylinderIndexCount = 0;
+		cylinderIndexCount_ = 0;
 		return;
 	}
 
-	cylinderIndexCount = (uint32_t)indices.size();
+	cylinderIndexCount_ = (uint32_t)indices.size();
 
 	// -------------------------------------------------------
 	// -------------------------------------------------------
@@ -231,47 +233,47 @@ void Object3d::CreatePrimitiveMesh(
 	}
 
 	size_t vertexBufferSize = sizeof(VertexData) * vertices.size();
-	vertexResourceCylinder = dxCommon->CreateBufferResource(vertexBufferSize);
+	cylinderVertexResource_ = dxCommon->CreateBufferResource(vertexBufferSize);
 
 	VertexData* vertexData = nullptr;
-	vertexResourceCylinder->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
+	cylinderVertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
 	std::memcpy(vertexData, vertices.data(), vertexBufferSize);
-	vertexResourceCylinder->Unmap(0, nullptr);
+	cylinderVertexResource_->Unmap(0, nullptr);
 
-	vertexBufferViewCylinder.BufferLocation = vertexResourceCylinder->GetGPUVirtualAddress();
-	vertexBufferViewCylinder.SizeInBytes = static_cast<UINT>(vertexBufferSize);
-	vertexBufferViewCylinder.StrideInBytes = sizeof(VertexData);
+	cylinderVertexBufferView_.BufferLocation = cylinderVertexResource_->GetGPUVirtualAddress();
+	cylinderVertexBufferView_.SizeInBytes = static_cast<UINT>(vertexBufferSize);
+	cylinderVertexBufferView_.StrideInBytes = sizeof(VertexData);
 
 	size_t indexBufferSize = sizeof(uint32_t) * indices.size();
-	indexResourceCylinder = dxCommon->CreateBufferResource(indexBufferSize);
+	cylinderIndexResource_ = dxCommon->CreateBufferResource(indexBufferSize);
 
 	uint32_t* indexData = nullptr;
-	indexResourceCylinder->Map(0, nullptr, reinterpret_cast<void**>(&indexData));
+	cylinderIndexResource_->Map(0, nullptr, reinterpret_cast<void**>(&indexData));
 	std::memcpy(indexData, indices.data(), indexBufferSize);
-	indexResourceCylinder->Unmap(0, nullptr);
+	cylinderIndexResource_->Unmap(0, nullptr);
 
-	indexBufferViewCylinder.BufferLocation = indexResourceCylinder->GetGPUVirtualAddress();
-	indexBufferViewCylinder.SizeInBytes = static_cast<UINT>(indexBufferSize);
-	indexBufferViewCylinder.Format = DXGI_FORMAT_R32_UINT;
+	cylinderIndexBufferView_.BufferLocation = cylinderIndexResource_->GetGPUVirtualAddress();
+	cylinderIndexBufferView_.SizeInBytes = static_cast<UINT>(indexBufferSize);
+	cylinderIndexBufferView_.Format = DXGI_FORMAT_R32_UINT;
 
-	if (!materialResourceCylinder) {
-		materialResourceCylinder = dxCommon->CreateBufferResource(sizeof(MaterialData));
-		materialResourceCylinder->Map(0, nullptr, reinterpret_cast<void**>(&materialDataCylinder));
+	if (!cylinderMaterialResource_) {
+		cylinderMaterialResource_ = dxCommon->CreateBufferResource(sizeof(MaterialData));
+		cylinderMaterialResource_->Map(0, nullptr, reinterpret_cast<void**>(&cylinderMaterialData_));
 
-		materialDataCylinder->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		materialDataCylinder->enableLighting = 1;
-		materialDataCylinder->uvTransform = MakeIdentity4x4();
-		materialDataCylinder->shininess = 50.0f;
-		materialDataCylinder->emissiveColor = {0.0f, 0.0f, 0.0f};
-		materialDataCylinder->emissiveIntensity = 0.0f;
+		cylinderMaterialData_->color = { 1.0f, 1.0f, 1.0f, 1.0f };
+		cylinderMaterialData_->enableLighting = 1;
+		cylinderMaterialData_->uvTransform = MakeIdentity4x4();
+		cylinderMaterialData_->shininess = 50.0f;
+		cylinderMaterialData_->emissiveColor = {0.0f, 0.0f, 0.0f};
+		cylinderMaterialData_->emissiveIntensity = 0.0f;
 	}
 }
 
 /// <param name="textureFilePath">使用するテクスチャまたはモデルのファイルパスを指定します。</param>
 void Object3d::SetTexture(const std::string& textureFilePath) {
 	TextureManager::GetInstance()->LoadTexture(textureFilePath);
-	textureHandleCylinder = TextureManager::GetInstance()->GetSRVHandleGPU(textureFilePath);
-	isTextureSetCylinder = true;
+	cylinderTextureHandle_ = TextureManager::GetInstance()->GetSRVHandleGPU(textureFilePath);
+	isCylinderTextureSet_ = true;
 }
 
 /// <summary>
@@ -279,8 +281,8 @@ void Object3d::SetTexture(const std::string& textureFilePath) {
 /// </summary>
 /// <param name="textureFilePath">使用するテクスチャのファイルパスを指定します。</param>
 void Object3d::SetModelTexture(const std::string& textureFilePath) {
-	if (model) {
-		model->SetTextureFilePath(textureFilePath);
+	if (model_) {
+		model_->SetTextureFilePath(textureFilePath);
 	}
 }
 
@@ -300,7 +302,7 @@ void Object3d::SetModelTextureOverride(const std::string& textureFilePath) {
 /// </summary>
 /// <returns>モデルのテクスチャパスを返します。</returns>
 std::string Object3d::GetModelTextureFilePath() const {
-	return model ? model->GetTextureFilePath() : std::string();
+	return model_ ? model_->GetTextureFilePath() : std::string();
 }
 
 /// <summary>
@@ -316,85 +318,85 @@ void Object3d::SyncRenderState() {
 }
 
 void Object3d::UpdateState(bool advanceAnimation) {
-	if (!transformationMatrix || !cameraData) {
+	if (!transformationMatrix_ || !cameraData_) {
 		return;
 	}
 
 	// 装備品などは外部で合成済みの行列を優先し、通常オブジェクトは自身のTransformから生成する。
 	Matrix4x4 worldMatrix = hasWorldMatrixOverride_
 	                           ? worldMatrixOverride_
-	                           : MakeAffineMatrix(transform.scale, transform.rotate, transform.translate);
+	                           : MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
 
-	if (model) {
+	if (model_) {
 		if (HasAnimation()) {
 			const float targetBlendWeight = isAnimationPlaying_ ? 1.0f : 0.0f;
 			if (advanceAnimation) {
 				animationBlendWeight_ = MoveTowards(animationBlendWeight_, targetBlendWeight, animationBlendSpeed_ * GameTime::GetFrameScale60());
 			}
 			if (advanceAnimation && isAnimationPlaying_) {
-				animationTime += GameTime::GetDeltaTime();
-				animationTime = isAnimationLooping_
-				                    ? std::fmod(animationTime, animation.duration)
-				                    : (std::min)(animationTime, animation.duration);
+				animationTime_ += GameTime::GetDeltaTime();
+				animationTime_ = isAnimationLooping_
+				                    ? std::fmod(animationTime_, animation_.duration)
+				                    : (std::min)(animationTime_, animation_.duration);
 			}
-			SkeletonAnimationUtility::ApplyAnimation(skeleton, animation, animationTime, animationBlendWeight_);
+			SkeletonAnimationUtility::ApplyAnimation(skeleton_, animation_, animationTime_, animationBlendWeight_);
 		}
 		// アニメーションの有無に関係なく、シーン演出用のボーン回転を最後に合成する。
 		for (const auto& [jointName, rotationOffset] : jointRotationOffsets_) {
-			const auto jointIterator = skeleton.jointMap.find(jointName);
-			if (jointIterator == skeleton.jointMap.end()) {
+			const auto jointIterator = skeleton_.jointMap.find(jointName);
+			if (jointIterator == skeleton_.jointMap.end()) {
 				continue;
 			}
-			Joint& joint = skeleton.joints[jointIterator->second];
+			Joint& joint = skeleton_.joints[jointIterator->second];
 			joint.transform.rotate = Normalize(Multiply(rotationOffset, joint.transform.rotate));
 		}
 
-		SkeletonAnimationUtility::UpdateMatrices(skeleton);
+		SkeletonAnimationUtility::UpdateMatrices(skeleton_);
 		UpdateSkinningPaletteResource();
-		const Matrix4x4 modelLocalMatrix = model->HasSkinCluster()
+		const Matrix4x4 modelLocalMatrix = model_->HasSkinCluster()
 		    ? MakeIdentity4x4()
-		    : hasSkeleton && skeleton.root >= 0 && skeleton.root < static_cast<int32_t>(skeleton.joints.size())
-		          ? skeleton.joints[skeleton.root].skeletonSpaceMatrix
-		          : model->GetRootNode().localMatrix;
+		    : hasSkeleton_ && skeleton_.root >= 0 && skeleton_.root < static_cast<int32_t>(skeleton_.joints.size())
+		          ? skeleton_.joints[skeleton_.root].skeletonSpaceMatrix
+		          : model_->GetRootNode().localMatrix;
 		worldMatrix = Multiply(modelLocalMatrix, worldMatrix);
 	} else {
 		UpdateSkinningPaletteResource();
 	}
 
-	if (camera) {
-		cameraData->worldPosition = camera->GetTranslate();
-		Matrix4x4 wvpMatrix = Multiply(worldMatrix, camera->GetViewProjectionMatrix());
-		transformationMatrix->WVP = wvpMatrix;
-		transformationMatrix->world = worldMatrix;
-		transformationMatrix->WorldInverseTranspose = Transpose(Inverse(worldMatrix));
+	if (camera_) {
+		cameraData_->worldPosition = camera_->GetTranslate();
+		Matrix4x4 wvpMatrix = Multiply(worldMatrix, camera_->GetViewProjectionMatrix());
+		transformationMatrix_->WVP = wvpMatrix;
+		transformationMatrix_->world = worldMatrix;
+		transformationMatrix_->WorldInverseTranspose = Transpose(Inverse(worldMatrix));
 	}
 	else {
-		transformationMatrix->WVP = worldMatrix;
-		transformationMatrix->world = worldMatrix;
-		transformationMatrix->WorldInverseTranspose = Transpose(Inverse(worldMatrix));
+		transformationMatrix_->WVP = worldMatrix;
+		transformationMatrix_->world = worldMatrix;
+		transformationMatrix_->WorldInverseTranspose = Transpose(Inverse(worldMatrix));
 	}
 
 
-	cameraData->environmentMultiplier = environmentMultiplier;
+	cameraData_->environmentMultiplier = environmentMultiplier_;
 	// 空と3Dモデルが同じ地平線色を参照することで、遠景が背景へ自然に溶けます。
 	const AtmosphereSettings& atmosphere = AtmosphereSystem::GetInstance()->GetSettings();
-	cameraData->atmosphere = MakeAerialPerspectiveGpuData(atmosphere);
+	cameraData_->atmosphere = MakeAerialPerspectiveGpuData(atmosphere);
 }
 
 bool Object3d::GetJointSkeletonSpaceMatrix(const std::string& jointName, Matrix4x4& jointMatrix) const {
 	// jointMapを使って名前から現在のアニメーション姿勢のボーンを検索する。
-	const auto jointIterator = skeleton.jointMap.find(jointName);
-	if (jointIterator == skeleton.jointMap.end()) {
+	const auto jointIterator = skeleton_.jointMap.find(jointName);
+	if (jointIterator == skeleton_.jointMap.end()) {
 		return false;
 	}
 
 	const int32_t jointIndex = jointIterator->second;
-	if (jointIndex < 0 || jointIndex >= static_cast<int32_t>(skeleton.joints.size())) {
+	if (jointIndex < 0 || jointIndex >= static_cast<int32_t>(skeleton_.joints.size())) {
 		return false;
 	}
 
 	// ワールド変換を含まないため、呼び出し側で任意の親行列と安全に合成できる。
-	jointMatrix = skeleton.joints[jointIndex].skeletonSpaceMatrix;
+	jointMatrix = skeleton_.joints[jointIndex].skeletonSpaceMatrix;
 	return true;
 }
 
@@ -405,41 +407,41 @@ bool Object3d::GetJointWorldMatrix(const std::string& jointName, Matrix4x4& join
 	}
 
 	// Object3d自身のTransformを最後に一度だけ合成してボーンのワールド行列を作る。
-	const Matrix4x4 objectWorldMatrix = MakeAffineMatrix(transform.scale, transform.rotate, transform.translate);
+	const Matrix4x4 objectWorldMatrix = MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
 	jointWorldMatrix = Multiply(jointMatrix, objectWorldMatrix);
 	return true;
 }
 
 std::vector<std::string> Object3d::GetJointNames() const {
 	std::vector<std::string> names;
-	names.reserve(skeleton.joints.size());
-	for (const Joint& joint : skeleton.joints) {
+	names.reserve(skeleton_.joints.size());
+	for (const Joint& joint : skeleton_.joints) {
 		names.push_back(joint.name);
 	}
 	return names;
 }
 
 bool Object3d::HasAnimation() const {
-	return model && model->GetIsAnimation() && animation.duration > 0.0f;
+	return model_ && model_->GetIsAnimation() && animation_.duration > 0.0f;
 }
 
 bool Object3d::SetAnimation(const std::string& animationName, bool restart) {
 	// 同じModelを共有するObject3d同士でも、選択中クリップと再生時刻は個別に保持する。
-	if (!model) {
+	if (!model_) {
 		return false;
 	}
-	const Animation* selectedAnimation = model->FindAnimation(animationName);
+	const Animation* selectedAnimation = model_->FindAnimation(animationName);
 	if (!selectedAnimation) {
 		return false;
 	}
 	if (activeAnimationName_ == animationName && !restart) {
 		return true;
 	}
-	animation = *selectedAnimation;
+	animation_ = *selectedAnimation;
 	activeAnimationName_ = animationName;
 	if (restart) {
 		// インスペクターなど明示的な切り替えでは、新クリップを初期姿勢から再生する。
-		animationTime = 0.0f;
+		animationTime_ = 0.0f;
 		useInitialSkinningPose_ = false;
 		isAnimationPlaying_ = true;
 		animationBlendWeight_ = 1.0f;
@@ -448,8 +450,8 @@ bool Object3d::SetAnimation(const std::string& animationName, bool restart) {
 }
 
 const std::vector<std::string>& Object3d::GetAnimationNames() const {
-	static const std::vector<std::string> emptyNames;
-	return model ? model->GetAnimationNames() : emptyNames;
+	static const std::vector<std::string> kEmptyAnimationNames;
+	return model_ ? model_->GetAnimationNames() : kEmptyAnimationNames;
 }
 
 void Object3d::SetAnimationPlaying(bool isPlaying) {
@@ -460,30 +462,30 @@ void Object3d::SetAnimationPlaying(bool isPlaying) {
 	isAnimationPlaying_ = isPlaying;
 	useInitialSkinningPose_ = !isAnimationPlaying_;
 	if (isAnimationPlaying_ && animationBlendWeight_ <= 0.0f) {
-		animationTime = 0.0f;
+		animationTime_ = 0.0f;
 	}
 }
 
 void Object3d::RestartAnimation() {
-	animationTime = 0.0f;
+	animationTime_ = 0.0f;
 	useInitialSkinningPose_ = false;
 	isAnimationPlaying_ = true;
 	animationBlendWeight_ = 1.0f;
-	SkeletonAnimationUtility::ApplyAnimation(skeleton, animation, animationTime, animationBlendWeight_);
-	SkeletonAnimationUtility::UpdateMatrices(skeleton);
+	SkeletonAnimationUtility::ApplyAnimation(skeleton_, animation_, animationTime_, animationBlendWeight_);
+	SkeletonAnimationUtility::UpdateMatrices(skeleton_);
 	UpdateSkinningPaletteResource();
 }
 
 void Object3d::ResetAnimationPoseToInitial() {
-	animationTime = 0.0f;
+	animationTime_ = 0.0f;
 	useInitialSkinningPose_ = true;
 	isAnimationPlaying_ = false;
 	animationBlendWeight_ = 0.0f;
-	if (model) {
-		skeleton = SkeletonAnimationUtility::CreateSkeleton(model->GetRootNode());
-		hasSkeleton = !skeleton.joints.empty();
+	if (model_) {
+		skeleton_ = SkeletonAnimationUtility::CreateSkeleton(model_->GetRootNode());
+		hasSkeleton_ = !skeleton_.joints.empty();
 	}
-	SkeletonAnimationUtility::UpdateMatrices(skeleton);
+	SkeletonAnimationUtility::UpdateMatrices(skeleton_);
 	UpdateSkinningPaletteResource();
 }
 
@@ -496,84 +498,84 @@ void Object3d::Draw() {
 	Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commandList = dxCommon_->GetCommandList();
 	SrvManager::GetInstance()->PreDraw();
 	Object3dCommon* common = Object3dCommon::GetInstance();
-	transformationMatrix->lightWVP = Multiply(
-	    transformationMatrix->world, common->GetLightViewProjectionMatrix());
+	transformationMatrix_->lightWVP = Multiply(
+	    transformationMatrix_->world, common->GetLightViewProjectionMatrix());
 	// isPointLight をシェーダーへ渡し、無効なオブジェクトでは局所光の計算を省略する。
-	pointLightData->enabled = isPointLightSet ? 1.0f : 0.0f;
+	pointLightData_->enabled = isPointLightSet_ ? 1.0f : 0.0f;
 
 	commandList->SetGraphicsRootConstantBufferView(1, GetCombinedGpuAddress(kWvpOffset));
 	commandList->SetGraphicsRootConstantBufferView(2, GetCombinedGpuAddress(kLightOffset));
 	commandList->SetGraphicsRootConstantBufferView(4, GetCombinedGpuAddress(kCameraOffset));
 	commandList->SetGraphicsRootConstantBufferView(5, GetCombinedGpuAddress(kPointLightOffset));
-	const D3D12_GPU_VIRTUAL_ADDRESS skinningAddress = skinningPaletteResource
-		? skinningPaletteResource->GetGPUVirtualAddress()
+	const D3D12_GPU_VIRTUAL_ADDRESS skinningAddress = skinningPaletteResource_
+		? skinningPaletteResource_->GetGPUVirtualAddress()
 		: GetCombinedGpuAddress(kIdentitySkinningOffset);
 	commandList->SetGraphicsRootShaderResourceView(7, skinningAddress);
-	if (envMapTexturePath.empty()) {
-		envMapTexturePath = "Resources/3d/Stage/rostock_laage_airport_4k.dds";
+	if (envMapTexturePath_.empty()) {
+		envMapTexturePath_ = "Resources/3d/Stage/rostock_laage_airport_4k.dds";
 	}
-	TextureManager::GetInstance()->LoadTexture(envMapTexturePath);
-	D3D12_GPU_DESCRIPTOR_HANDLE envMapHandle = TextureManager::GetInstance()->GetSRVHandleGPU(envMapTexturePath);
+	TextureManager::GetInstance()->LoadTexture(envMapTexturePath_);
+	D3D12_GPU_DESCRIPTOR_HANDLE envMapHandle = TextureManager::GetInstance()->GetSRVHandleGPU(envMapTexturePath_);
 	commandList->SetGraphicsRootDescriptorTable(6, envMapHandle);
 
-	if (model) {
-		model->Draw(GetCombinedGpuAddress(kMaterialOffset), modelTextureOverridePath_);
+	if (model_) {
+		model_->Draw(GetCombinedGpuAddress(kMaterialOffset), modelTextureOverridePath_);
 		DrawDebugSkeleton();
 	}
-	else if (cylinderIndexCount > 0) {
-		if (materialResourceCylinder) {
-			commandList->SetGraphicsRootConstantBufferView(0, materialResourceCylinder->GetGPUVirtualAddress());
+	else if (cylinderIndexCount_ > 0) {
+		if (cylinderMaterialResource_) {
+			commandList->SetGraphicsRootConstantBufferView(0, cylinderMaterialResource_->GetGPUVirtualAddress());
 		}
-		if (isTextureSetCylinder) {
+		if (isCylinderTextureSet_) {
 			// =======================================================
 			// =======================================================
-			commandList->SetGraphicsRootDescriptorTable(3, textureHandleCylinder);
+			commandList->SetGraphicsRootDescriptorTable(3, cylinderTextureHandle_);
 		}
-		commandList->IASetVertexBuffers(0, 1, &vertexBufferViewCylinder);
-		commandList->IASetIndexBuffer(&indexBufferViewCylinder);
-		commandList->DrawIndexedInstanced(cylinderIndexCount, 1, 0, 0, 0);
+		commandList->IASetVertexBuffers(0, 1, &cylinderVertexBufferView_);
+		commandList->IASetIndexBuffer(&cylinderIndexBufferView_);
+		commandList->DrawIndexedInstanced(cylinderIndexCount_, 1, 0, 0, 0);
 	}
 
 	// 従来の平面影の代わりに、通常描画済みの形状へ影だけを合成します。
 	common->SetShadowReceiverDraw();
 	common->BindShadowMap();
-	if (model) {
-		model->Draw(GetCombinedGpuAddress(kMaterialOffset), modelTextureOverridePath_);
-	} else if (cylinderIndexCount > 0 && isTextureSetCylinder) {
-		commandList->SetGraphicsRootConstantBufferView(0, materialResourceCylinder->GetGPUVirtualAddress());
-		commandList->SetGraphicsRootDescriptorTable(3, textureHandleCylinder);
-		commandList->IASetVertexBuffers(0, 1, &vertexBufferViewCylinder);
-		commandList->IASetIndexBuffer(&indexBufferViewCylinder);
-		commandList->DrawIndexedInstanced(cylinderIndexCount, 1, 0, 0, 0);
+	if (model_) {
+		model_->Draw(GetCombinedGpuAddress(kMaterialOffset), modelTextureOverridePath_);
+	} else if (cylinderIndexCount_ > 0 && isCylinderTextureSet_) {
+		commandList->SetGraphicsRootConstantBufferView(0, cylinderMaterialResource_->GetGPUVirtualAddress());
+		commandList->SetGraphicsRootDescriptorTable(3, cylinderTextureHandle_);
+		commandList->IASetVertexBuffers(0, 1, &cylinderVertexBufferView_);
+		commandList->IASetIndexBuffer(&cylinderIndexBufferView_);
+		commandList->DrawIndexedInstanced(cylinderIndexCount_, 1, 0, 0, 0);
 	}
 	common->SetDraw();
 }
 
 void Object3d::DrawShadowMap() {
-	if (!dxCommon_ || !isShadowEnabled_ || !combinedBufferResource_ || !transformationMatrix) return;
+	if (!dxCommon_ || !isShadowEnabled_ || !combinedBufferResource_ || !transformationMatrix_) return;
 	auto commandList = dxCommon_->GetCommandList();
 	SrvManager::GetInstance()->PreDraw();
 	Object3dCommon* common = Object3dCommon::GetInstance();
 	common->SetShadowMapDraw();
 	// 通常描画で確定したworldを使い、床高ではなくライト空間へ変換します。
 	shadowMapTransformationMatrix_->WVP = Multiply(
-	    transformationMatrix->world, common->GetLightViewProjectionMatrix());
-	shadowMapTransformationMatrix_->world = transformationMatrix->world;
-	shadowMapTransformationMatrix_->WorldInverseTranspose = transformationMatrix->WorldInverseTranspose;
+	    transformationMatrix_->world, common->GetLightViewProjectionMatrix());
+	shadowMapTransformationMatrix_->world = transformationMatrix_->world;
+	shadowMapTransformationMatrix_->WorldInverseTranspose = transformationMatrix_->WorldInverseTranspose;
 	shadowMapTransformationMatrix_->lightWVP = shadowMapTransformationMatrix_->WVP;
 	commandList->SetGraphicsRootConstantBufferView(1, GetCombinedGpuAddress(kShadowMapWvpOffset));
-	const D3D12_GPU_VIRTUAL_ADDRESS skinningAddress = skinningPaletteResource
-		? skinningPaletteResource->GetGPUVirtualAddress()
+	const D3D12_GPU_VIRTUAL_ADDRESS skinningAddress = skinningPaletteResource_
+		? skinningPaletteResource_->GetGPUVirtualAddress()
 		: GetCombinedGpuAddress(kIdentitySkinningOffset);
 	commandList->SetGraphicsRootShaderResourceView(7, skinningAddress);
-	if (model) {
-		model->Draw(GetCombinedGpuAddress(kMaterialOffset), modelTextureOverridePath_);
-	} else if (cylinderIndexCount > 0 && isTextureSetCylinder) {
-		commandList->SetGraphicsRootConstantBufferView(0, materialResourceCylinder->GetGPUVirtualAddress());
-		commandList->SetGraphicsRootDescriptorTable(3, textureHandleCylinder);
-		commandList->IASetVertexBuffers(0, 1, &vertexBufferViewCylinder);
-		commandList->IASetIndexBuffer(&indexBufferViewCylinder);
-		commandList->DrawIndexedInstanced(cylinderIndexCount, 1, 0, 0, 0);
+	if (model_) {
+		model_->Draw(GetCombinedGpuAddress(kMaterialOffset), modelTextureOverridePath_);
+	} else if (cylinderIndexCount_ > 0 && isCylinderTextureSet_) {
+		commandList->SetGraphicsRootConstantBufferView(0, cylinderMaterialResource_->GetGPUVirtualAddress());
+		commandList->SetGraphicsRootDescriptorTable(3, cylinderTextureHandle_);
+		commandList->IASetVertexBuffers(0, 1, &cylinderVertexBufferView_);
+		commandList->IASetIndexBuffer(&cylinderIndexBufferView_);
+		commandList->DrawIndexedInstanced(cylinderIndexCount_, 1, 0, 0, 0);
 	}
 }
 
@@ -581,16 +583,16 @@ void Object3d::DrawDebugSkeleton() {
 #ifndef USE_IMGUI
 	return;
 #else
-	if (!isDrawSkeleton_ || !hasSkeleton || skeleton.joints.empty()) {
+	if (!isDrawSkeleton_ || !hasSkeleton_ || skeleton_.joints.empty()) {
 		return;
 	}
 
-	const Matrix4x4 objectWorldMatrix = MakeAffineMatrix(transform.scale, transform.rotate, transform.translate);
+	const Matrix4x4 objectWorldMatrix = MakeAffineMatrix(transform_.scale, transform_.rotate, transform_.translate);
 	const Vector4 boneColor = {1.0f, 0.85f, 0.1f, 1.0f};
 	const Vector4 jointColor = {0.2f, 0.8f, 1.0f, 1.0f};
 	const float jointSphereRadius = 0.05f;
 
-	for (const Joint& joint : skeleton.joints) {
+	for (const Joint& joint : skeleton_.joints) {
 		const Matrix4x4 jointWorldMatrix = Multiply(joint.skeletonSpaceMatrix, objectWorldMatrix);
 		const Vector3 jointPosition = GetTranslateFromMatrix(jointWorldMatrix);
 
@@ -600,7 +602,7 @@ void Object3d::DrawDebugSkeleton() {
 			continue;
 		}
 
-		const Joint& parent = skeleton.joints[*joint.parent];
+		const Joint& parent = skeleton_.joints[*joint.parent];
 		const Matrix4x4 parentWorldMatrix = Multiply(parent.skeletonSpaceMatrix, objectWorldMatrix);
 		const Vector3 parentPosition = GetTranslateFromMatrix(parentWorldMatrix);
 		LineDrawer::GetInstance()->DrawLine(parentPosition, jointPosition, boneColor, true);
@@ -609,30 +611,30 @@ void Object3d::DrawDebugSkeleton() {
 }
 
 void Object3d::SetModel(Model* newModel) {
-	model = newModel;
-	hasSkeleton = false;
-	skeleton = {};
-	animationTime = 0.0f;
+	model_ = newModel;
+	hasSkeleton_ = false;
+	skeleton_ = {};
+	animationTime_ = 0.0f;
 	activeAnimationName_.clear();
 	isAnimationLooping_ = true;
 	jointRotationOffsets_.clear();
 	jointRotationOffsetEuler_.clear();
 	useInitialSkinningPose_ = false;
-	animation = {};
-	if (model && model->GetIsAnimation() && !model->GetAnimationNames().empty()) {
+	animation_ = {};
+	if (model_ && model_->GetIsAnimation() && !model_->GetAnimationNames().empty()) {
 		// 保存された指定がないオブジェクトでも、従来どおり先頭クリップを自動再生する。
-		SetAnimation(model->GetAnimationNames().front(), true);
+		SetAnimation(model_->GetAnimationNames().front(), true);
 	}
-	if (model) {
-		skeleton = SkeletonAnimationUtility::CreateSkeleton(model->GetRootNode());
-		hasSkeleton = !skeleton.joints.empty();
-		SkeletonAnimationUtility::UpdateMatrices(skeleton);
-		if (model->HasSkinCluster()) {
-			CreateSkinningPaletteResource(model->GetSkinningPaletteSize());
-		} else if (skinningPaletteResource) {
-			if (skinningPaletteData) skinningPaletteResource->Unmap(0, nullptr);
-			skinningPaletteResource.Reset();
-			skinningPaletteData = nullptr;
+	if (model_) {
+		skeleton_ = SkeletonAnimationUtility::CreateSkeleton(model_->GetRootNode());
+		hasSkeleton_ = !skeleton_.joints.empty();
+		SkeletonAnimationUtility::UpdateMatrices(skeleton_);
+		if (model_->HasSkinCluster()) {
+			CreateSkinningPaletteResource(model_->GetSkinningPaletteSize());
+		} else if (skinningPaletteResource_) {
+			if (skinningPaletteData_) skinningPaletteResource_->Unmap(0, nullptr);
+			skinningPaletteResource_.Reset();
+			skinningPaletteData_ = nullptr;
 			skinningPaletteCapacity_ = 0;
 		}
 		UpdateSkinningPaletteResource();
@@ -650,37 +652,37 @@ void Object3d::SetModel(const std::string& filePath) {
 /// </summary>
 Object3d::~Object3d() {
 	if (combinedBufferResource_) combinedBufferResource_->Unmap(0, nullptr);
-	if (materialResourceCylinder) materialResourceCylinder->Unmap(0, nullptr);
-	if (skinningPaletteResource) skinningPaletteResource->Unmap(0, nullptr);
+	if (cylinderMaterialResource_) cylinderMaterialResource_->Unmap(0, nullptr);
+	if (skinningPaletteResource_) skinningPaletteResource_->Unmap(0, nullptr);
 
 	combinedBufferResource_.Reset();
-	vertexResourceCylinder.Reset();
-	indexResourceCylinder.Reset();
-	materialResourceCylinder.Reset();
-	skinningPaletteResource.Reset();
+	cylinderVertexResource_.Reset();
+	cylinderIndexResource_.Reset();
+	cylinderMaterialResource_.Reset();
+	skinningPaletteResource_.Reset();
 
-	transformationMatrix = nullptr;
+	transformationMatrix_ = nullptr;
 	shadowMapTransformationMatrix_ = nullptr;
 	materialOverrideData_ = nullptr;
-	cameraData = nullptr;
-	directionallightData = nullptr;
-	pointLightData = nullptr;
+	cameraData_ = nullptr;
+	directionalLightData_ = nullptr;
+	pointLightData_ = nullptr;
 	combinedBufferData_ = nullptr;
-	materialDataCylinder = nullptr;
-	skinningPaletteData = nullptr;
-	camera = nullptr;
-	model = nullptr;
+	cylinderMaterialData_ = nullptr;
+	skinningPaletteData_ = nullptr;
+	camera_ = nullptr;
+	model_ = nullptr;
 }
 
 /// <param name="color">色を指定します。</param>
 /// <param name="intensity">強度を指定します。</param>
 void Object3d::SetDirectionalLight(const Vector4& color, const Vector3& direction, float intensity) {
-	if (directionallightData) {
-		directionallightData->color = color;
-		directionallightData->direction = Normalize(direction);
-		directionallightData->intensity = intensity;
+	if (directionalLightData_) {
+		directionalLightData_->color = color;
+		directionalLightData_->direction = Normalize(direction);
+		directionalLightData_->intensity = intensity;
 		// シーン内で共有する影パスも、通常描画と同じ太陽方向へ揃えます。
-		Object3dCommon::GetInstance()->SetShadowLightDirection(directionallightData->direction);
+		Object3dCommon::GetInstance()->SetShadowLightDirection(directionalLightData_->direction);
 	}
 }
 
@@ -689,17 +691,19 @@ void Object3d::SetDirectionalLight(const Vector4& color, const Vector3& directio
 /// <param name="intensity">強度を指定します。</param>
 /// <param name="radius">半径を指定します。</param>
 void Object3d::SetPointLight(const Vector4& color, const Vector3& position, float intensity, float radius, float decay) {
-	if (pointLightData) {
-		pointLightData->color = color;
-		pointLightData->position = position;
-		pointLightData->intensity = intensity;
-		pointLightData->radius = radius;
-		pointLightData->decay = decay;
+	if (pointLightData_) {
+		pointLightData_->color = color;
+		pointLightData_->position = position;
+		pointLightData_->intensity = intensity;
+		pointLightData_->radius = radius;
+		pointLightData_->decay = decay;
 	}
 }
 
 void Object3d::SetEnvironmentMultiplier(float multiplier) {
-	environmentMultiplier = multiplier;
+	environmentMultiplier_ = multiplier;
 }
+
+} // namespace SVEngine
 
 

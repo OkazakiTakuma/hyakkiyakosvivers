@@ -6,6 +6,8 @@
 #include <cmath>
 #include <cstring>
 
+namespace SVEngine {
+
 namespace {
 struct FrustumPlane {
 	Vector3 normal{};
@@ -192,7 +194,7 @@ void InstancingModel::AddInstance(const EulerTransform& transform) {
 /// 現在の状態をもとに描画処理を行います。
 /// </summary>
 /// <param name="camera">描画や座標変換に使用するカメラを指定します。</param>
-void InstancingModel::Draw(Camera* camera, std::optional<ExcludedAreaXZ> excludedArea) {
+void InstancingModel::Draw(Camera* camera, const std::optional<ExcludedAreaXZ>& excludedArea) {
     if (instanceCount_ == 0 || !camera) return;
 
     const Vector3 cameraPosition = camera->GetTranslate();
@@ -272,3 +274,5 @@ void InstancingModel::Draw(Camera* camera, std::optional<ExcludedAreaXZ> exclude
 
     // 配置を保持する。固定配置の草原などは、毎フレーム AddInstance し直さなくてよい。
 }
+
+} // namespace SVEngine

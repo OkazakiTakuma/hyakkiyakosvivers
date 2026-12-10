@@ -13,6 +13,8 @@
 #pragma comment(lib, "mfreadwrite.lib")
 #pragma comment(lib, "mfuuid.lib")
 
+namespace SVEngine {
+
 struct SoundData {
 	WAVEFORMATEXTENSIBLE format{};
 	std::vector<BYTE> buffer;
@@ -48,7 +50,9 @@ public:
 	IXAudio2SourceVoice* Play(const SoundData& soundData, bool loop, float volume, float pitch);
 
 private:
-	Microsoft::WRL::ComPtr<IXAudio2> pXAudio2 = nullptr;
-	IXAudio2MasteringVoice* pMasterVoice = nullptr;
+	Microsoft::WRL::ComPtr<IXAudio2> xAudio2_ = nullptr;
+	IXAudio2MasteringVoice* masterVoice_ = nullptr;
 	bool isInitialized_ = false;
 };
+
+} // namespace SVEngine

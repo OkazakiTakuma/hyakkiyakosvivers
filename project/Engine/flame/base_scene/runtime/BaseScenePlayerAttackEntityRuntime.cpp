@@ -23,32 +23,31 @@
 #endif
 #include "base_scene/details/BaseSceneRuntimeDetails.h"
 
+namespace SVEngine {
+
 namespace {
 constexpr const char* kPlayerHitSparkGroup = "RuntimePlayerHitSpark";
 constexpr const char* kPlayerHitSparkTexture = "Resources/2d/Sprite/circle.png";
 
 Vector4 GetPlayerHitSparkColor(PlayerAttackEntityMotionType motionType) {
-	switch (motionType) {
-	case PlayerAttackEntityMotionType::Magatama:
-		return {1.0f, 0.72f, 0.24f, 0.96f};
-	case PlayerAttackEntityMotionType::Orbit:
-		return {0.24f, 0.72f, 1.0f, 0.96f};
-	case PlayerAttackEntityMotionType::PoisonCloud:
-		return {0.45f, 1.0f, 0.18f, 0.90f};
-	case PlayerAttackEntityMotionType::FlameField:
-		return {1.0f, 0.24f, 0.03f, 0.96f};
-	case PlayerAttackEntityMotionType::SkyLaser:
-		return {0.58f, 0.88f, 1.0f, 1.0f};
-	case PlayerAttackEntityMotionType::Boomerang:
-		return {1.0f, 0.92f, 0.62f, 0.96f};
-	case PlayerAttackEntityMotionType::Ricochet:
-		return {0.74f, 1.0f, 0.18f, 0.96f};
-	case PlayerAttackEntityMotionType::ClawSlash:
-		return {1.0f, 0.30f, 0.72f, 0.96f};
-	case PlayerAttackEntityMotionType::Linear:
-	default:
-		return {1.0f, 0.86f, 0.30f, 0.96f};
+	struct Entry {
+		PlayerAttackEntityMotionType type;
+		Vector4 value;
+	};
+	static const Entry kValues[] = {
+		{PlayerAttackEntityMotionType::Magatama, {1.0f, 0.72f, 0.24f, 0.96f}},
+		{PlayerAttackEntityMotionType::Orbit, {0.24f, 0.72f, 1.0f, 0.96f}},
+		{PlayerAttackEntityMotionType::PoisonCloud, {0.45f, 1.0f, 0.18f, 0.90f}},
+		{PlayerAttackEntityMotionType::FlameField, {1.0f, 0.24f, 0.03f, 0.96f}},
+		{PlayerAttackEntityMotionType::SkyLaser, {0.58f, 0.88f, 1.0f, 1.0f}},
+		{PlayerAttackEntityMotionType::Boomerang, {1.0f, 0.92f, 0.62f, 0.96f}},
+		{PlayerAttackEntityMotionType::Ricochet, {0.74f, 1.0f, 0.18f, 0.96f}},
+		{PlayerAttackEntityMotionType::ClawSlash, {1.0f, 0.30f, 0.72f, 0.96f}},
+	};
+	for (const auto& entry : kValues) {
+		if (entry.type == motionType) return entry.value;
 	}
+	return Vector4{1.0f, 0.86f, 0.30f, 0.96f};
 }
 
 /// <summary>命中点から短い光条を散らし、ダメージ成立を即座に伝えます。</summary>
@@ -743,5 +742,7 @@ void BaseScene::CleanupExpiredPlayerAttackEntities() {
 	);
 	sceneEditorState_.ClampSelection(sceneObjects_.size());
 }
+
+} // namespace SVEngine
 
 

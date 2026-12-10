@@ -5,6 +5,8 @@
 
 #pragma comment(lib, "dwrite.lib")
 
+namespace SVEngine {
+
 FontManager* FontManager::GetInstance() {
 	static FontManager instance;
 	return &instance;
@@ -53,3 +55,5 @@ bool FontManager::LoadFromDirectory(const std::wstring& directory) {
 void FontManager::Finalize() {
 	collection_.Reset();
 }
+
+} // namespace SVEngine

@@ -9,6 +9,8 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+namespace SVEngine {
+
 /// <summary>インスタンス配置、可視判定、共通GPUリソースを管理する描画基盤です。</summary>
 /// <remarks>使用するパイプラインと固有リソースは派生クラスへ委譲します。</remarks>
 class InstancingModel {
@@ -33,7 +35,7 @@ public:
     /// </summary>
     /// <param name="camera">描画や座標変換に使用するカメラを指定します。</param>
     /// <param name="excludedArea">インスタンスを描画しないワールド座標の範囲です。</param>
-    void Draw(Camera* camera, std::optional<ExcludedAreaXZ> excludedArea = std::nullopt);
+    void Draw(Camera* camera, const std::optional<ExcludedAreaXZ>& excludedArea = std::nullopt);
 
     /// <summary>
     /// 破棄時に必要な解放処理を行います。
@@ -116,3 +118,5 @@ private:
     /// </summary>
     void CreateConstantBuffers();
 };
+
+} // namespace SVEngine

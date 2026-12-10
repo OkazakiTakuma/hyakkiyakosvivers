@@ -8,6 +8,8 @@
 #include <string>
 #include <unordered_map>
 
+namespace SVEngine {
+
 enum class SoundEvent {
 	PlayerAttack, PlayerDamaged, EnemyHit, EnemyDefeated, ItemCollected,
 	LevelUp, BossAppear, BossReward, UiDecide, Count
@@ -28,7 +30,7 @@ private:
 	AudioManager() = default;
 
 	enum class Bus { Bgm, Se, Ui };
-	static constexpr size_t eventCount = static_cast<size_t>(SoundEvent::Count);
+	static constexpr size_t kEventCount = static_cast<size_t>(SoundEvent::Count);
 	struct Track {
 		std::string clip;
 		float volume = 1.0f;
@@ -52,7 +54,7 @@ private:
 		float master = 1.0f;
 		std::array<float, 3> buses{1.0f, 1.0f, 1.0f};
 		std::unordered_map<std::string, SceneAudio> scenes;
-		std::array<EventAudio, eventCount> events;
+		std::array<EventAudio, kEventCount> events;
 	};
 	struct DestroyVoice {
 		void operator()(IXAudio2SourceVoice* voice) const { voice->DestroyVoice(); }
@@ -94,7 +96,7 @@ private:
 	std::vector<std::unique_ptr<Playback>> effects_;
 	std::unique_ptr<Playback> preview_;
 	std::unordered_map<std::string, std::shared_ptr<SoundData>> effectCache_;
-	std::array<float, eventCount> cooldowns_{};
+	std::array<float, kEventCount> cooldowns_{};
 	std::mt19937 random_{std::random_device{}()};
 	std::vector<std::string> assets_;
 	std::string scenePath_;
@@ -103,3 +105,5 @@ private:
 	bool settingsReadable_ = true;
 	bool dirty_ = false;
 };
+
+} // namespace SVEngine

@@ -57,6 +57,8 @@
 #include <vector>
 class SceneManager;
 
+namespace SVEngine {
+
 /// <summary>
 /// シーン内オブジェクトの所有、実行時更新、衝突処理、シリアライズ、エディタ操作を統括します。
 /// 個別シーンは仮想関数をオーバーライドし、シーン固有の振る舞いを追加します。
@@ -178,7 +180,7 @@ protected:
 	}
 
 private:
-	friend class SceneManager;
+	friend class ::SceneManager;
 	/// <summary>シーン内オブジェクトの更新と当たり判定を行います。</summary>
 	void UpdateSceneObjects();
 	/// <summary>エディタ用のカメラ操作とオブジェクト選択を更新します。</summary>
@@ -358,6 +360,8 @@ private:
 	/// <summary>購入済みの場合、通常レベルアップ候補を1回だけ再抽選します。</summary>
 	void RerollLevelUpChoices();
 	void ApplyLevelUpChoice(int choiceIndex);
+	static void UpgradeOwnedEquipment(PlayerStats& stats, const LevelUpChoice& choice, bool enableSlot);
+	static void ApplyEquipmentStats(PlayerComponent& player, const PlayerStats& stats);
 	void EnsureLevelUpSelectionSprites();
 	void DrawLevelUpSelection2D();
 	void EnsureBossRewardPresentationSprites();
@@ -507,11 +511,13 @@ bool TrySetObjectParent(Entity* child, const std::string& parentName);
 	std::unique_ptr<Sprite> bossRewardChestFrontSprite_;
 	std::unique_ptr<Sprite> bossRewardChestLidSprite_;
 	std::array<std::unique_ptr<Sprite>, 16> bossRewardBurstSprites_;
-	std::array<std::unique_ptr<Sprite>, 5> bossRewardIconBackSprites_;
-	std::array<std::unique_ptr<Sprite>, 5> bossRewardIconSprites_;
+	std::array<std::unique_ptr<Sprite>, BossRewardSettings::kQuintupleRewardCount> bossRewardIconBackSprites_;
+	std::array<std::unique_ptr<Sprite>, BossRewardSettings::kQuintupleRewardCount> bossRewardIconSprites_;
 	std::unique_ptr<Entity> bossRewardTitleTextObject_;
 	std::unique_ptr<Entity> bossRewardMoneyTextObject_;
 	std::unique_ptr<Entity> bossRewardInstructionTextObject_;
 	Camera* fallbackCamera_ = nullptr;
 };
+
+} // namespace SVEngine
 

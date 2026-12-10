@@ -7,6 +7,8 @@
 #include <ResultScene.h>
 #include <ShopScene.h>
 
+using namespace SVEngine;
+
 /// <summary>
 /// Scene を作成し、利用できる状態にします。
 /// </summary>

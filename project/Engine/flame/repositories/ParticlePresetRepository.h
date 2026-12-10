@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>パーティクルプリセットのJSON読込と保存だけを担当します。</summary>
 namespace ParticlePresetRepository {
 
@@ -19,3 +21,5 @@ bool Load(const std::string& presetName, ParticlePresetData& preset);
 bool Save(const std::string& presetName, const ParticlePresetData& preset);
 
 } // namespace ParticlePresetRepository
+
+} // namespace SVEngine

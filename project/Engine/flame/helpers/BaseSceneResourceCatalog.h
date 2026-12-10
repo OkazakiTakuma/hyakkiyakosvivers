@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>
 /// BaseSceneエディターで選択可能なリソース一覧を構築します。
 /// </summary>
@@ -144,3 +146,5 @@ inline std::vector<const char*> MakeLabelPointers(const std::vector<std::string>
 }
 
 }
+
+} // namespace SVEngine

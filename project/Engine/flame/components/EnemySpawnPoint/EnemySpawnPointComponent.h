@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>カメラ表示範囲の外側に敵の出現候補点を作り、時間帯別の生成要求を発行します。</summary>
 class EnemySpawnPointComponent : public EntityComponent {
 public:
@@ -162,4 +164,6 @@ private:
 	bool drawDebug_ = true;
 	bool spawnEnabled_ = true;
 };
+
+} // namespace SVEngine
 

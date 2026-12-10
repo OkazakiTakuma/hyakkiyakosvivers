@@ -2,6 +2,8 @@
 #include"base_scene/BaseScene.h"
 #include<string>
 
+namespace SVEngine {
+
 class AbstractSceneFactory {
 public:
 
@@ -13,4 +15,6 @@ public:
 	/// <param name="sceneName">対象となるシーン名を指定します。</param>
 	virtual std::unique_ptr<BaseScene> CreateScene(const std::string& sceneName) = 0;
 };
+
+} // namespace SVEngine
 

@@ -19,6 +19,8 @@
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "dxcompiler.lib")
 
+namespace SVEngine {
+
 /// <summary>
 /// Direct3D 12デバイス、スワップチェーン、コマンド実行、描画先リソースのライフサイクルを管理します。
 /// エンジン内の描画機能へ共通のDirectX基盤を提供します。
@@ -80,16 +82,16 @@ public:
 	/// </summary>
 	Microsoft::WRL::ComPtr<ID3D12Resource> CreateTextureResource(const DirectX::TexMetadata& metaData);
 
-	Microsoft::WRL::ComPtr<ID3D12Device> GetDevice() { return device.Get(); }
-	IDxcCompiler3* GetDxcCompiler() { return dxcCompiler.Get(); }
-	IDxcUtils* GetDxcUtils() { return dxcUtils.Get(); }
-	IDxcIncludeHandler* GetIncludeHandler() { return includeHandler.Get(); }
-	Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> GetCommandList() { return commandList.Get(); }
+	Microsoft::WRL::ComPtr<ID3D12Device> GetDevice() { return device_.Get(); }
+	IDxcCompiler3* GetDxcCompiler() { return dxcCompiler_.Get(); }
+	IDxcUtils* GetDxcUtils() { return dxcUtils_.Get(); }
+	IDxcIncludeHandler* GetIncludeHandler() { return includeHandler_.Get(); }
+	Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> GetCommandList() { return commandList_.Get(); }
 	Microsoft::WRL::ComPtr<ID3D12CommandAllocator> GetCommandAllocator() {
 		return frameResources_[currentFrameIndex_].commandAllocator.Get();
 	}
-	Microsoft::WRL::ComPtr<ID3D12CommandQueue> GetCommandQueue() { return commandQueue.Get(); }
-	size_t GetSwapChainResourceCount() const { return _countof(swapChainResources); }
+	Microsoft::WRL::ComPtr<ID3D12CommandQueue> GetCommandQueue() { return commandQueue_.Get(); }
+	size_t GetSwapChainResourceCount() const { return _countof(swapChainResources_); }
 
 
 	void UploadTextureData(Microsoft::WRL::ComPtr<ID3D12Resource> texture, const DirectX::ScratchImage& mipImages);
@@ -100,8 +102,8 @@ public:
 	/// <param name="index">対象要素のインデックスを指定します。</param>
 	D3D12_GPU_DESCRIPTOR_HANDLE GetGPUDescriptorHandle(const Microsoft::WRL::ComPtr<ID3D12DescriptorHeap>& descriptorHeap, uint32_t descriptorSize, uint32_t index);
 
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> GetRTVDescriptorHeap() { return rtvDescriptorHeap; }
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> GetDSVDescriptorHeap() { return dsvDescriptorHeap; }
+	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> GetRTVDescriptorHeap() { return rtvDescriptorHeap_; }
+	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> GetDSVDescriptorHeap() { return dsvDescriptorHeap_; }
 	void Release();
 
 	/// <summary>
@@ -110,7 +112,7 @@ public:
 	/// <param name="width">幅を指定します。</param>
 	/// <param name="height">高さを指定します。</param>
 	/// <param name="color">色を指定します。</param>
-	Microsoft::WRL::ComPtr<ID3D12Resource> CreateRenderTextureResource(Microsoft::WRL::ComPtr<ID3D12Device> device, int32_t width, int32_t height, DXGI_FORMAT format, const Vector4 color);
+	Microsoft::WRL::ComPtr<ID3D12Resource> CreateRenderTextureResource(Microsoft::WRL::ComPtr<ID3D12Device> device, int32_t width, int32_t height, DXGI_FORMAT format, const Vector4& color);
 
 private:
 	/// <summary>
@@ -174,49 +176,51 @@ private:
 	/// </summary>
 	void CreateDXCompiler();
 
-	WinApp* winApp = nullptr;
+	WinApp* winApp_ = nullptr;
 	static constexpr uint32_t kFrameCount = 2;
 	struct FrameResource {
 		Microsoft::WRL::ComPtr<ID3D12CommandAllocator> commandAllocator;
 		uint64_t fenceValue = 0;
 	};
 
-	Microsoft::WRL::ComPtr<IDXGIFactory6> dxgiFactory = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12Device> device = nullptr;
+	Microsoft::WRL::ComPtr<IDXGIFactory6> dxgiFactory_ = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12Device> device_ = nullptr;
 	std::array<FrameResource, kFrameCount> frameResources_{};
 	uint32_t currentFrameIndex_ = 0;
 	bool frameStarted_ = false;
 	// オーバーレイ前に録画済みなら PostDraw で同一フレームを二重保存しない。
 	bool captureProcessedThisFrame_ = false;
-	Microsoft::WRL::ComPtr<ID3D12CommandQueue> commandQueue = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commandList = nullptr;
-	Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain = nullptr;
-	DXGI_SWAP_CHAIN_DESC1 swapChainDesc{};
-	Microsoft::WRL::ComPtr<ID3D12Resource> wvpResorceModel;
-	Microsoft::WRL::ComPtr<ID3D12Resource> wvpResorce;
-	Microsoft::WRL::ComPtr<ID3D12Resource> depthStencilResource = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvDescriptorHeap;
-	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsvDescriptorHeap;
-	uint32_t descroptorSizeRTV;
-	uint32_t descroptorSizeDSV;
-	D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-	Microsoft::WRL::ComPtr<ID3D12Resource> swapChainResources[kFrameCount] = {nullptr};
-	Microsoft::WRL::ComPtr<ID3D12Fence> fence = nullptr;
-	uint64_t fenceValue = 0;
+	Microsoft::WRL::ComPtr<ID3D12CommandQueue> commandQueue_ = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commandList_ = nullptr;
+	Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain_ = nullptr;
+	DXGI_SWAP_CHAIN_DESC1 swapChainDesc_{};
+	Microsoft::WRL::ComPtr<ID3D12Resource> modelWvpResource_;
+	Microsoft::WRL::ComPtr<ID3D12Resource> wvpResource_;
+	Microsoft::WRL::ComPtr<ID3D12Resource> depthStencilResource_ = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvDescriptorHeap_;
+	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsvDescriptorHeap_;
+	uint32_t rtvDescriptorSize_;
+	uint32_t dsvDescriptorSize_;
+	D3D12_RENDER_TARGET_VIEW_DESC rtvDesc_{};
+	Microsoft::WRL::ComPtr<ID3D12Resource> swapChainResources_[kFrameCount] = {nullptr};
+	Microsoft::WRL::ComPtr<ID3D12Fence> fence_ = nullptr;
+	uint64_t fenceValue_ = 0;
 	uint64_t lastSubmittedFenceValue_ = 0;
 	std::chrono::steady_clock::time_point nextFrameTime_{};
-	HANDLE fenceEvent = nullptr;
-	D3D12_VIEWPORT viewport{};
-	D3D12_RECT scissorRect{};
+	HANDLE fenceEvent_ = nullptr;
+	D3D12_VIEWPORT viewport_{};
+	D3D12_RECT scissorRect_{};
 	int32_t renderWidth_ = WinApp::kClientWidth;
 	int32_t renderHeight_ = WinApp::kClientHeight;
-	Microsoft::WRL::ComPtr<IDxcCompiler3> dxcCompiler = nullptr;
-	Microsoft::WRL::ComPtr<IDxcUtils> dxcUtils = nullptr;
-	Microsoft::WRL::ComPtr<IDxcIncludeHandler> includeHandler = nullptr;
-	D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles[kFrameCount];
+	Microsoft::WRL::ComPtr<IDxcCompiler3> dxcCompiler_ = nullptr;
+	Microsoft::WRL::ComPtr<IDxcUtils> dxcUtils_ = nullptr;
+	Microsoft::WRL::ComPtr<IDxcIncludeHandler> includeHandler_ = nullptr;
+	D3D12_CPU_DESCRIPTOR_HANDLE rtvHandles_[kFrameCount];
 
-	D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle;
+	D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle_;
 
 	// バックバッファの読み戻しと PNG／MP4 のファイル出力を担当する。
 	ScreenCapture screenCapture_;
 };
+
+} // namespace SVEngine

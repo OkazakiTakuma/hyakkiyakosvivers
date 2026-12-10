@@ -4,6 +4,8 @@
 #include <cassert>
 #include <unordered_map>
 
+namespace SVEngine {
+
 namespace {
 
 // Keep the model names used as keys by scene data and gameplay code.
@@ -33,15 +35,15 @@ const std::unordered_map<std::string, std::string> kBundledModelDirectories = {
 /// <param name="dxCommon">DirectX 共通処理へアクセスするための参照を指定します。</param>
 void ModelManager::Initialize(DirectXCommon* dxCommon) {
 	assert(dxCommon);
-	if (!modelCommon) {
-		modelCommon = std::make_unique<ModelCommon>();
+	if (!modelCommon_) {
+		modelCommon_ = std::make_unique<ModelCommon>();
 	}
-	modelCommon->Initialize(dxCommon);
+	modelCommon_->Initialize(dxCommon);
 }
 
 void ModelManager::EnsureInitialized(DirectXCommon* dxCommon) {
 	assert(dxCommon);
-	if (!modelCommon || modelCommon->GetDxCommon() != dxCommon) {
+	if (!modelCommon_ || modelCommon_->GetDxCommon() != dxCommon) {
 		Initialize(dxCommon);
 	}
 }
@@ -58,8 +60,8 @@ ModelManager* ModelManager::GetInstance() {
 /// 確保したリソースを解放し、終了処理を行います。
 /// </summary>
 void ModelManager::Finalize() {
-	models.clear();
-	modelCommon.reset();
+	models_.clear();
+	modelCommon_.reset();
 }
 
 /// <summary>
@@ -68,7 +70,7 @@ void ModelManager::Finalize() {
 void ModelManager::LoadModel(const std::string& filePath, bool isAnimation, const std::string& directoryPath,
 	const std::string& cacheKey) {
 	const std::string& key = cacheKey.empty() ? filePath : cacheKey;
-	if (models.contains(key)) {
+	if (models_.contains(key)) {
 		return;
 	}
 	std::unique_ptr<Model> model = std::make_unique<Model>();
@@ -77,23 +79,25 @@ void ModelManager::LoadModel(const std::string& filePath, bool isAnimation, cons
 			bundledDirectory != kBundledModelDirectories.end()
 		? bundledDirectory->second
 		: directoryPath;
-	model->Initialize(modelCommon.get(), "Resources" + modelDirectory, filePath, isAnimation);
-	models.emplace(key, std::move(model));
+	model->Initialize(modelCommon_.get(), "Resources" + modelDirectory, filePath, isAnimation);
+	models_.emplace(key, std::move(model));
 }
 
 /// <summary>
 /// Model を検索して取得します。
 /// </summary>
 Model* ModelManager::FindModel(const std::string& filePath) {
-	const auto modelIt = models.find(filePath);
-	return modelIt != models.end() ? modelIt->second.get() : nullptr;
+	const auto modelIt = models_.find(filePath);
+	return modelIt != models_.end() ? modelIt->second.get() : nullptr;
 }
 
 std::vector<std::string> ModelManager::GetLoadedModelNames() const {
 	std::vector<std::string> modelNames;
-	modelNames.reserve(models.size());
-	for (const auto& [name, model] : models) {
+	modelNames.reserve(models_.size());
+	for (const auto& [name, model] : models_) {
 		modelNames.push_back(name);
 	}
 	return modelNames;
 }
+
+} // namespace SVEngine

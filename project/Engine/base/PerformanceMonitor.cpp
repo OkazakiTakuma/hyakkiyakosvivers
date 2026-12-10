@@ -6,6 +6,8 @@
 
 #pragma comment(lib, "pdh.lib")
 
+namespace SVEngine {
+
 namespace {
 constexpr double kPercentMax = 100.0;
 constexpr auto kUpdateInterval = std::chrono::milliseconds(250);
@@ -160,3 +162,5 @@ unsigned long long PerformanceMonitor::FileTimeToUint64(const FILETIME& fileTime
 	value.HighPart = fileTime.dwHighDateTime;
 	return value.QuadPart;
 }
+
+} // namespace SVEngine

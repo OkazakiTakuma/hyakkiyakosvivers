@@ -1,6 +1,8 @@
 #pragma once
 #include "Vector.h"
 
+namespace SVEngine {
+
 struct SphereColliderShape {
 	Vector3 center{};
 	float radius = 1.0f;
@@ -97,3 +99,5 @@ bool IsCollisionOBBToLine(const OBBColliderShape& obb, const LineColliderShape& 
 /// OBBToOBB の当たり判定を行います。
 /// </summary>
 bool IsCollisionOBBToOBB(const OBBColliderShape& a, const OBBColliderShape& b);
+
+} // namespace SVEngine

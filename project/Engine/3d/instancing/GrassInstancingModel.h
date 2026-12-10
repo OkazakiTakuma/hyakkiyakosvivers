@@ -3,6 +3,8 @@
 #include "InstancingModel.h"
 #include <array>
 
+namespace SVEngine {
+
 /// <summary>風で揺れる草を描画する、草専用のインスタンシングレンダラーです。</summary>
 class GrassInstancingModel final : public InstancingModel {
 public:
@@ -54,3 +56,5 @@ private:
 	GrassInstanceData* instanceData_ = nullptr;
 	bool writeDepth_ = true;
 };
+
+} // namespace SVEngine

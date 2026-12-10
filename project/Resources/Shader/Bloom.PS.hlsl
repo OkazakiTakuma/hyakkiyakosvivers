@@ -40,14 +40,14 @@ float4 main(VertexShaderOutput input) : SV_TARGET
     }
 
     const float2 direction = mode == 1 ? float2(1.0f, 0.0f) : float2(0.0f, 1.0f);
-    const float weights[5] = {0.227027f, 0.1945946f, 0.1216216f, 0.054054f, 0.016216f};
-    float3 result = gSourceTexture.Sample(gSampler, input.uv).rgb * weights[0];
+    const float kBlurWeights[5] = {0.227027f, 0.1945946f, 0.1216216f, 0.054054f, 0.016216f};
+    float3 result = gSourceTexture.Sample(gSampler, input.uv).rgb * kBlurWeights[0];
     [unroll]
     for (int index = 1; index < 5; ++index)
     {
         const float2 sampleOffset = direction * texelSize * float(index) * max(radius, 0.5f);
-        result += gSourceTexture.Sample(gSampler, input.uv + sampleOffset).rgb * weights[index];
-        result += gSourceTexture.Sample(gSampler, input.uv - sampleOffset).rgb * weights[index];
+        result += gSourceTexture.Sample(gSampler, input.uv + sampleOffset).rgb * kBlurWeights[index];
+        result += gSourceTexture.Sample(gSampler, input.uv - sampleOffset).rgb * kBlurWeights[index];
     }
     return float4(result, 1.0f);
 }

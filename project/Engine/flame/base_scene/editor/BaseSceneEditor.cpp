@@ -17,6 +17,8 @@
 #include "base_scene/details/BaseSceneEditorDetails.h"
 #include "services/PlayerAssembler.h"
 
+namespace SVEngine {
+
 Entity* BaseScene::CreateEditorObject(EditorCreateType type, const std::string& modelFilePath) {
 	auto object = std::make_unique<Entity>();
 	object->SetEditorType(BaseSceneEditorGeometry::EditorCreateTypeName(type));
@@ -28,7 +30,7 @@ Entity* BaseScene::CreateEditorObject(EditorCreateType type, const std::string& 
 	};
 
 	// 新しい生成タイプはこの表へ登録し、継承階層を増やさず生成手順だけを差し替える。
-	static const std::array<EditorObjectRegistration, 14> registrations = {{
+	static const std::array<EditorObjectRegistration, 14> kRegistrations = {{
 		{EditorCreateType::Empty, [](BaseScene& scene, Entity& object, const std::string&) {
 			object.SetName(scene.MakeUniqueObjectName("Empty"));
 			return true;
@@ -228,7 +230,7 @@ Entity* BaseScene::CreateEditorObject(EditorCreateType type, const std::string& 
 	}};
 
 	const EditorObjectRegistration* selectedRegistration = nullptr;
-	for (const EditorObjectRegistration& registration : registrations) {
+	for (const EditorObjectRegistration& registration : kRegistrations) {
 		if (registration.type == type) {
 			selectedRegistration = &registration;
 			break;
@@ -468,12 +470,12 @@ struct StageThumbnailTriangle {
 };
 
 StageThumbnailVertex ProjectStageThumbnailVertex(const Vector4& position) {
-	constexpr float yaw = -0.72f;
-	constexpr float pitch = 0.48f;
-	const float yawX = std::cos(yaw) * position.x - std::sin(yaw) * position.z;
-	const float yawZ = std::sin(yaw) * position.x + std::cos(yaw) * position.z;
-	const float pitchY = std::cos(pitch) * position.y - std::sin(pitch) * yawZ;
-	const float pitchZ = std::sin(pitch) * position.y + std::cos(pitch) * yawZ;
+	constexpr float kYaw = -0.72f;
+	constexpr float kPitch = 0.48f;
+	const float yawX = std::cos(kYaw) * position.x - std::sin(kYaw) * position.z;
+	const float yawZ = std::sin(kYaw) * position.x + std::cos(kYaw) * position.z;
+	const float pitchY = std::cos(kPitch) * position.y - std::sin(kPitch) * yawZ;
+	const float pitchZ = std::sin(kPitch) * position.y + std::cos(kPitch) * yawZ;
 	return {yawX, -pitchY, pitchZ};
 }
 
@@ -865,7 +867,7 @@ void BaseScene::DrawEditorInspector() {
 void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std::string& selectedComponentId) {
 #ifdef USE_IMGUI
 	if (Object3dComponent* object3dComponent = selectedObject->GetComponent<Object3dComponent>()) {
-		if (selectedComponentId == ComponentTypes::Object3d.id || object3dComponent->HasModel() || object3dComponent->HasSkeleton()) {
+		if (selectedComponentId == ComponentTypes::kObject3d.id || object3dComponent->HasModel() || object3dComponent->HasSkeleton()) {
 			ImGui::Separator();
 			const bool object3dHeaderOpen = ImGui::CollapsingHeader("3Dオブジェクト・モデル設定###Object3d / Model Settings", ImGuiTreeNodeFlags_DefaultOpen);
 			if (object3dHeaderOpen) {
@@ -957,7 +959,7 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 					ImGui::Text("選択できるテクスチャがありません。");
 				}
 
-				if (selectedComponentId == ComponentTypes::Object3d.id) {
+				if (selectedComponentId == ComponentTypes::kObject3d.id) {
 					bool isPointLight = object3dComponent->GetIsPointLightSet();
 					if (ImGui::Checkbox("点光源を使う", &isPointLight)) {
 						object3dComponent->IsPointLightSet(isPointLight);
@@ -1010,7 +1012,7 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 			}
 		}
 	}
-	if (SpriteComponent* spriteComponent = selectedObject->GetComponent<SpriteComponent>(); spriteComponent && selectedComponentId == ComponentTypes::Sprite.id) {
+	if (SpriteComponent* spriteComponent = selectedObject->GetComponent<SpriteComponent>(); spriteComponent && selectedComponentId == ComponentTypes::kSprite.id) {
 		ImGui::Separator();
 		ImGui::Text("スプライト");
 		const std::vector<std::string> textures = CollectResourceTexturePaths();
@@ -1095,7 +1097,7 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 			}
 		}
 	}
-	if (selectedObject->GetComponent<CameraComponent>() && selectedComponentId == ComponentTypes::Camera.id) {
+	if (selectedObject->GetComponent<CameraComponent>() && selectedComponentId == ComponentTypes::kCamera.id) {
 		DrawCameraInspector(selectedObject);
 	}
 	if (selectedObject->GetComponent<ParticleEmitterComponent>()) {
@@ -1107,5 +1109,7 @@ void BaseScene::DrawSelectedComponentInspector(Entity* selectedObject, const std
 	(void)selectedComponentId;
 #endif
 }
+
+} // namespace SVEngine
 
 

@@ -8,6 +8,8 @@
 #include <json.hpp>
 #pragma warning(pop)
 
+namespace SVEngine {
+
 /// <summary>シーンJSONの読み書きで呼び出し側が判定できるエラー種別です。</summary>
 enum class SceneSerializationError {
 	None,
@@ -38,3 +40,5 @@ public:
 		const std::filesystem::path& filePath,
 		const nlohmann::json& root);
 };
+
+} // namespace SVEngine

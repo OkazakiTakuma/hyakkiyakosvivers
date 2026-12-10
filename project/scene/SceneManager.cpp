@@ -32,6 +32,8 @@
 #include <unordered_set>
 #include <utility>
 
+using namespace SVEngine;
+
 namespace {
 const char* kSceneNames[] = {
     "TITLE",
@@ -547,15 +549,24 @@ void SceneManager::DrawDemoPlayGuide() {
 	}
 
 	const auto describeParticleLocation = [](const std::string& groupName) -> std::string {
-		if (groupName == "MagatamaGlow") return "飛んでいる勾玉の周囲（発光）";
-		if (groupName == "RuntimePlayerHitSpark") return "攻撃が敵に命中した位置";
-		if (groupName == "EnemyDeathBurst") return "敵・ボスを倒した位置";
-		if (groupName == "RuntimeDropSparkle") return "ドロップアイテムの周囲";
-		if (groupName == "RuntimeTornadoWispParticle") return "竜巻攻撃の軌道";
-		if (groupName == "RuntimeSelfDestructCore") return "自爆敵の中心（閃光）";
-		if (groupName == "RuntimeSelfDestructFlame") return "自爆敵の周囲（爆炎）";
-		if (groupName == "RuntimeSelfDestructSpark") return "自爆敵から外向き（火花）";
-		if (groupName == "RuntimeSelfDestructShockwave") return "自爆地点の地面（衝撃波）";
+		struct ParticleLocation {
+			const char* group;
+			const char* description;
+		};
+		static constexpr ParticleLocation kLocations[] = {
+			{"MagatamaGlow", "飛んでいる勾玉の周囲（発光）"},
+			{"RuntimePlayerHitSpark", "攻撃が敵に命中した位置"},
+			{"EnemyDeathBurst", "敵・ボスを倒した位置"},
+			{"RuntimeDropSparkle", "ドロップアイテムの周囲"},
+			{"RuntimeTornadoWispParticle", "竜巻攻撃の軌道"},
+			{"RuntimeSelfDestructCore", "自爆敵の中心（閃光）"},
+			{"RuntimeSelfDestructFlame", "自爆敵の周囲（爆炎）"},
+			{"RuntimeSelfDestructSpark", "自爆敵から外向き（火花）"},
+			{"RuntimeSelfDestructShockwave", "自爆地点の地面（衝撃波）"},
+		};
+		for (const auto& location : kLocations) {
+			if (groupName == location.group) return location.description;
+		}
 		if (groupName.rfind("GlowBillboard_", 0) == 0) return "発光オブジェクトの位置";
 		return groupName;
 	};
@@ -578,18 +589,18 @@ void SceneManager::DrawDemoPlayGuide() {
 		guideText += gameplay->GetDemoParticleCue();
 	}
 
-	constexpr float particlePanelX = 20.0f;
-	constexpr float particlePanelY = 70.0f;
-	constexpr float particlePanelWidth = 520.0f;
+	constexpr float kParticlePanelX = 20.0f;
+	constexpr float kParticlePanelY = 70.0f;
+	constexpr float kParticlePanelWidth = 520.0f;
 	const float particlePanelHeight = 76.0f + static_cast<float>((std::min)(activeGroups.size(), size_t{5})) * 25.0f;
 	SceneUiUtility::DrawColorSprite(
-		demoParticleGuideBackgroundSprite_.get(), particlePanelX, particlePanelY,
-		particlePanelWidth, particlePanelHeight, {0.015f, 0.035f, 0.075f, 0.88f});
+		demoParticleGuideBackgroundSprite_.get(), kParticlePanelX, kParticlePanelY,
+		kParticlePanelWidth, particlePanelHeight, {0.015f, 0.035f, 0.075f, 0.88f});
 	TextComponent* guideTextComponent = demoParticleGuideTextObject_->GetComponent<TextComponent>();
 	guideTextComponent->SetText(guideText);
-	guideTextComponent->SetLayoutBounds(particlePanelWidth - 32.0f, particlePanelHeight - 24.0f);
+	guideTextComponent->SetLayoutBounds(kParticlePanelWidth - 32.0f, particlePanelHeight - 24.0f);
 	demoParticleGuideTextObject_->GetTransform().translate = {
-		particlePanelX + 16.0f, particlePanelY + 12.0f, 0.0f};
+		kParticlePanelX + 16.0f, kParticlePanelY + 12.0f, 0.0f};
 	demoParticleGuideTextObject_->Draw2D();
 }
 
@@ -898,18 +909,18 @@ void SceneManager::RefreshGameplayStagePatterns() {
 			continue;
 		}
 		const std::string fileName = StringUtility::PathToUtf8(iterator->path().filename());
-		constexpr const char* prefix = "GAMEPLAY_";
-		constexpr const char* suffix = "_objects.json";
-		if (fileName == "GAMEPLAY_objects.json" || fileName.size() <= std::strlen(prefix) + std::strlen(suffix)) {
+		constexpr const char* kGameplayFilePrefix = "GAMEPLAY_";
+		constexpr const char* kGameplayFileSuffix = "_objects.json";
+		if (fileName == "GAMEPLAY_objects.json" || fileName.size() <= std::strlen(kGameplayFilePrefix) + std::strlen(kGameplayFileSuffix)) {
 			continue;
 		}
-		if (fileName.compare(0, std::strlen(prefix), prefix) != 0 ||
-		    fileName.compare(fileName.size() - std::strlen(suffix), std::strlen(suffix), suffix) != 0) {
+		if (fileName.compare(0, std::strlen(kGameplayFilePrefix), kGameplayFilePrefix) != 0 ||
+		    fileName.compare(fileName.size() - std::strlen(kGameplayFileSuffix), std::strlen(kGameplayFileSuffix), kGameplayFileSuffix) != 0) {
 			continue;
 		}
 		const std::string stageId = fileName.substr(
-		    std::strlen(prefix),
-		    fileName.size() - std::strlen(prefix) - std::strlen(suffix));
+		    std::strlen(kGameplayFilePrefix),
+		    fileName.size() - std::strlen(kGameplayFilePrefix) - std::strlen(kGameplayFileSuffix));
 		if (IsValidGameplayStageId(stageId)) {
 			gameplayStageIds_.push_back(stageId);
 		}
@@ -934,9 +945,18 @@ void SceneManager::SetSelectedGameplayStageId(const std::string& stageId) {
 
 std::string SceneManager::GetGameplayStageDisplayName(const std::string& stageId) const {
 	// 配置ファイルやセーブデータでは内部IDを維持し、画面表示だけを日本語名へ置き換える。
-	if (stageId == "default") return "平原";
-	if (stageId == "stage2") return "里";
-	if (stageId == "stage3") return "幽玄屋敷";
+	struct StageName {
+		const char* id;
+		const char* displayName;
+	};
+	static constexpr StageName kStageNames[] = {
+		{"default", "平原"},
+		{"stage2", "里"},
+		{"stage3", "幽玄屋敷"},
+	};
+	for (const auto& stage : kStageNames) {
+		if (stageId == stage.id) return stage.displayName;
+	}
 	return stageId;
 }
 

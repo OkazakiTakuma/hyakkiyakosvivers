@@ -6,6 +6,8 @@
 #include "Matrix.h"
 #include <algorithm>
 
+namespace SVEngine {
+
 class OBBColliderComponent : public EntityComponent {
 public:
 	/// <summary>
@@ -130,3 +132,5 @@ private:
 	// 現在フレームで他コライダーと衝突しているかを保持します。
 	bool isColliding_ = false;
 };
+
+} // namespace SVEngine

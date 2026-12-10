@@ -17,8 +17,11 @@
 #include <string>
 #include <vector>
 #include <wrl/client.h>
+#include <wrl/implements.h>
 
 #pragma comment(lib, "dwrite.lib")
+
+namespace SVEngine {
 
 /// <summary>DirectWriteで文字列をRGBAテクスチャへ変換し、Spriteとして2D描画します。</summary>
 class TextComponent : public EntityComponent {
@@ -86,27 +89,24 @@ public:
 	Anchor GetAnchor() const { return anchor_; }
 
 	static Vector2 AnchorToRate(Anchor anchor) {
-		switch (anchor) {
-		case Anchor::TopCenter:
-			return {0.5f, 0.0f};
-		case Anchor::TopRight:
-			return {1.0f, 0.0f};
-		case Anchor::CenterLeft:
-			return {0.0f, 0.5f};
-		case Anchor::Center:
-			return {0.5f, 0.5f};
-		case Anchor::CenterRight:
-			return {1.0f, 0.5f};
-		case Anchor::BottomLeft:
-			return {0.0f, 1.0f};
-		case Anchor::BottomCenter:
-			return {0.5f, 1.0f};
-		case Anchor::BottomRight:
-			return {1.0f, 1.0f};
-		case Anchor::TopLeft:
-		default:
-			return {0.0f, 0.0f};
+		struct Entry {
+			Anchor type;
+			Vector2 value;
+		};
+		static constexpr Entry kValues[] = {
+			{Anchor::TopCenter, {0.5f, 0.0f}},
+			{Anchor::TopRight, {1.0f, 0.0f}},
+			{Anchor::CenterLeft, {0.0f, 0.5f}},
+			{Anchor::Center, {0.5f, 0.5f}},
+			{Anchor::CenterRight, {1.0f, 0.5f}},
+			{Anchor::BottomLeft, {0.0f, 1.0f}},
+			{Anchor::BottomCenter, {0.5f, 1.0f}},
+			{Anchor::BottomRight, {1.0f, 1.0f}},
+		};
+		for (const auto& entry : kValues) {
+			if (entry.type == anchor) return entry.value;
 		}
+		return Vector2{0.0f, 0.0f};
 	}
 	void Finalize() override {
 		// Spriteを先に破棄し、続いて所有ハンドルから文字テクスチャとSRVを返却する。
@@ -116,34 +116,14 @@ public:
 
 private:
 	/// <summary>DirectWriteの文字描画結果をBitmapRenderTargetへ渡すレンダラーです。</summary>
-	class BitmapTextRenderer final : public IDWriteTextRenderer {
+	class BitmapTextRenderer final : public Microsoft::WRL::RuntimeClass<
+	    Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+	    Microsoft::WRL::ChainInterfaces<IDWriteTextRenderer, IDWritePixelSnapping>> {
 	public:
 		// DirectWriteのレイアウト描画を、既存のSpriteへ渡せるビットマップへ変換する。
-		explicit BitmapTextRenderer(IDWriteBitmapRenderTarget* target, IDWriteRenderingParams* renderingParams) {
-			target_ = target;
-			renderingParams_ = renderingParams;
-		}
-		HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override {
-			if (!object) return E_POINTER;
-			*object = nullptr;
-			if (riid == __uuidof(IUnknown) || riid == __uuidof(IDWriteTextRenderer)) {
-				*object = static_cast<IDWriteTextRenderer*>(this);
-				AddRef();
-				return S_OK;
-			}
-			if (riid == __uuidof(IDWritePixelSnapping)) {
-				*object = static_cast<IDWritePixelSnapping*>(this);
-				AddRef();
-				return S_OK;
-			}
-			return E_NOINTERFACE;
-		}
-		ULONG STDMETHODCALLTYPE AddRef() override { return ++refCount_; }
-		ULONG STDMETHODCALLTYPE Release() override {
-			const ULONG value = --refCount_;
-			if (value == 0) delete this;
-			return value;
-		}
+		BitmapTextRenderer(IDWriteBitmapRenderTarget* target, IDWriteRenderingParams* renderingParams)
+			: target_(target), renderingParams_(renderingParams) {}
+
 		HRESULT STDMETHODCALLTYPE IsPixelSnappingDisabled(void*, BOOL* disabled) override {
 			if (!disabled) return E_POINTER;
 			*disabled = FALSE;
@@ -173,7 +153,6 @@ private:
 		HRESULT STDMETHODCALLTYPE DrawInlineObject(void*, FLOAT, FLOAT, IDWriteInlineObject*, BOOL, BOOL, IUnknown*) override { return S_OK; }
 
 	private:
-		std::atomic<ULONG> refCount_{1};
 		Microsoft::WRL::ComPtr<IDWriteBitmapRenderTarget> target_;
 		Microsoft::WRL::ComPtr<IDWriteRenderingParams> renderingParams_;
 	};
@@ -181,9 +160,9 @@ private:
 	static IDWriteFactory* GetDirectWriteFactory() {
 		// DirectWriteのファクトリは全TextComponentで共有し、毎回の生成コストを避ける。
 		static Microsoft::WRL::ComPtr<IDWriteFactory> factory;
-		static const HRESULT result = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+		static const HRESULT kFactoryResult = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
 			reinterpret_cast<IUnknown**>(factory.GetAddressOf()));
-		return SUCCEEDED(result) ? factory.Get() : nullptr;
+		return SUCCEEDED(kFactoryResult) ? factory.Get() : nullptr;
 	}
 
 	/// <summary>UTF-8文字列をWindows描画APIで使用するUTF-16へ変換します。</summary>
@@ -246,9 +225,9 @@ private:
 		// BitmapRenderTargetはDirectWriteで描画できるメモリDCを提供する。
 		HDC renderDc = renderTarget->GetMemoryDC();
 		PatBlt(renderDc, 0, 0, width, height, BLACKNESS);
-		BitmapTextRenderer* renderer = new BitmapTextRenderer(renderTarget.Get(), renderingParams.Get());
-		const HRESULT drawResult = layout->Draw(nullptr, renderer, 3.0f, 3.0f);
-		renderer->Release();
+		auto renderer = Microsoft::WRL::Make<BitmapTextRenderer>(renderTarget.Get(), renderingParams.Get());
+		if (!renderer) return;
+		const HRESULT drawResult = layout->Draw(nullptr, renderer.Get(), 3.0f, 3.0f);
 		if (FAILED(drawResult)) return;
 
 		// BitmapRenderTargetの内容を32bit DIBへコピーし、GPU転送用RGBAへ変換する。
@@ -315,3 +294,5 @@ private:
 	std::string runtimeTextureKey_;
 	static inline std::atomic<uint64_t> nextRuntimeTextureId_ = 0;
 };
+
+} // namespace SVEngine

@@ -11,6 +11,8 @@
 #include <vector>
 #include <Windows.h>
 
+using namespace SVEngine;
+
 namespace {
 // 文字列配列だけを集合へ取り込み、不正な要素は保存データへ混入させない。
 void ReadStringSet(

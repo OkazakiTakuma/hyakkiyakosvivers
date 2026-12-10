@@ -18,6 +18,11 @@
 struct ImGuiWindow;
 #else
 struct ImFont;
+#endif
+
+namespace SVEngine {
+
+#ifndef USE_IMGUI
 struct ImVec2 {
 	float x = 0.0f;
 	float y = 0.0f;
@@ -115,7 +120,7 @@ private:
 	ImGuiManager& operator=(const ImGuiManager&) = delete;
 
 private:
-	DirectXCommon* dxcommon = nullptr;
+	DirectXCommon* dxCommon_ = nullptr;
 	HWND gameWindowHandle_ = nullptr;
 	PerformanceMonitor performanceMonitor_;
 	DroppedAssetPayload droppedAssetPayload_;
@@ -155,3 +160,5 @@ private:
 	std::future<uint32_t> hotReloadScanFuture_;
 	bool hotReloadScanRunning_ = false;
 };
+
+} // namespace SVEngine

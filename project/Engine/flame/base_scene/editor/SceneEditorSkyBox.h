@@ -5,6 +5,8 @@
 #include <memory>
 #include <string>
 
+namespace SVEngine {
+
 /// <summary>シーンエディタ用SkyBoxのリソース、選択状態、編集UIを所有します。</summary>
 class SceneEditorSkyBox final {
 public:
@@ -31,3 +33,5 @@ private:
 	std::string textureFilePath_;
 	std::unique_ptr<SkyBox> skyBox_;
 };
+
+} // namespace SVEngine

@@ -15,6 +15,8 @@
 #endif
 #include "base_scene/details/BaseSceneEditorDetails.h"
 
+namespace SVEngine {
+
 void BaseScene::DrawParticleEmitterInspector(Entity* selectedObject) {
 #ifdef USE_IMGUI
 	if (!selectedObject) {
@@ -690,5 +692,7 @@ void SceneEditorSkyBox::DrawControls() {
 std::string BaseScene::MakeUniqueObjectName(const std::string& baseName) const {
 	return baseName + "_" + std::to_string(nextObjectId_);
 }
+
+} // namespace SVEngine
 
 

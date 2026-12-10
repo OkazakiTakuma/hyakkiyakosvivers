@@ -10,6 +10,8 @@
 #include <wrl.h>
 #include <map>
 
+namespace SVEngine {
+
 /// <summary>オブジェクト描画時にシェーダーへ渡す座標変換行列です。</summary>
 struct TransformationMatrix {
 	Matrix4x4 WVP;
@@ -27,7 +29,7 @@ enum BlendMode {
 	kBlendModeSubtract,
 	kBlendModeMultiply,
 	kBlendModeScreen,
-	kBlendCountblend,
+	kBlendModeCount,
 };
 /// <summary>静的・スキニングモデルで共用する頂点属性です。</summary>
 struct VertexData {
@@ -229,3 +231,5 @@ struct Skeleton
 	std::map<std::string, int32_t> jointMap;
 	std::vector<Joint> joints;
 };
+
+} // namespace SVEngine

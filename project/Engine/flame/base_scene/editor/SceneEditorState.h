@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <string>
 
+namespace SVEngine {
+
 /// <summary>エディタの選択対象と、エディタから指定されたアクティブカメラを管理します。</summary>
 class SceneEditorState final {
 public:
@@ -43,3 +45,5 @@ private:
 	int selectedObjectIndex_ = -1;
 	std::string activeCameraObjectName_;
 };
+
+} // namespace SVEngine

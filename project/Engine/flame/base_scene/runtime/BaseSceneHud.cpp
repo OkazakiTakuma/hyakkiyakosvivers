@@ -25,6 +25,8 @@
 #include "base_scene/details/BaseSceneRuntimeDetails.h"
 #include <algorithm>
 
+namespace SVEngine {
+
 PlayerComponent* BaseScene::FindActivePlayer() const {
 	for (const auto& object : sceneObjects_) {
 		PlayerComponent* candidate = object->GetComponent<PlayerComponent>();
@@ -490,7 +492,7 @@ void BaseScene::UpdateLevelUpSelection() {
 void BaseScene::UpdateBossRewardPresentation() {
 	if (gameplaySession_.GetMode() != GameplayMode::BossRewardPresentation) return;
 	// GameTimeは演出中停止しているため、UI専用の固定刻みで進行させる。
-	bossRewardPresentationTimer_ += 1.0f / 60.0f;
+	bossRewardPresentationTimer_ += 1.0f / GameTime::kReferenceFrameRate;
 	const float revealEnd = 1.35f + 0.20f * static_cast<float>(bossRewardResults_.size());
 	if (bossRewardPresentationTimer_ >= revealEnd) bossRewardPresentationReady_ = true;
 	if (!bossRewardPresentationReady_) return;
@@ -563,7 +565,8 @@ bool BaseScene::BuildLevelUpChoices(PlayerComponent* player) {
 		}
 		equippedAttacks.push_back(slot.attackName);
 		const int level = std::atoi(slot.attackLevel.c_str());
-		if (!PlayerAttackLevel::IsSuper(slot.attackLevel) && level >= 1 && level < 5) {
+		if (!PlayerAttackLevel::IsSuper(slot.attackLevel) &&
+		    level >= PlayerAttackLevel::kMinNormalLevel && level < PlayerAttackLevel::kMaxNormalLevel) {
 			const std::string targetLevel = std::to_string(level + 1);
 			const std::string fallback = "Attack level " + slot.attackLevel + " -> " + targetLevel;
 			const PlayerAttackStats attackStats = LoadPlayerAttackStats(slot.attackName);
@@ -596,7 +599,7 @@ bool BaseScene::BuildLevelUpChoices(PlayerComponent* player) {
 		}
 		equippedStatuses.push_back(slot.statusName);
 		const int level = std::atoi(slot.level.c_str());
-		if (level >= 1 && level < 5) {
+		if (level >= PlayerStatusItemStats::kFirstLevel && level < PlayerStatusItemStats::kMaxLevel) {
 			const std::string targetLevel = std::to_string(level + 1);
 			const std::string fallback = "Status level " + slot.level + " -> " + targetLevel;
 			const PlayerStatusItemStats statusStats = LoadPlayerStatusItemStats(slot.statusName);
@@ -732,6 +735,39 @@ void BaseScene::RerollLevelUpChoices() {
 	selectedLevelUpChoiceIndex_ = 0;
 }
 
+void BaseScene::UpgradeOwnedEquipment(PlayerStats& stats, const LevelUpChoice& choice, bool enableSlot) {
+	const auto nextLevel = [](const std::string& level, int maximumLevel) {
+		return std::to_string((std::min)(maximumLevel, std::atoi(level.c_str()) + 1));
+	};
+
+	switch (choice.type) {
+	case LevelUpChoiceType::AttackLevelUp:
+	case LevelUpChoiceType::AttackSuper: {
+		auto& slot = stats.attackSlots[choice.slotIndex];
+		if (enableSlot) slot.enabled = true;
+		slot.attackLevel = choice.type == LevelUpChoiceType::AttackSuper
+		    ? std::string(PlayerAttackLevel::kSuper)
+		    : nextLevel(slot.attackLevel, PlayerAttackLevel::kMaxNormalLevel);
+		break;
+	}
+	case LevelUpChoiceType::StatusLevelUp: {
+		auto& slot = stats.statusSlots[choice.slotIndex];
+		if (enableSlot) slot.enabled = true;
+		slot.level = nextLevel(slot.level, PlayerStatusItemStats::kMaxLevel);
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+void BaseScene::ApplyEquipmentStats(PlayerComponent& player, const PlayerStats& stats) {
+	player.ApplyStats(stats, ApplyPlayerStatusItems(stats, LoadPlayerStatusItemDefinitions()));
+	if (Entity* owner = player.GetOwner()) {
+		ApplyPlayerAttackSlots(owner->GetComponent<PlayerAttackComponent>(), stats, LoadPlayerAttackDefinitions());
+	}
+}
+
 void BaseScene::ApplyLevelUpChoice(int choiceIndex) {
 	if (!levelUpPlayer_ || choiceIndex < 0 || choiceIndex >= static_cast<int>(levelUpChoices_.size())) return;
 	AudioManager::GetInstance().PlayEvent(SoundEvent::UiDecide);
@@ -740,19 +776,12 @@ void BaseScene::ApplyLevelUpChoice(int choiceIndex) {
 	PlayerStats stats = levelUpPlayer_->GetBaseStats();
 	switch (choice.type) {
 	case LevelUpChoiceType::AttackLevelUp:
-		stats.attackSlots[choice.slotIndex].enabled = true;
-		stats.attackSlots[choice.slotIndex].attackLevel = std::to_string((std::min)(5, std::atoi(stats.attackSlots[choice.slotIndex].attackLevel.c_str()) + 1));
-		break;
 	case LevelUpChoiceType::AttackSuper:
-		stats.attackSlots[choice.slotIndex].enabled = true;
-		stats.attackSlots[choice.slotIndex].attackLevel = "super";
+	case LevelUpChoiceType::StatusLevelUp:
+		UpgradeOwnedEquipment(stats, choice, true);
 		break;
 	case LevelUpChoiceType::NewAttack:
 		stats.attackSlots[choice.slotIndex] = {true, choice.name, "1"};
-		break;
-	case LevelUpChoiceType::StatusLevelUp:
-		stats.statusSlots[choice.slotIndex].enabled = true;
-		stats.statusSlots[choice.slotIndex].level = std::to_string((std::min)(5, std::atoi(stats.statusSlots[choice.slotIndex].level.c_str()) + 1));
 		break;
 	case LevelUpChoiceType::NewStatus:
 		stats.statusSlots[choice.slotIndex] = {true, choice.name, "1"};
@@ -761,15 +790,7 @@ void BaseScene::ApplyLevelUpChoice(int choiceIndex) {
 		break;
 	}
 	if (choice.type != LevelUpChoiceType::Decline) {
-		levelUpPlayer_->ApplyStats(
-			stats,
-			ApplyPlayerStatusItems(stats, LoadPlayerStatusItemDefinitions()));
-		if (Entity* owner = levelUpPlayer_->GetOwner()) {
-			ApplyPlayerAttackSlots(
-				owner->GetComponent<PlayerAttackComponent>(),
-				stats,
-				LoadPlayerAttackDefinitions());
-		}
+		ApplyEquipmentStats(*levelUpPlayer_, stats);
 	}
 	levelUpChoices_.clear();
 	if (wasBossAcquisitionOffer) {
@@ -823,6 +844,21 @@ void BaseScene::EnsureLevelUpSelectionSprites() {
 	}
 }
 
+namespace {
+
+// HUDのスプライトが保持している回転とアンカーを引き継いで描画する。
+void DrawHudSprite(Sprite* sprite, float x, float y, float width, float height, const Vector4& color) {
+	EulerTransform transform = sprite->GetTransform();
+	transform.translate = {x, y, 0.0f};
+	sprite->SetTransform(transform);
+	sprite->SetSize({width, height});
+	sprite->SetColor(color);
+	sprite->Update();
+	sprite->Draw();
+}
+
+} // namespace
+
 void BaseScene::DrawLevelUpSelection2D() {
 	if (!IsLevelUpSelectionActive() || levelUpChoices_.empty()) return;
 	EnsureLevelUpSelectionSprites();
@@ -840,54 +876,51 @@ void BaseScene::DrawLevelUpSelection2D() {
 	const float cardHeight = panelHeight - 158.0f;
 	const float cardY = panelY + 102.0f;
 
-	auto drawSprite = [](Sprite* sprite, float x, float y, float width, float height, const Vector4& color) {
-		EulerTransform transform = sprite->GetTransform();
-		transform.translate = {x, y, 0.0f};
-		sprite->SetTransform(transform);
-		sprite->SetSize({width, height});
-		sprite->SetColor(color);
-		sprite->Update();
-		sprite->Draw();
-	};
-	auto drawSpriteContained = [&drawSprite](Sprite* sprite, float x, float y, float width, float height,
+	auto drawSpriteContained = [](Sprite* sprite, float x, float y, float width, float height,
 	                                      const Vector4& color) {
 		const Vector2 textureSize = sprite->GetTextureSize();
 		if (textureSize.x <= 0.0f || textureSize.y <= 0.0f) return;
 		const float scale = (std::min)(width / textureSize.x, height / textureSize.y);
 		const float drawWidth = textureSize.x * scale;
 		const float drawHeight = textureSize.y * scale;
-		drawSprite(sprite, x + (width - drawWidth) * 0.5f, y + (height - drawHeight) * 0.5f,
+		DrawHudSprite(sprite, x + (width - drawWidth) * 0.5f, y + (height - drawHeight) * 0.5f,
 		           drawWidth, drawHeight, color);
 	};
 	auto choiceAccentColor = [](LevelUpChoiceType type) {
-		switch (type) {
-		case LevelUpChoiceType::AttackSuper: return Vector4{0.78f, 0.47f, 0.08f, 1.0f};
-		case LevelUpChoiceType::NewAttack: return Vector4{0.63f, 0.10f, 0.055f, 1.0f};
-		case LevelUpChoiceType::StatusLevelUp: return Vector4{0.18f, 0.42f, 0.22f, 1.0f};
-		case LevelUpChoiceType::NewStatus: return Vector4{0.12f, 0.38f, 0.42f, 1.0f};
-		case LevelUpChoiceType::Decline: return Vector4{0.28f, 0.27f, 0.25f, 1.0f};
-		case LevelUpChoiceType::AttackLevelUp:
-		default: return Vector4{0.32f, 0.20f, 0.46f, 1.0f};
+		struct Entry {
+			LevelUpChoiceType type;
+			Vector4 value;
+		};
+		static const Entry kValues[] = {
+			{LevelUpChoiceType::AttackSuper, {0.78f, 0.47f, 0.08f, 1.0f}},
+			{LevelUpChoiceType::NewAttack, {0.63f, 0.10f, 0.055f, 1.0f}},
+			{LevelUpChoiceType::StatusLevelUp, {0.18f, 0.42f, 0.22f, 1.0f}},
+			{LevelUpChoiceType::NewStatus, {0.12f, 0.38f, 0.42f, 1.0f}},
+			{LevelUpChoiceType::Decline, {0.28f, 0.27f, 0.25f, 1.0f}},
+		};
+		for (const auto& entry : kValues) {
+			if (entry.type == type) return entry.value;
 		}
+		return Vector4{0.32f, 0.20f, 0.46f, 1.0f};
 	};
 
 	SpriteCommon::GetInstance()->SetDraw(kBlendModeNormal);
-	drawSprite(levelUpOverlaySprite_.get(), 0.0f, 0.0f, screenWidth, screenHeight, {0.025f, 0.008f, 0.030f, 0.76f});
+	DrawHudSprite(levelUpOverlaySprite_.get(), 0.0f, 0.0f, screenWidth, screenHeight, {0.025f, 0.008f, 0.030f, 0.76f});
 	// 墨色の祭壇へ朱と金の細線を重ね、戦闘中の選択を「神授の儀式」として見せる。
-	drawSprite(levelUpPanelSprite_.get(), panelX, panelY, panelWidth, panelHeight, {0.055f, 0.040f, 0.050f, 0.985f});
-	drawSprite(levelUpPanelAccentSprites_[0].get(), panelX, panelY, panelWidth, 5.0f, {0.67f, 0.085f, 0.045f, 1.0f});
-	drawSprite(levelUpPanelAccentSprites_[1].get(), panelX + 18.0f, panelY + 9.0f, panelWidth - 36.0f, 2.0f, {0.86f, 0.65f, 0.27f, 0.92f});
+	DrawHudSprite(levelUpPanelSprite_.get(), panelX, panelY, panelWidth, panelHeight, {0.055f, 0.040f, 0.050f, 0.985f});
+	DrawHudSprite(levelUpPanelAccentSprites_[0].get(), panelX, panelY, panelWidth, 5.0f, {0.67f, 0.085f, 0.045f, 1.0f});
+	DrawHudSprite(levelUpPanelAccentSprites_[1].get(), panelX + 18.0f, panelY + 9.0f, panelWidth - 36.0f, 2.0f, {0.86f, 0.65f, 0.27f, 0.92f});
 	for (int index = 0; index < static_cast<int>(levelUpChoices_.size()) && index < 3; ++index) {
 		const float cardX = panelX + 32.0f + static_cast<float>(index) * (cardWidth + gap);
 		const bool selected = index == selectedLevelUpChoiceIndex_;
 		const Vector4 accent = choiceAccentColor(levelUpChoices_[index].type);
-		drawSprite(levelUpChoiceBorderSprites_[index].get(), cardX - 5.0f, cardY - 5.0f, cardWidth + 10.0f, cardHeight + 10.0f,
+		DrawHudSprite(levelUpChoiceBorderSprites_[index].get(), cardX - 5.0f, cardY - 5.0f, cardWidth + 10.0f, cardHeight + 10.0f,
 			selected ? Vector4{0.96f, 0.69f, 0.20f, 1.0f} : Vector4{0.30f, 0.20f, 0.16f, 1.0f});
 		// 各候補は生成した和紙の御札。未選択時だけ少し落とし、紙の質感と朱模様を保つ。
-		drawSprite(levelUpChoiceSprites_[index].get(), cardX, cardY, cardWidth, cardHeight,
+		DrawHudSprite(levelUpChoiceSprites_[index].get(), cardX, cardY, cardWidth, cardHeight,
 			selected ? Vector4{1.0f, 1.0f, 1.0f, 1.0f} : Vector4{0.78f, 0.78f, 0.75f, 0.98f});
 		// 種別色は御札の下端へ細く置き、生成素材の上部意匠やアイコンを隠さない。
-		drawSprite(levelUpChoiceAccentSprites_[index].get(), cardX + 22.0f, cardY + cardHeight - 8.0f,
+		DrawHudSprite(levelUpChoiceAccentSprites_[index].get(), cardX + 22.0f, cardY + cardHeight - 8.0f,
 			cardWidth - 44.0f, selected ? 5.0f : 3.0f, accent);
 		const std::string& textureFilePath = levelUpChoices_[index].textureFilePath;
 		const bool hasTexture = !textureFilePath.empty() && std::filesystem::exists(StringUtility::Utf8ToPath(textureFilePath));
@@ -974,7 +1007,7 @@ void BaseScene::EnsureBossRewardPresentationSprites() {
 	bossRewardChestFrontSprite_ = createSprite();
 	bossRewardChestLidSprite_ = createSprite();
 	for (auto& sprite : bossRewardBurstSprites_) sprite = createSprite();
-	for (int index = 0; index < 5; ++index) {
+	for (size_t index = 0; index < bossRewardIconSprites_.size(); ++index) {
 		bossRewardIconBackSprites_[index] = createSprite();
 		bossRewardIconSprites_[index] = createSprite();
 	}
@@ -999,33 +1032,26 @@ void BaseScene::DrawBossRewardPresentation2D() {
 	const float screenWidth = static_cast<float>(dxCommon->GetRenderWidth());
 	const float screenHeight = static_cast<float>(dxCommon->GetRenderHeight());
 	const int rewardCount = static_cast<int>(bossRewardResults_.size());
-	const float rarity = rewardCount >= 5 ? 1.0f : (rewardCount >= 3 ? 0.65f : 0.35f);
+	const bool isQuintupleReward = rewardCount >= BossRewardSettings::kQuintupleRewardCount;
+	const bool isTripleReward = rewardCount >= BossRewardSettings::kTripleRewardCount;
+	const float rarity = isQuintupleReward ? 1.0f : (isTripleReward ? 0.65f : 0.35f);
 	const float pulse = 0.5f + 0.5f * std::sin(bossRewardPresentationTimer_ * (5.0f + rarity * 5.0f));
 
-	auto drawSprite = [](Sprite* sprite, float x, float y, float width, float height, const Vector4& color) {
-		EulerTransform transform = sprite->GetTransform();
-		transform.translate = {x, y, 0.0f};
-		sprite->SetTransform(transform);
-		sprite->SetSize({width, height});
-		sprite->SetColor(color);
-		sprite->Update();
-		sprite->Draw();
-	};
 
 	SpriteCommon::GetInstance()->SetDraw(kBlendModeNormal);
-	drawSprite(bossRewardOverlaySprite_.get(), 0.0f, 0.0f, screenWidth, screenHeight,
+	DrawHudSprite(bossRewardOverlaySprite_.get(), 0.0f, 0.0f, screenWidth, screenHeight,
 		{0.01f, 0.005f, 0.025f, 0.88f});
 	const float lidProgress = (std::clamp)((bossRewardPresentationTimer_ - 0.48f) / 0.42f, 0.0f, 1.0f);
 	const float openingFlash = 1.0f - (std::clamp)((bossRewardPresentationTimer_ - 0.78f) / 0.38f, 0.0f, 1.0f);
 	const float flashAlpha = bossRewardPresentationReady_
 		? 0.05f + 0.07f * pulse
 		: openingFlash * lidProgress * (0.34f + rarity * 0.38f);
-	drawSprite(bossRewardFlashSprite_.get(), 0.0f, 0.0f, screenWidth, screenHeight,
+	DrawHudSprite(bossRewardFlashSprite_.get(), 0.0f, 0.0f, screenWidth, screenHeight,
 		{1.0f, 0.72f, 0.12f, flashAlpha});
 
 	TextComponent* title = bossRewardTitleTextObject_->GetComponent<TextComponent>();
-	title->SetText(rewardCount >= 5 ? "LEGENDARY BOSS REWARD!" :
-		(rewardCount >= 3 ? "GREAT BOSS REWARD!" : "BOSS REWARD!"));
+	title->SetText(isQuintupleReward ? "LEGENDARY BOSS REWARD!" :
+		(isTripleReward ? "GREAT BOSS REWARD!" : "BOSS REWARD!"));
 	title->SetColor({1.0f, 0.82f + 0.12f * pulse, 0.22f, 1.0f});
 	bossRewardTitleTextObject_->GetTransform().translate = {screenWidth * 0.5f, screenHeight * 0.20f, 0.0f};
 	bossRewardTitleTextObject_->Draw2D();
@@ -1041,9 +1067,9 @@ void BaseScene::DrawBossRewardPresentation2D() {
 	const float chestHeight = 118.0f * chestBounce;
 	const Vector4 chestDark{0.30f, 0.10f, 0.015f, chestAppear};
 	const Vector4 chestGold{0.92f, 0.50f + 0.18f * pulse, 0.045f, chestAppear};
-	drawSprite(bossRewardChestBackSprite_.get(), chestCenterX - chestWidth * 0.48f,
+	DrawHudSprite(bossRewardChestBackSprite_.get(), chestCenterX - chestWidth * 0.48f,
 		chestCenterY - chestHeight * 0.40f, chestWidth * 0.96f, chestHeight * 0.65f, chestDark);
-	drawSprite(bossRewardChestFrontSprite_.get(), chestCenterX - chestWidth * 0.5f,
+	DrawHudSprite(bossRewardChestFrontSprite_.get(), chestCenterX - chestWidth * 0.5f,
 		chestCenterY - chestHeight * 0.02f, chestWidth, chestHeight * 0.58f, chestGold);
 	{
 		Sprite* lid = bossRewardChestLidSprite_.get();
@@ -1062,7 +1088,10 @@ void BaseScene::DrawBossRewardPresentation2D() {
 	}
 
 	// ふたが開いた瞬間、報酬数に応じた本数の光片を箱から放射する。
-	const int burstCount = rewardCount >= 5 ? 16 : (rewardCount >= 3 ? 12 : 8);
+	constexpr int kSingleRewardBurstCount = 8;
+	constexpr int kTripleRewardBurstCount = 12;
+	const int burstCount = isQuintupleReward ? static_cast<int>(bossRewardBurstSprites_.size())
+	    : (isTripleReward ? kTripleRewardBurstCount : kSingleRewardBurstCount);
 	const float burstProgress = (std::clamp)((bossRewardPresentationTimer_ - 0.72f) / 0.72f, 0.0f, 1.0f);
 	for (int index = 0; index < burstCount; ++index) {
 		const float angle = -2.85f + 2.56f * static_cast<float>(index) / static_cast<float>((std::max)(1, burstCount - 1));
@@ -1070,16 +1099,21 @@ void BaseScene::DrawBossRewardPresentation2D() {
 		const float x = chestCenterX + std::cos(angle) * distance;
 		const float y = chestCenterY + std::sin(angle) * distance;
 		const float alpha = lidProgress * (1.0f - burstProgress);
-		drawSprite(bossRewardBurstSprites_[index].get(), x - 5.0f, y - 16.0f,
+		DrawHudSprite(bossRewardBurstSprites_[index].get(), x - 5.0f, y - 16.0f,
 			10.0f + rarity * 5.0f, 32.0f + rarity * 25.0f,
 			{1.0f, 0.72f + 0.22f * pulse, 0.12f, alpha});
 	}
 
-	const float iconSize = rewardCount >= 5 ? 130.0f : 150.0f;
-	const float gap = rewardCount >= 5 ? 24.0f : 34.0f;
+	constexpr float kQuintupleIconSize = 130.0f;
+	constexpr float kStandardIconSize = 150.0f;
+	constexpr float kQuintupleIconGap = 24.0f;
+	constexpr float kStandardIconGap = 34.0f;
+	const float iconSize = isQuintupleReward ? kQuintupleIconSize : kStandardIconSize;
+	const float gap = isQuintupleReward ? kQuintupleIconGap : kStandardIconGap;
 	const float totalWidth = rewardCount > 0 ? iconSize * rewardCount + gap * (rewardCount - 1) : 0.0f;
 	const float startX = (screenWidth - totalWidth) * 0.5f;
-	for (int index = 0; index < rewardCount && index < 5; ++index) {
+	const int visibleRewardCount = (std::min)(rewardCount, static_cast<int>(bossRewardIconSprites_.size()));
+	for (int index = 0; index < visibleRewardCount; ++index) {
 		const float revealTime = 0.88f + 0.20f * static_cast<float>(index);
 		if (bossRewardPresentationTimer_ < revealTime) continue;
 		const float revealProgress = (std::clamp)((bossRewardPresentationTimer_ - revealTime) / 0.52f, 0.0f, 1.0f);
@@ -1091,14 +1125,14 @@ void BaseScene::DrawBossRewardPresentation2D() {
 		const float centerX = chestCenterX + (destinationX - chestCenterX) * easedProgress;
 		const float centerY = chestCenterY + (destinationY - chestCenterY) * easedProgress
 			- std::sin(revealProgress * MathConstants::kPi) * (95.0f + rarity * 55.0f);
-		drawSprite(bossRewardIconBackSprites_[index].get(), centerX - size * 0.5f - 8.0f,
+		DrawHudSprite(bossRewardIconBackSprites_[index].get(), centerX - size * 0.5f - 8.0f,
 			centerY - size * 0.5f - 8.0f, size + 16.0f, size + 16.0f,
 			{1.0f, 0.55f + 0.30f * pulse, 0.04f, (std::min)(1.0f, revealProgress * 2.0f)});
 		const std::string& texture = bossRewardResults_[index].textureFilePath;
 		if (!texture.empty() && std::filesystem::exists(StringUtility::Utf8ToPath(texture))) {
 			Sprite* icon = bossRewardIconSprites_[index].get();
 			if (icon->GetTextureFilePath() != texture) icon->SetTexture(texture);
-			drawSprite(icon, centerX - size * 0.5f, centerY - size * 0.5f, size, size,
+			DrawHudSprite(icon, centerX - size * 0.5f, centerY - size * 0.5f, size, size,
 				{1.0f, 1.0f, 1.0f, (std::min)(1.0f, revealProgress * 2.0f)});
 		}
 	}
@@ -1115,5 +1149,7 @@ void BaseScene::DrawBossRewardPresentation2D() {
 	bossRewardInstructionTextObject_->GetTransform().translate = {screenWidth * 0.5f, screenHeight * 0.84f, 0.0f};
 	bossRewardInstructionTextObject_->Draw2D();
 }
+
+} // namespace SVEngine
 
 

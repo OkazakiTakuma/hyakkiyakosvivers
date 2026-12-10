@@ -7,6 +7,8 @@
 #include <json.hpp>
 #pragma warning(pop)
 
+namespace SVEngine {
+
 class ParticleManager;
 
 class ParticleEmitter {
@@ -95,3 +97,5 @@ private:
 	std::vector<LightningLine> lightningLines_;
 	ParticleEmitParam emitParam_;
 };
+
+} // namespace SVEngine

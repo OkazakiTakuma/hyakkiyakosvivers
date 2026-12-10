@@ -5,6 +5,24 @@ Texture2D<float4> gFogNoiseTexture : register(t1);
 SamplerState gDepthSampler : register(s0);
 SamplerState gFogSampler : register(s1);
 
+static const float kDepthEpsilon = 0.0001f;
+static const float kLowLayerFadeBelow = 0.20f;
+static const float kLowLayerFadeAbove = 0.42f;
+static const float kVerticalWindRate = 0.27f;
+static const float kBroadNoiseScale = 0.22f;
+static const float kDetailNoiseScale = 0.53f;
+static const float kDetailWindRate = 0.65f;
+static const float2 kDetailNoiseOffset = float2(0.37f, 0.61f);
+static const float kDetailNoiseWeight = 0.28f;
+static const float2 kParticleDetailThresholds = float2(0.48f, 0.82f);
+static const float2 kParticleBroadThresholds = float2(0.35f, 0.72f);
+static const float kParticleBroadBase = 0.55f;
+static const float kParticleBroadVariation = 0.45f;
+static const float kParticleNearDensity = 0.22f;
+static const float kParticleDistanceDensity = 0.38f;
+static const float kDistanceFogWeight = 0.58f;
+static const float kLowLayerWeight = 0.52f;
+
 cbuffer ColorInfo : register(b0)
 {
     float4 tintColor;
@@ -61,22 +79,23 @@ cbuffer ColorInfo : register(b0)
 float main(VertexShaderOutput input) : SV_TARGET
 {
     const float deviceDepth = gDepthTexture.Sample(gDepthSampler, input.uv);
-    const float nearClip = max(cameraNearFar.x, 0.0001f);
-    const float farClip = max(cameraNearFar.y, nearClip + 0.0001f);
+    const float nearClip = max(cameraNearFar.x, kDepthEpsilon);
+    const float farClip = max(cameraNearFar.y, nearClip + kDepthEpsilon);
     const float linearDepth = (nearClip * farClip) /
-        max(farClip - deviceDepth * (farClip - nearClip), 0.0001f);
+        max(farClip - deviceDepth * (farClip - nearClip), kDepthEpsilon);
     const float distanceFog = smoothstep(fogDistanceStart, fogDistanceEnd, linearDepth);
-    const float lowLayer = smoothstep(fogHeight - 0.20f, min(fogHeight + 0.42f, 1.0f), input.uv.y);
-    const float2 wind = float2(time * fogSpeed, time * fogSpeed * 0.27f);
+    const float lowLayer = smoothstep(
+        fogHeight - kLowLayerFadeBelow, min(fogHeight + kLowLayerFadeAbove, 1.0f), input.uv.y);
+    const float2 wind = float2(time * fogSpeed, time * fogSpeed * kVerticalWindRate);
     const float broadNoise = gFogNoiseTexture.Sample(
-        gFogSampler, input.uv * fogNoiseScale * 0.22f + wind).r;
+        gFogSampler, input.uv * fogNoiseScale * kBroadNoiseScale + wind).r;
     float detailNoise = broadNoise;
     if (fogHighQuality != 0)
     {
         detailNoise = gFogNoiseTexture.Sample(
-            gFogSampler, input.uv * fogNoiseScale * 0.53f - wind * 0.65f + float2(0.37f, 0.61f)).r;
+            gFogSampler, input.uv * fogNoiseScale * kDetailNoiseScale - wind * kDetailWindRate + kDetailNoiseOffset).r;
     }
-    const float detailWeight = fogHighQuality != 0 ? 0.28f : 0.0f;
+    const float detailWeight = fogHighQuality != 0 ? kDetailNoiseWeight : 0.0f;
     const float shapedNoise = saturate(
         broadNoise * (1.0f - detailWeight) + detailNoise * detailWeight);
     const float densityVariation = lerp(
@@ -84,11 +103,12 @@ float main(VertexShaderOutput input) : SV_TARGET
     float particleFog = 0.0f;
     if (fogHighQuality != 0)
     {
-        const float particleShape = smoothstep(0.48f, 0.82f, detailNoise) *
-            (0.55f + 0.45f * smoothstep(0.35f, 0.72f, broadNoise));
+        const float particleShape = smoothstep(kParticleDetailThresholds.x, kParticleDetailThresholds.y, detailNoise) *
+            (kParticleBroadBase + kParticleBroadVariation *
+                smoothstep(kParticleBroadThresholds.x, kParticleBroadThresholds.y, broadNoise));
         particleFog = particleShape * lowLayer * fogParticleAmount *
-            (0.22f + distanceFog * 0.38f);
+            (kParticleNearDensity + distanceFog * kParticleDistanceDensity);
     }
     return saturate(
-        (distanceFog * 0.58f + lowLayer * 0.52f) * fogDensity * densityVariation + particleFog);
+        (distanceFog * kDistanceFogWeight + lowLayer * kLowLayerWeight) * fogDensity * densityVariation + particleFog);
 }

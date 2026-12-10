@@ -10,6 +10,8 @@
 #include <fstream>
 #include <utility>
 
+using namespace SVEngine;
+
 namespace {
 constexpr std::array kStageBosses{"Stage1Boss", "Stage2Boss", "Stage3Boss"};
 }

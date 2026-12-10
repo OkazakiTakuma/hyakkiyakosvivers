@@ -1,4 +1,4 @@
-static const float PI = 3.14159265f;
+static const float kPi = 3.14159265f;
 
 struct AtmosphereData
 {
@@ -25,7 +25,7 @@ struct PixelShaderInput
 // 微小な空気分子が作る広い散乱です。太陽の正面と反対側の両方へ緩やかに広がります。
 float RayleighPhase(float cosTheta)
 {
-    return (3.0f / (16.0f * PI)) * (1.0f + cosTheta * cosTheta);
+    return (3.0f / (16.0f * kPi)) * (1.0f + cosTheta * cosTheta);
 }
 
 // 埃や水滴が作る前方散乱です。gが1へ近いほど太陽周辺へ光が集中します。
@@ -33,7 +33,7 @@ float MiePhase(float cosTheta, float g)
 {
     const float g2 = g * g;
     const float denominator = max(1.0f + g2 - 2.0f * g * cosTheta, 0.0001f);
-    return (1.0f - g2) / (4.0f * PI * pow(denominator, 1.5f));
+    return (1.0f - g2) / (4.0f * kPi * pow(denominator, 1.5f));
 }
 
 float4 main(PixelShaderInput input) : SV_TARGET
@@ -49,8 +49,8 @@ float4 main(PixelShaderInput input) : SV_TARGET
     // 地平線より十分下では夕焼けを終え、夜空へ切り替えます。
     const float nightAmount = 1.0f - smoothstep(-0.24f, -0.04f, sunDirection.y);
     const float sunsetAmount = (1.0f - smoothstep(-0.08f, 0.25f, sunDirection.y)) * (1.0f - nightAmount);
-    const float3 sunsetRayleigh = float3(1.0f, 0.16f, 0.028f);
-    const float3 rayleighTint = lerp(gAtmosphere.rayleighColor, sunsetRayleigh, sunsetAmount);
+    const float3 kSunsetRayleigh = float3(1.0f, 0.16f, 0.028f);
+    const float3 rayleighTint = lerp(gAtmosphere.rayleighColor, kSunsetRayleigh, sunsetAmount);
 
     const float3 rayleigh = rayleighTint * RayleighPhase(cosTheta) *
         opticalDepth * gAtmosphere.rayleighStrength;

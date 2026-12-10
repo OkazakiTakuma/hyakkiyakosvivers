@@ -5,6 +5,8 @@
 #include <string>
 #include <wrl.h>
 
+namespace SVEngine {
+
 class SkyBox {
 public:
 	/// <summary>
@@ -31,17 +33,19 @@ private:
 	void CreateConstantBuffers();
 
 	SkyBoxCommon* common_ = nullptr;
-	std::string textureFilePath;
+	std::string textureFilePath_;
 
-	Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource;
-	D3D12_VERTEX_BUFFER_VIEW vertexBufferView{};
+	Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
+	D3D12_VERTEX_BUFFER_VIEW vertexBufferView_{};
 
-	Microsoft::WRL::ComPtr<ID3D12Resource> indexResource;
-	D3D12_INDEX_BUFFER_VIEW indexBufferView{};
+	Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_;
+	D3D12_INDEX_BUFFER_VIEW indexBufferView_{};
 
-	Microsoft::WRL::ComPtr<ID3D12Resource> materialResource;
-	Material* materialData = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12Resource> transformResource;
-	TransformationMatrix* transformData = nullptr;
-	Camera* camera = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12Resource> materialResource_;
+	Material* materialData_ = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12Resource> transformResource_;
+	TransformationMatrix* transformData_ = nullptr;
+	Camera* camera_ = nullptr;
 };
+
+} // namespace SVEngine

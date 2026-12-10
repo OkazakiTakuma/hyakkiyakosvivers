@@ -2,6 +2,8 @@
 #include "PipelineStateUtility.h"
 #include "SrvManager.h"
 
+namespace SVEngine {
+
 using namespace Logger;
 
 /// <summary>
@@ -27,8 +29,8 @@ void SpriteCommon::Initialize(DirectXCommon* dxCommon) {
 void SpriteCommon::SetDraw(uint32_t blendMode) {
 	// 3D描画が存在しないUI専用シーンでも、Spriteが参照するSRVヒープを必ず有効にする。
 	SrvManager::GetInstance()->PreDraw();
-	dxCommon_->GetCommandList()->SetPipelineState(graphicsPipelineStates[blendMode].Get());
-	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature.Get());
+	dxCommon_->GetCommandList()->SetPipelineState(graphicsPipelineStates_[blendMode].Get());
+	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature_.Get());
 	dxCommon_->GetCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
@@ -36,8 +38,8 @@ void SpriteCommon::SetDraw(uint32_t blendMode) {
 /// 確保したリソースを解放し、終了処理を行います。
 /// </summary>
 void SpriteCommon::Finalize() {
-	rootSignature.Reset();
-	for (auto& pso : graphicsPipelineStates) {
+	rootSignature_.Reset();
+	for (auto& pso : graphicsPipelineStates_) {
 		pso.Reset();
 	}
 	dxCommon_ = nullptr;
@@ -108,7 +110,7 @@ void SpriteCommon::CreateRootSignature() {
 	descriptionRootSignature.pStaticSamplers = staticSamplers;
 	descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
-	rootSignature = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
+	rootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
 }
 
 /// <summary>
@@ -144,12 +146,12 @@ void SpriteCommon::CreatePipelineState() {
 
 	const D3D12_DEPTH_STENCIL_DESC depthStencilDesc =
 	    PipelineStateUtility::MakeDepthStencilDesc(FALSE, D3D12_DEPTH_WRITE_MASK_ZERO);
-	for (int i = 0; i < kBlendCountblend; ++i) {
+	for (int i = 0; i < kBlendModeCount; ++i) {
 		const D3D12_BLEND_DESC blendDesc =
 			PipelineStateUtility::MakeBlendDesc(static_cast<BlendMode>(i));
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-		psoDesc.pRootSignature = rootSignature.Get();
+		psoDesc.pRootSignature = rootSignature_.Get();
 		psoDesc.InputLayout = inputLayoutDesc;
 		psoDesc.BlendState = blendDesc;
 		psoDesc.RasterizerState = rasterizerDesc;
@@ -163,8 +165,10 @@ void SpriteCommon::CreatePipelineState() {
 		psoDesc.SampleDesc.Count = 1;
 		psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 
-		hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&graphicsPipelineStates[i]));
+		hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&graphicsPipelineStates_[i]));
 		assert(SUCCEEDED(hr));
 
 	}
 }
+
+} // namespace SVEngine

@@ -2,6 +2,8 @@
 #include "PipelineStateUtility.h"
 #include <cassert>
 
+namespace SVEngine {
+
 /// <summary>
 /// 共有インスタンスを取得します。
 /// </summary>
@@ -25,8 +27,8 @@ void SkyBoxCommon::Initialize(DirectXCommon* dxCommon) {
 void SkyBoxCommon::SetDraw() {
 	auto commandList = dxCommon_->GetCommandList();
 
-	commandList->SetPipelineState(graphicsPipelineState.Get());
-	commandList->SetGraphicsRootSignature(rootSignature.Get());
+	commandList->SetPipelineState(graphicsPipelineState_.Get());
+	commandList->SetGraphicsRootSignature(rootSignature_.Get());
 	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
@@ -34,8 +36,8 @@ void SkyBoxCommon::SetDraw() {
 /// 確保したリソースを解放し、終了処理を行います。
 /// </summary>
 void SkyBoxCommon::Finalize() {
-	rootSignature.Reset();
-	graphicsPipelineState.Reset();
+	rootSignature_.Reset();
+	graphicsPipelineState_.Reset();
 }
 
 /// <summary>
@@ -80,7 +82,7 @@ void SkyBoxCommon::CreateRootSignature() {
 	rootSignatureDesc.pStaticSamplers = staticSamplers;
 	rootSignatureDesc.NumStaticSamplers = _countof(staticSamplers);
 
-	rootSignature = PipelineStateUtility::CreateRootSignature(
+	rootSignature_ = PipelineStateUtility::CreateRootSignature(
 	    dxCommon_->GetDevice().Get(), rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1_0);
 }
 
@@ -110,7 +112,7 @@ void SkyBoxCommon::CreatePipelineState() {
 	assert(pixelShaderBlob != nullptr);
 
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-	psoDesc.pRootSignature = rootSignature.Get();
+	psoDesc.pRootSignature = rootSignature_.Get();
 	psoDesc.InputLayout = inputLayoutDesc;
 	psoDesc.VS = {vertexShaderBlob->GetBufferPointer(), vertexShaderBlob->GetBufferSize()};
 	psoDesc.PS = {pixelShaderBlob->GetBufferPointer(), pixelShaderBlob->GetBufferSize()};
@@ -125,6 +127,8 @@ void SkyBoxCommon::CreatePipelineState() {
 	psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 	psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 
-	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&graphicsPipelineState));
+	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&graphicsPipelineState_));
 	assert(SUCCEEDED(hr));
 }
+
+} // namespace SVEngine

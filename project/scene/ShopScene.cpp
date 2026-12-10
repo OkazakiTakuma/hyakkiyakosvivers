@@ -12,7 +12,13 @@
 #include <sstream>
 #include <Xinput.h>
 
+using namespace SVEngine;
+
 namespace {
+using ShopCatalog::kCharacterUpgradeCount;
+using ShopCatalog::kDivineBlessingCount;
+using ShopCatalog::kUpgradeCount;
+
 enum class ShopUpgradeEffect {
 	BaseHealth,
 	AttackPercent,
@@ -45,7 +51,7 @@ float SmoothStep(float start, float end, float value) {
 	return rate * rate * (3.0f - 2.0f * rate);
 }
 
-constexpr std::array<const char*, 8> kUpgradeDescriptions = {{
+constexpr std::array<const char*, kUpgradeCount> kUpgradeDescriptions = {{
 	"祈祷により最大HPを10上昇させます。\n打たれ強さを高めたい時におすすめです。",
 	"祈祷により攻撃力を5%上昇させます。\nすべての攻撃で与えるダメージが増加します。",
 	"祈祷により攻撃速度を5%上昇させます。\n攻撃の発動間隔が短くなり、手数が増加します。",
@@ -57,7 +63,7 @@ constexpr std::array<const char*, 8> kUpgradeDescriptions = {{
 }};
 
 /// <summary>表示、価格計算、購入効果が参照するショップ商品の単一定義です。</summary>
-constexpr std::array<ShopUpgradeDefinition, 8> kUpgradeDefinitions = {{
+constexpr std::array<ShopUpgradeDefinition, kUpgradeCount> kUpgradeDefinitions = {{
 	{"health", "最大HP", "", ShopUpgradeEffect::BaseHealth, 10.0f, 10, kNoFixedPrice},
 	{"attack", "攻撃力", "%", ShopUpgradeEffect::AttackPercent, 5.0f, 10, kNoFixedPrice},
 	{"attack_speed", "攻撃速度", "%", ShopUpgradeEffect::AttackSpeedPercent, 5.0f, 10, kNoFixedPrice},
@@ -361,26 +367,28 @@ void ShopScene::Update() {
 	Input* input = Input::GetInstance();
 	if (input->TriggerKey(DIK_W) || input->TriggerKey(DIK_UP) || input->TriggerGamepadUp()) {
 		// 左右それぞれの列内で循環し、見た目どおりの上下移動にする。
-		selectedIndex_ = selectedIndex_ < 5
-		    ? (selectedIndex_ + 4) % 5
-		    : 5 + (selectedIndex_ - 5 + 2) % 3;
+		selectedIndex_ = selectedIndex_ < kCharacterUpgradeCount
+		    ? (selectedIndex_ + kCharacterUpgradeCount - 1) % kCharacterUpgradeCount
+		    : kCharacterUpgradeCount + (selectedIndex_ - kCharacterUpgradeCount + kDivineBlessingCount - 1) % kDivineBlessingCount;
 		message_.clear();
 		RefreshText();
 	}
 	if (input->TriggerKey(DIK_S) || input->TriggerKey(DIK_DOWN) || input->TriggerGamepadDown()) {
-		selectedIndex_ = selectedIndex_ < 5
-		    ? (selectedIndex_ + 1) % 5
-		    : 5 + (selectedIndex_ - 5 + 1) % 3;
+		selectedIndex_ = selectedIndex_ < kCharacterUpgradeCount
+		    ? (selectedIndex_ + 1) % kCharacterUpgradeCount
+		    : kCharacterUpgradeCount + (selectedIndex_ - kCharacterUpgradeCount + 1) % kDivineBlessingCount;
 		message_.clear();
 		RefreshText();
 	}
 	if (input->TriggerKey(DIK_A) || input->TriggerKey(DIK_LEFT) || input->TriggerGamepadLeft()) {
-		if (selectedIndex_ >= 5) selectedIndex_ -= 5;
+		if (selectedIndex_ >= kCharacterUpgradeCount) selectedIndex_ -= kCharacterUpgradeCount;
 		message_.clear();
 		RefreshText();
 	}
 	if (input->TriggerKey(DIK_D) || input->TriggerKey(DIK_RIGHT) || input->TriggerGamepadRight()) {
-		if (selectedIndex_ < 5) selectedIndex_ = 5 + (std::min)(selectedIndex_, 2);
+		if (selectedIndex_ < kCharacterUpgradeCount) {
+			selectedIndex_ = kCharacterUpgradeCount + (std::min)(selectedIndex_, kDivineBlessingCount - 1);
+		}
 		message_.clear();
 		RefreshText();
 	}
@@ -420,8 +428,8 @@ void ShopScene::Draw2D() {
 	categoryTextObjects_[1]->GetTransform().translate = {contentX + cardWidth + columnGap + cardWidth * 0.5f, panelY + 121.0f, 0.0f};
 
 	for (size_t index = 0; index < itemTextObjects_.size(); ++index) {
-		const bool isDivineBlessing = index >= 5;
-		const int row = isDivineBlessing ? static_cast<int>(index) - 5 : static_cast<int>(index);
+		const bool isDivineBlessing = index >= kCharacterUpgradeCount;
+		const int row = isDivineBlessing ? static_cast<int>(index) - kCharacterUpgradeCount : static_cast<int>(index);
 		const float cardX = contentX + (isDivineBlessing ? cardWidth + columnGap : 0.0f);
 		const float cardY = gridTop + row * (cardHeight + rowGap);
 		const bool isSelected = static_cast<int>(index) == selectedIndex_;
@@ -430,7 +438,7 @@ void ShopScene::Draw2D() {
 		itemTextObjects_[index]->GetTransform().translate = {cardX + cardWidth * 0.5f, cardY + cardHeight * 0.5f, 0.0f};
 	}
 
-	const float detailY = gridTop + 5.0f * (cardHeight + rowGap) + 5.0f;
+	const float detailY = gridTop + kCharacterUpgradeCount * (cardHeight + rowGap) + 5.0f;
 	const float detailHeight = (std::max)(104.0f, panelY + panelHeight - detailY - 76.0f);
 	DrawColorSprite(detailPanelSprite_.get(), contentX, detailY, contentWidth, detailHeight, {0.075f, 0.068f, 0.072f, 0.98f});
 	detailTextObject_->GetTransform().translate = {panelX + panelWidth * 0.5f, detailY + detailHeight * 0.42f, 0.0f};

@@ -4,6 +4,8 @@
 #include "GameTime.h"
 #include "MathConstants.h"
 
+namespace SVEngine {
+
 void GravityComponent::Update() {
 	Entity* owner = GetOwner();
 	if (!owner) {
@@ -28,3 +30,5 @@ void GravityComponent::ApplyCollisionResponse(const Vector3& collisionNormal) {
 		velocity_ = 0.0f;
 	}
 }
+
+} // namespace SVEngine

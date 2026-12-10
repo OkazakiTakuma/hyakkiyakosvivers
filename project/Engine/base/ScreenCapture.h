@@ -8,9 +8,9 @@
 #include <mfidl.h>
 #include <wrl.h>
 
-struct ID3D12CommandQueue;
-struct ID3D12Resource;
 struct IMFSinkWriter;
+
+namespace SVEngine {
 
 /// <summary>
 /// バックバッファを PNG または H.264 MP4 として CaptureFiles に保存します。
@@ -64,3 +64,5 @@ private:
 	/// <summary>MP4のエンコードとファイル書き込みを担当するMedia Foundationオブジェクトです。</summary>
 	Microsoft::WRL::ComPtr<IMFSinkWriter> sinkWriter_;
 };
+
+} // namespace SVEngine

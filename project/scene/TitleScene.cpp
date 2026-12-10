@@ -11,6 +11,8 @@
 #include <iterator>
 #include <Xinput.h>
 
+using namespace SVEngine;
+
 namespace {
 constexpr float kSlashStartSeconds = 1.70f;
 constexpr float kLogoStartSeconds = 2.25f;
@@ -477,17 +479,17 @@ void TitleScene::UpdateTitlePresentation() {
 			transform.rotate.y = -angle + MathConstants::kPi * 0.5f;
 
 			// 勾玉を閾値以上の明るさへ寄せ、PostEffectのブルームで発光させる。
-			static const Vector4 glowColors[] = {
+			static const Vector4 kGlowColors[] = {
 				{0.62f, 0.94f, 1.0f, 1.0f},
 				{1.0f, 0.52f, 0.72f, 1.0f},
 				{0.62f, 1.0f, 0.68f, 1.0f},
 				{1.0f, 0.78f, 0.28f, 1.0f}
 			};
-			const size_t glowColorIndex = static_cast<size_t>(index) % std::size(glowColors);
+			const size_t glowColorIndex = static_cast<size_t>(index) % std::size(kGlowColors);
 			if (Object3dComponent* object3d = object->GetComponent<Object3dComponent>()) {
-				object3d->SetColor(glowColors[glowColorIndex]);
+				object3d->SetColor(kGlowColors[glowColorIndex]);
 				// HDRの1.0を少し越える発光値を作り、太陽より弱いBloomだけを抽出させます。
-				const Vector4& glowColor = glowColors[glowColorIndex];
+				const Vector4& glowColor = kGlowColors[glowColorIndex];
 				object3d->SetEmission({glowColor.x, glowColor.y, glowColor.z}, 0.55f);
 			}
 
@@ -497,17 +499,17 @@ void TitleScene::UpdateTitlePresentation() {
 				trail->SetWidth(0.12f);
 				trail->SetLifeTime(titlePhase_ == TitlePhase::Menu ? 0.18f : 0.34f);
 				trail->SetMinSegmentLength(0.035f);
-				trail->SetHeadColor(glowColors[glowColorIndex]);
-				trail->SetTailColor({glowColors[glowColorIndex].x * 0.35f, glowColors[glowColorIndex].y * 0.20f,
-					glowColors[glowColorIndex].z, 0.0f});
+				trail->SetHeadColor(kGlowColors[glowColorIndex]);
+				trail->SetTailColor({kGlowColors[glowColorIndex].x * 0.35f, kGlowColors[glowColorIndex].y * 0.20f,
+					kGlowColors[glowColorIndex].z, 0.0f});
 			} else {
 				trail = object->AddComponent<TrailRendererComponent>();
 				trail->SetWidth(0.12f);
 				trail->SetLifeTime(0.34f);
 				trail->SetMinSegmentLength(0.035f);
-				trail->SetHeadColor(glowColors[glowColorIndex]);
-				trail->SetTailColor({glowColors[glowColorIndex].x * 0.35f, glowColors[glowColorIndex].y * 0.20f,
-					glowColors[glowColorIndex].z, 0.0f});
+				trail->SetHeadColor(kGlowColors[glowColorIndex]);
+				trail->SetTailColor({kGlowColors[glowColorIndex].x * 0.35f, kGlowColors[glowColorIndex].y * 0.20f,
+					kGlowColors[glowColorIndex].z, 0.0f});
 			}
 		} else if (name.starts_with("TitleEnemy") && titlePhase_ != TitlePhase::Exit) {
 			EulerTransform& transform = object->GetTransform();

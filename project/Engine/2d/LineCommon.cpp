@@ -5,6 +5,8 @@
 
 #include <cassert>
 
+namespace SVEngine {
+
 using namespace Logger;
 
 /// <summary>
@@ -29,9 +31,9 @@ void LineCommon::Initialize(DirectXCommon* dxCommon) {
 /// 確保したリソースを解放し、終了処理を行います。
 /// </summary>
 void LineCommon::Finalize() {
-	rootSignature.Reset();
+	rootSignature_.Reset();
 	filledTrianglePipelineState_.Reset();
-	for (auto& depthPipelineStates : graphicsPipelineStates) {
+	for (auto& depthPipelineStates : graphicsPipelineStates_) {
 		for (auto& pso : depthPipelineStates) {
 			pso.Reset();
 		}
@@ -45,15 +47,15 @@ void LineCommon::SetDraw(uint32_t blendMode, bool ignoreDepth) {
 	assert(blendMode < kCountOfBlendMode);
 
 	auto commandList = dxCommon_->GetCommandList();
-	commandList->SetPipelineState(graphicsPipelineStates[ignoreDepth ? 1 : 0][blendMode].Get());
-	commandList->SetGraphicsRootSignature(rootSignature.Get());
+	commandList->SetPipelineState(graphicsPipelineStates_[ignoreDepth ? 1 : 0][blendMode].Get());
+	commandList->SetGraphicsRootSignature(rootSignature_.Get());
 	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_LINELIST);
 }
 
 void LineCommon::SetDrawFilledTriangles() {
 	auto commandList = dxCommon_->GetCommandList();
 	commandList->SetPipelineState(filledTrianglePipelineState_.Get());
-	commandList->SetGraphicsRootSignature(rootSignature.Get());
+	commandList->SetGraphicsRootSignature(rootSignature_.Get());
 	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
@@ -71,7 +73,7 @@ void LineCommon::CreateRootSignature() {
 	descriptionRootSignature.pParameters = rootParameters;
 	descriptionRootSignature.NumParameters = _countof(rootParameters);
 
-	rootSignature = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
+	rootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
 }
 
 /// <summary>
@@ -101,7 +103,7 @@ void LineCommon::CreatePipelineState() {
 	assert(pixelShaderBlob != nullptr);
 
 	for (int depthMode = 0; depthMode < 2; ++depthMode) {
-	for (int i = 0; i < kBlendCountblend; ++i) {
+	for (int i = 0; i < kBlendModeCount; ++i) {
 		const D3D12_BLEND_DESC blendDesc =
 			PipelineStateUtility::MakeBlendDesc(static_cast<BlendMode>(i));
 
@@ -109,7 +111,7 @@ void LineCommon::CreatePipelineState() {
 		    depthMode == 0, D3D12_DEPTH_WRITE_MASK_ZERO);
 
 		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-		psoDesc.pRootSignature = rootSignature.Get();
+		psoDesc.pRootSignature = rootSignature_.Get();
 		psoDesc.InputLayout = inputLayoutDesc;
 		psoDesc.BlendState = blendDesc;
 		psoDesc.RasterizerState = rasterizerDesc;
@@ -125,7 +127,7 @@ void LineCommon::CreatePipelineState() {
 
 		HRESULT hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(
 			&psoDesc,
-			IID_PPV_ARGS(&graphicsPipelineStates[depthMode][i])
+			IID_PPV_ARGS(&graphicsPipelineStates_[depthMode][i])
 		);
 		assert(SUCCEEDED(hr));
 		if (depthMode == 0 && i == kBlendModeNormal) {
@@ -138,3 +140,5 @@ void LineCommon::CreatePipelineState() {
 	}
 	}
 }
+
+} // namespace SVEngine

@@ -3,6 +3,8 @@
 #include <wrl.h>
 #include "../camera/Camera.h"
 
+namespace SVEngine {
+
 class SkyBoxCommon {
 public:
 	/// <summary>
@@ -25,8 +27,8 @@ public:
 
 	DirectXCommon* GetDxCommon() const { return dxCommon_; }
 	~SkyBoxCommon() = default;
-	void SetDefaultCamera(Camera* cmr) { defaultCamera = cmr; }
-	Camera* GetDefaultCamera() const { return defaultCamera; }
+	void SetDefaultCamera(Camera* cmr) { defaultCamera_ = cmr; }
+	Camera* GetDefaultCamera() const { return defaultCamera_; }
 
 private:
 	SkyBoxCommon() = default;
@@ -43,7 +45,9 @@ private:
 	void CreatePipelineState();
 
 	DirectXCommon* dxCommon_ = nullptr;
-	Camera* defaultCamera = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> graphicsPipelineState;
+	Camera* defaultCamera_ = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
+	Microsoft::WRL::ComPtr<ID3D12PipelineState> graphicsPipelineState_;
 };
+
+} // namespace SVEngine

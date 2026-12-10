@@ -3,9 +3,14 @@
 #include <algorithm>
 #include <chrono>
 
+namespace SVEngine {
+
 /// <summary>フレーム間隔と一時停止状態をアプリケーション全体で共有します。</summary>
 class GameTime final {
 public:
+	// 既存の移動速度は、このフレームレートでの1フレームあたりの値を基準にする。
+	static constexpr float kReferenceFrameRate = 60.0f;
+
 	/// <summary>計測基準時刻と初期フレーム時間を設定します。</summary>
 	static void Initialize() {
 		previousTime_ = Clock::now();
@@ -41,7 +46,6 @@ public:
 	static float GetFrameScale60() { return GetDeltaTime() * kReferenceFrameRate; }
 
 private:
-	static constexpr float kReferenceFrameRate = 60.0f;
 	static constexpr float kMaxDeltaTime = 0.25f;
 	/// <summary>システム時刻の変更に影響されない経過時間計測用クロックです。</summary>
 	using Clock = std::chrono::steady_clock;
@@ -56,3 +60,5 @@ private:
 	/// <summary>ヒットストップやスローモーションに使うゲーム世界の時間倍率です。</summary>
 	static inline float timeScale_ = 1.0f;
 };
+
+} // namespace SVEngine

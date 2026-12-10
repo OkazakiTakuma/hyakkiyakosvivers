@@ -7,6 +7,8 @@
 #include <vector>
 #include <wrl.h>
 
+namespace SVEngine {
+
 /// <summary>軌跡を構成する1点の位置と残存率です。</summary>
 struct TrailRenderPoint {
 	Vector3 position{};
@@ -80,3 +82,5 @@ private:
 	/// <summary>描画時まで蓄積する軌跡要求です。</summary>
 	std::vector<Request> requests_;
 };
+
+} // namespace SVEngine

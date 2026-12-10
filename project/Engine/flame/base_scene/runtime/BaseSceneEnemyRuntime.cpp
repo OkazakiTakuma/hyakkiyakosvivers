@@ -23,6 +23,8 @@
 #endif
 #include "base_scene/details/BaseSceneRuntimeDetails.h"
 
+namespace SVEngine {
+
 namespace {
 constexpr const char* kDropParticleGroup = "RuntimeDropSparkle";
 constexpr const char* kDropParticleTexture = "Resources/2d/Sprite/circle.png";
@@ -548,7 +550,7 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 			ownedAttackNames.insert(slot.attackName);
 			if (!slot.enabled || PlayerAttackLevel::IsSuper(slot.attackLevel)) continue;
 			const int level = std::atoi(slot.attackLevel.c_str());
-			if (level >= 1 && level < 5) {
+			if (level >= PlayerAttackLevel::kMinNormalLevel && level < PlayerAttackLevel::kMaxNormalLevel) {
 				const std::string nextLevel = std::to_string(level + 1);
 				const PlayerAttackStats definition = LoadPlayerAttackStats(slot.attackName);
 				owned.push_back({LevelUpChoiceType::AttackLevelUp, slot.attackName,
@@ -579,7 +581,7 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 			}
 			ownedStatusNames.insert(slot.statusName);
 			const int level = std::atoi(slot.level.c_str());
-			if (slot.enabled && level >= 1 && level < 5) {
+			if (slot.enabled && level >= PlayerStatusItemStats::kFirstLevel && level < PlayerStatusItemStats::kMaxLevel) {
 				const PlayerStatusItemStats definition = LoadPlayerStatusItemStats(slot.statusName);
 				const int nextLevelIndex = level;
 				const std::string description = definition.levelDescriptions[nextLevelIndex].empty()
@@ -636,17 +638,9 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 
 		switch (selected.type) {
 		case LevelUpChoiceType::AttackLevelUp:
-			stats.attackSlots[selected.slotIndex].attackLevel = std::to_string(
-				(std::min)(5, std::atoi(stats.attackSlots[selected.slotIndex].attackLevel.c_str()) + 1));
-			statsChanged = true;
-			break;
 		case LevelUpChoiceType::AttackSuper:
-			stats.attackSlots[selected.slotIndex].attackLevel = "super";
-			statsChanged = true;
-			break;
 		case LevelUpChoiceType::StatusLevelUp:
-			stats.statusSlots[selected.slotIndex].level = std::to_string(
-				(std::min)(5, std::atoi(stats.statusSlots[selected.slotIndex].level.c_str()) + 1));
+			UpgradeOwnedEquipment(stats, selected, false);
 			statsChanged = true;
 			break;
 		case LevelUpChoiceType::NewAttack:
@@ -663,10 +657,7 @@ void BaseScene::RollBossRewards(PlayerComponent* player, int rewardCount) {
 	}
 
 	if (statsChanged) {
-		player->ApplyStats(stats, ApplyPlayerStatusItems(stats, LoadPlayerStatusItemDefinitions()));
-		if (Entity* owner = player->GetOwner()) {
-			ApplyPlayerAttackSlots(owner->GetComponent<PlayerAttackComponent>(), stats, LoadPlayerAttackDefinitions());
-		}
+		ApplyEquipmentStats(*player, stats);
 	}
 }
 
@@ -1017,7 +1008,7 @@ Entity* BaseScene::CreateRuntimeEnemyAttackEntity(const EnemyShotRequest& reques
 		    request.size * 0.14f, request.size * 0.10f, 0.0f};
 		tornadoParam.count = isGiantTornado ? 7u : 4u;
 		tornadoParam.lifeTime = isGiantTornado ? 1.65f : 1.35f;
-		tornadoParam.baseVelocity.y = tornadoParam.vortexHeight / (tornadoParam.lifeTime * 60.0f) * 0.62f;
+		tornadoParam.baseVelocity.y = tornadoParam.vortexHeight / (tornadoParam.lifeTime * GameTime::kReferenceFrameRate) * 0.62f;
 		tornadoParam.randomVelocityRange.y = tornadoParam.baseVelocity.y * 0.30f;
 		tornadoParam.acceleration.y = 0.00035f;
 		tornadoParam.vortexAngularSpeed = isContractingTornado ? -12.5f : isGiantTornado ? 9.5f : 12.5f;
@@ -1275,5 +1266,7 @@ void BaseScene::UpdateItemDrops() {
 		item->MarkEffectApplied();
 	}
 }
+
+} // namespace SVEngine
 
 

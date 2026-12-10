@@ -2,6 +2,8 @@
 #include "PipelineStateUtility.h"
 #include <cassert>
 
+namespace SVEngine {
+
 using namespace Logger;
 
 /// <summary>
@@ -119,3 +121,5 @@ void InstancingModelCommon::CreatePipelineState() {
     hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&readOnlyDepthPipelineState_));
     assert(SUCCEEDED(hr));
 }
+
+} // namespace SVEngine

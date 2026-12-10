@@ -20,6 +20,8 @@
 #endif
 #include "base_scene/details/BaseSceneEditorDetails.h"
 
+namespace SVEngine {
+
 #ifdef USE_IMGUI
 namespace {
 
@@ -79,10 +81,10 @@ std::optional<std::array<Vector3, 4>> GetWaveCameraFootprint(Camera* camera, con
 	}
 	const Vector3 center = player->GetTransform().translate;
 	const Matrix4x4 inverse = Inverse(camera->GetViewProjectionMatrix());
-	constexpr std::array<Vector2, 4> ndc{{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}};
+	constexpr std::array<Vector2, 4> kNdcCorners{{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}}};
 	std::array<Vector3, 4> footprint{};
-	for (size_t index = 0; index < ndc.size(); ++index) {
-		const auto& corner = ndc[index];
+	for (size_t index = 0; index < kNdcCorners.size(); ++index) {
+		const auto& corner = kNdcCorners[index];
 		const Vector3 nearPoint = Transformation({corner.x, corner.y, 0.0f}, inverse);
 		const Vector3 farPoint = Transformation({corner.x, corner.y, 1.0f}, inverse);
 		const Vector3 ray = farPoint - nearPoint;
@@ -320,12 +322,12 @@ void DrawWavePlacement(EnemyWave& wave, int& selected, std::vector<bool>& rangeS
 		draw->AddConvexPolyFilled(points.data(), 4, IM_COL32(21, 100, 135, 85));
 		draw->AddPolyline(points.data(), 4, IM_COL32(88, 192, 231, 255), 2.0f, ImDrawFlags_Closed);
 	}
-	constexpr ImU32 xAxisColor = IM_COL32(255, 132, 132, 220);
-	constexpr ImU32 zAxisColor = IM_COL32(152, 179, 255, 220);
-	draw->AddLine({topLeft.x, origin.y}, {bottomRight.x, origin.y}, xAxisColor);
-	draw->AddLine({origin.x, topLeft.y}, {origin.x, bottomRight.y}, zAxisColor);
-	draw->AddText({bottomRight.x - ImGui::CalcTextSize("+X").x - 8.0f, origin.y + 4.0f}, xAxisColor, "+X");
-	draw->AddText({origin.x + 5.0f, topLeft.y + 44.0f}, zAxisColor, "+Z");
+	constexpr ImU32 kXAxisColor = IM_COL32(255, 132, 132, 220);
+	constexpr ImU32 kZAxisColor = IM_COL32(152, 179, 255, 220);
+	draw->AddLine({topLeft.x, origin.y}, {bottomRight.x, origin.y}, kXAxisColor);
+	draw->AddLine({origin.x, topLeft.y}, {origin.x, bottomRight.y}, kZAxisColor);
+	draw->AddText({bottomRight.x - ImGui::CalcTextSize("+X").x - 8.0f, origin.y + 4.0f}, kXAxisColor, "+X");
+	draw->AddText({origin.x + 5.0f, topLeft.y + 44.0f}, kZAxisColor, "+Z");
 	if (showRange) {
 		draw->AddRectFilled(rangeMin, rangeMax, IM_COL32(110, 210, 255, 35));
 		draw->AddRect(rangeMin, rangeMax, IM_COL32(110, 210, 255, 235));
@@ -571,8 +573,8 @@ void BaseScene::DrawEnemyWaveEditor() {
 			return;
 		}
 		continuousEditId = itemId;
-		constexpr size_t maxUndoEntries = 32;
-		if (undoHistory.size() >= maxUndoEntries) {
+		constexpr size_t kMaxUndoEntries = 32;
+		if (undoHistory.size() >= kMaxUndoEntries) {
 			undoHistory.pop_front();
 		}
 		undoHistory.push_back({draft, rangeSelection, nameBuffer, selected});
@@ -775,14 +777,14 @@ void BaseScene::DrawEnemyWaveEditor() {
 		}
 		auto* draw = ImGui::GetForegroundDrawList(ImGui::GetMainViewport());
 		draw->PushClipRect(view, viewEnd, true);
-		constexpr ImU32 cyan = IM_COL32(77, 226, 255, 255);
+		constexpr ImU32 kCyan = IM_COL32(77, 226, 255, 255);
 		if (worldRange) {
 			draw->AddRectFilled(worldRange->Min, worldRange->Max, IM_COL32(77, 226, 255, 55));
-			draw->AddRect(worldRange->Min, worldRange->Max, cyan, 0.0f, 2.0f);
+			draw->AddRect(worldRange->Min, worldRange->Max, kCyan, 0.0f, 2.0f);
 		}
 		const auto line = [&](const ImVec2& from, const ImVec2& to) {
 			draw->AddLine(from, to, IM_COL32(14, 36, 51, 230), 4.0f);
-			draw->AddLine(from, to, cyan, 2.0f);
+			draw->AddLine(from, to, kCyan, 2.0f);
 		};
 		const auto footprint = GetWaveCameraFootprint(playbackCamera, placementPlayer);
 		if (footprint) {
@@ -803,7 +805,7 @@ void BaseScene::DrawEnemyWaveEditor() {
 			const Vector3 position = origin + member.offset;
 			if (const auto point = project(position)) {
 				if (worldRange ? worldRange->Contains(*point) : rangeSelection[index]) {
-					draw->AddCircle(*point, 13.0f, cyan, 0, 2.0f);
+					draw->AddCircle(*point, 13.0f, kCyan, 0, 2.0f);
 				}
 				const Vector3 direction = GetWavePlacementDirection(member);
 				const float length = Length(direction);
@@ -813,8 +815,8 @@ void BaseScene::DrawEnemyWaveEditor() {
 						const float screenLength = std::hypot(delta.x, delta.y);
 						if (screenLength > MathConstants::kDirectionEpsilon) {
 							const ImVec2 forward{delta.x / screenLength, delta.y / screenLength};
-							constexpr ImU32 arrowColor = IM_COL32(255, 208, 96, 255);
-							DrawWaveDirectionArrow(draw, *point, forward, 15.0f, 38.0f, arrowColor);
+							constexpr ImU32 kArrowColor = IM_COL32(255, 208, 96, 255);
+							DrawWaveDirectionArrow(draw, *point, forward, 15.0f, 38.0f, kArrowColor);
 						}
 					}
 				}
@@ -1011,16 +1013,16 @@ void BaseScene::DrawEnemyWaveEditor() {
 		}
 		if (member.stats) {
 			auto& stats = *member.stats;
-			constexpr auto clamp = ImGuiSliderFlags_AlwaysClamp;
-			recordWidgetChange(ImGui::DragFloat("HP", &stats.health, 1.0f, 0.01f, 1000000.0f, "%.2f", clamp), true);
-			recordWidgetChange(ImGui::DragFloat("接触ダメージ", &stats.attack, 0.1f, 0.0f, 100000.0f, "%.2f", clamp), true);
-			recordWidgetChange(ImGui::DragFloat("移動速度（60 Hzの1フレームあたり）", &stats.speed, 0.001f, 0.0f, 100.0f, "%.3f", clamp), true);
-			recordWidgetChange(ImGui::DragInt("経験値", &stats.experience, 1.0f, 0, 100000, "%d", clamp), true);
-			recordWidgetChange(ImGui::DragInt("ノックバック耐性", &stats.knockbackResistance, 1.0f, 0, 3, "%d", clamp), true);
-			recordWidgetChange(ImGui::DragFloat("大きさの倍率", &stats.sizeScale, 0.01f, 0.1f, 100.0f, "%.2f", clamp), true);
+			constexpr auto kClampSlider = ImGuiSliderFlags_AlwaysClamp;
+			recordWidgetChange(ImGui::DragFloat("HP", &stats.health, 1.0f, 0.01f, 1000000.0f, "%.2f", kClampSlider), true);
+			recordWidgetChange(ImGui::DragFloat("接触ダメージ", &stats.attack, 0.1f, 0.0f, 100000.0f, "%.2f", kClampSlider), true);
+			recordWidgetChange(ImGui::DragFloat("移動速度（60 Hzの1フレームあたり）", &stats.speed, 0.001f, 0.0f, 100.0f, "%.3f", kClampSlider), true);
+			recordWidgetChange(ImGui::DragInt("経験値", &stats.experience, 1.0f, 0, 100000, "%d", kClampSlider), true);
+			recordWidgetChange(ImGui::DragInt("ノックバック耐性", &stats.knockbackResistance, 1.0f, 0, 3, "%d", kClampSlider), true);
+			recordWidgetChange(ImGui::DragFloat("大きさの倍率", &stats.sizeScale, 0.01f, 0.1f, 100.0f, "%.2f", kClampSlider), true);
 			recordWidgetChange(ImGui::SliderFloat("回復アイテムのドロップ率", &stats.healthItemDropChance, 0.0f, 1.0f), true);
 			recordWidgetChange(ImGui::SliderFloat("経験値回収アイテムのドロップ率", &stats.collectExperienceItemDropChance, 0.0f, 1.0f), true);
-			recordWidgetChange(ImGui::DragFloat("回復アイテムの回復量", &stats.healthItemHealAmount, 0.1f, 0.0f, 100000.0f, "%.2f", clamp), true);
+			recordWidgetChange(ImGui::DragFloat("回復アイテムの回復量", &stats.healthItemHealAmount, 0.1f, 0.0f, 100000.0f, "%.2f", kClampSlider), true);
 			recordWidgetChange(ImGui::Checkbox("ボス強化アイテムを落とす", &stats.dropsBossUpgrade));
 		}
 		if (memberChanged) {
@@ -1549,5 +1551,7 @@ void BaseScene::DrawEnemyInspector() {
 	ImGui::End();
 #endif
 }
+
+} // namespace SVEngine
 
 

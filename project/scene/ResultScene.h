@@ -4,7 +4,7 @@
 #include <array>
 
 /// <summary>ゲーム終了後のクリア／ゲームオーバーと最終戦績を表示します。</summary>
-class ResultScene : public BaseScene {
+class ResultScene : public SVEngine::BaseScene {
 public:
 	/// <summary>確定済みの戦績を読み込み、表示用オブジェクトを生成します。</summary>
 	void Initialize() override;
@@ -23,23 +23,23 @@ private:
 	/// <summary>文字・札・霧を順に現す導入演出の経過時間です。</summary>
 	float presentationElapsed_ = 0.0f;
 	/// <summary>画面全体を塗る背景です。</summary>
-	std::unique_ptr<Sprite> backgroundSprite_;
+	std::unique_ptr<SVEngine::Sprite> backgroundSprite_;
 	/// <summary>戦績をまとめて表示する中央パネルです。</summary>
-	std::unique_ptr<Sprite> panelSprite_;
+	std::unique_ptr<SVEngine::Sprite> panelSprite_;
 	/// <summary>背景をゆっくり流れる夜霧です。</summary>
-	std::array<std::unique_ptr<Sprite>, 3> fogSprites_;
+	std::array<std::unique_ptr<SVEngine::Sprite>, 3> fogSprites_;
 	/// <summary>影、各札、金縁、区切り、菱形飾りに使用する個別スプライトです。</summary>
-	std::array<std::unique_ptr<Sprite>, 13> decorationSprites_;
+	std::array<std::unique_ptr<SVEngine::Sprite>, 13> decorationSprites_;
 	/// <summary>STAGE CLEARまたはGAME OVERを表示します。</summary>
-	std::unique_ptr<Entity> clearTextObject_;
+	std::unique_ptr<SVEngine::Entity> clearTextObject_;
 	/// <summary>和文見出しの下へ小さく表示する英字副題です。</summary>
-	std::unique_ptr<Entity> subtitleTextObject_;
+	std::unique_ptr<SVEngine::Entity> subtitleTextObject_;
 	/// <summary>プレイヤー、ステージ、獲得金、撃破数、生存時間を表示します。</summary>
-	std::unique_ptr<Entity> resultTextObject_;
+	std::unique_ptr<SVEngine::Entity> resultTextObject_;
 	/// <summary>終了時点の攻撃装備名とレベルを表示します。</summary>
-	std::unique_ptr<Entity> attackEquipmentTextObject_;
+	std::unique_ptr<SVEngine::Entity> attackEquipmentTextObject_;
 	/// <summary>終了時点のステータス装備名とレベルを表示します。</summary>
-	std::unique_ptr<Entity> statusEquipmentTextObject_;
+	std::unique_ptr<SVEngine::Entity> statusEquipmentTextObject_;
 	/// <summary>リザルト画面で利用できる操作を表示します。</summary>
-	std::unique_ptr<Entity> instructionTextObject_;
+	std::unique_ptr<SVEngine::Entity> instructionTextObject_;
 };

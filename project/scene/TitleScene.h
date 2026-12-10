@@ -4,7 +4,7 @@
 #include "sky/AtmosphereSky.h"
 #include "instancing/GrassInstancingModel.h"
 /// <summary>ゲーム開始とショップへの入口を表示するタイトルシーンです。</summary>
-class TitleScene: public BaseScene {
+class TitleScene: public SVEngine::BaseScene {
 public:
 	/// <summary>
 	/// 必要なリソースを準備し、オブジェクトを初期化します。
@@ -54,47 +54,47 @@ private:
 	/// </summary>
 	void ImGuiUpdate();
 	/// <summary>球体モデルを使わず、空の散乱計算から太陽を描くタイトル専用Skyです。</summary>
-	std::unique_ptr<AtmosphereSky> atmosphereSky_;
+	std::unique_ptr<SVEngine::AtmosphereSky> atmosphereSky_;
 	/// <summary>タイトル背景の地面へ配置する草のインスタンシング描画です。</summary>
-	std::unique_ptr<GrassInstancingModel> grassInstancingModel_;
+	std::unique_ptr<SVEngine::GrassInstancingModel> grassInstancingModel_;
 	/// <summary>画面全体を塗る背景です。</summary>
-	std::unique_ptr<Sprite> backgroundSprite_;
+	std::unique_ptr<SVEngine::Sprite> backgroundSprite_;
 	/// <summary>導入時に3Dシーンを黒から浮かび上がらせるフェードです。</summary>
-	std::unique_ptr<Sprite> fadeSprite_;
+	std::unique_ptr<SVEngine::Sprite> fadeSprite_;
 	/// <summary>ロゴ出現直前の斬撃フラッシュを描く単色スプライトです。</summary>
-	std::unique_ptr<Sprite> slashSprite_;
+	std::unique_ptr<SVEngine::Sprite> slashSprite_;
 	/// <summary>画面上下のアクセントライン描画に使い回す単色スプライトです。</summary>
-	std::unique_ptr<Sprite> accentSprite_;
+	std::unique_ptr<SVEngine::Sprite> accentSprite_;
 	/// <summary>開始・初めから・ショップボタンをまとめる中央パネルです。</summary>
-	std::unique_ptr<Sprite> menuPanelSprite_;
+	std::unique_ptr<SVEngine::Sprite> menuPanelSprite_;
 	/// <summary>ゲーム開始項目の選択状態を示す背景です。</summary>
-	std::unique_ptr<Sprite> startButtonSprite_;
+	std::unique_ptr<SVEngine::Sprite> startButtonSprite_;
 	/// <summary>初めから項目の選択状態を示す背景です。</summary>
-	std::unique_ptr<Sprite> newGameButtonSprite_;
+	std::unique_ptr<SVEngine::Sprite> newGameButtonSprite_;
 	/// <summary>ショップ項目の選択状態を示す背景です。</summary>
-	std::unique_ptr<Sprite> shopButtonSprite_;
+	std::unique_ptr<SVEngine::Sprite> shopButtonSprite_;
 	/// <summary>初期化確認中に背面のメニューを暗くするスプライトです。</summary>
-	std::unique_ptr<Sprite> confirmationBackdropSprite_;
+	std::unique_ptr<SVEngine::Sprite> confirmationBackdropSprite_;
 	/// <summary>初期化確認メッセージを囲むパネルです。</summary>
-	std::unique_ptr<Sprite> confirmationPanelSprite_;
+	std::unique_ptr<SVEngine::Sprite> confirmationPanelSprite_;
 	/// <summary>画像化したゲームタイトルロゴです。</summary>
-	std::unique_ptr<Sprite> titleLogoSprite_;
+	std::unique_ptr<SVEngine::Sprite> titleLogoSprite_;
 	/// <summary>ゲーム開始メニューの文字です。</summary>
-	std::unique_ptr<Entity> startTextObject_;
+	std::unique_ptr<SVEngine::Entity> startTextObject_;
 	/// <summary>進行をリセットして始めるメニューの文字です。</summary>
-	std::unique_ptr<Entity> newGameTextObject_;
+	std::unique_ptr<SVEngine::Entity> newGameTextObject_;
 	/// <summary>ショップメニューの文字です。</summary>
-	std::unique_ptr<Entity> shopTextObject_;
+	std::unique_ptr<SVEngine::Entity> shopTextObject_;
 	/// <summary>SceneManagerが保持する現在の所持金表示です。</summary>
-	std::unique_ptr<Entity> moneyTextObject_;
+	std::unique_ptr<SVEngine::Entity> moneyTextObject_;
 	/// <summary>キーボードとゲームパッドの操作説明です。</summary>
-	std::unique_ptr<Entity> instructionTextObject_;
+	std::unique_ptr<SVEngine::Entity> instructionTextObject_;
 	/// <summary>画面下部で決定操作を促す文字です。</summary>
-	std::unique_ptr<Entity> versionTextObject_;
+	std::unique_ptr<SVEngine::Entity> versionTextObject_;
 	/// <summary>ゲームデータ初期化前の確認メッセージです。</summary>
-	std::unique_ptr<Entity> confirmationTextObject_;
+	std::unique_ptr<SVEngine::Entity> confirmationTextObject_;
 	/// <summary>初期化の実行・キャンセル操作を案内する文字です。</summary>
-	std::unique_ptr<Entity> confirmationInstructionTextObject_;
+	std::unique_ptr<SVEngine::Entity> confirmationInstructionTextObject_;
 	/// <summary>0がゲーム開始、1が初めから、2がショップを表す現在の選択位置です。</summary>
 	int selectedMenuIndex_ = 0;
 	/// <summary>ゲームデータ初期化の確認画面を表示中かどうかです。</summary>
@@ -110,13 +110,13 @@ private:
 	/// <summary>現在の導入演出またはメニュー段階です。</summary>
 	TitlePhase titlePhase_ = TitlePhase::FadeIn;
 	/// <summary>タイトル終了演出で移動させる勾玉への非所有参照です。</summary>
-	std::vector<Entity*> exitMagatamas_;
+	std::vector<SVEngine::Entity*> exitMagatamas_;
 	/// <summary>終了演出開始時の各勾玉位置です。</summary>
-	std::vector<Vector3> exitMagatamaStartPositions_;
+	std::vector<SVEngine::Vector3> exitMagatamaStartPositions_;
 	/// <summary>タイトル終了演出で撃破する妖怪への非所有参照です。</summary>
-	std::vector<Entity*> exitEnemies_;
+	std::vector<SVEngine::Entity*> exitEnemies_;
 	/// <summary>縮小消滅後に元の大きさを失わないための各妖怪の開始スケールです。</summary>
-	std::vector<Vector3> exitEnemyStartScales_;
+	std::vector<SVEngine::Vector3> exitEnemyStartScales_;
 	/// <summary>タイトル終了演出の経過秒数です。</summary>
 	float exitElapsed_ = 0.0f;
 	/// <summary>撃破演出完了後にSceneManagerへ渡す遷移先です。</summary>

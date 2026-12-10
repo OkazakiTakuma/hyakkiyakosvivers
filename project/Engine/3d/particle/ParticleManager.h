@@ -15,6 +15,8 @@
 #include "../camera/Camera.h"
 
 
+namespace SVEngine {
+
 class Camera;
 /// <summary>
 /// パーティクルグループ、インスタンス描画リソース、更新・描画処理を一元管理します。
@@ -73,7 +75,7 @@ public:
 	bool HasGroup(const std::string& groupName) const;
 	/// <summary>現在1個以上の粒子を保持しているグループ名と粒子数を返します。</summary>
 	std::vector<std::pair<std::string, uint32_t>> GetActiveParticleGroups() const;
-	void SetGroupParticles(const std::string& groupName, std::span<const Particle> particles);
+	void SetGroupParticles(const std::string& groupName, const std::span<const Particle>& particles);
 	void ClearGroupParticles(const std::string& groupName);
 
 private:
@@ -103,15 +105,15 @@ private:
 
 	DirectXCommon* dxCommon_ = nullptr;
 	SrvManager* srvManager_ = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature = nullptr;
-	std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>, kBlendCountblend> graphicsPipelineStates;
+	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_ = nullptr;
+	std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>, kBlendModeCount> graphicsPipelineStates_;
 	D3D12_VERTEX_BUFFER_VIEW vertexBufferView_;
 	std::mt19937 randomEngine_;
 	Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
 	Microsoft::WRL::ComPtr<ID3D12Resource> sceneResource_;
 	ParticleSceneForGPU* sceneData_ = nullptr;
 	std::vector<VertexData> vertices_;
-	float deltaTime = 0;
+	float deltaTime_ = 0;
 	/// <summary>
 	/// RootSignature を作成し、利用できる状態にします。
 	/// </summary>
@@ -125,3 +127,5 @@ private:
 	std::unordered_map<std::string, ParticleGroup> particleGroups_;
 	std::unordered_map<std::string, ParticleGroup> suspendedGroups_;
 };
+
+} // namespace SVEngine

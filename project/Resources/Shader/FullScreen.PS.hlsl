@@ -93,7 +93,7 @@ float4 ApplySmoothing(float2 uv)
 
 float4 ApplyGaussianFilter(float2 uv)
 {
-    static const float kernel[9] = {
+    static const float kSmoothingKernel[9] = {
         1.0f, 2.0f, 1.0f,
         2.0f, 4.0f, 2.0f,
         1.0f, 2.0f, 1.0f
@@ -108,7 +108,7 @@ float4 ApplyGaussianFilter(float2 uv)
         [unroll]
         for (int x = -1; x <= 1; ++x)
         {
-            color += gTexture.Sample(gSampler, uv + float2(x, y) * texelSize) * kernel[kernelIndex];
+            color += gTexture.Sample(gSampler, uv + float2(x, y) * texelSize) * kSmoothingKernel[kernelIndex];
             ++kernelIndex;
         }
     }
@@ -119,18 +119,19 @@ float4 ApplyGaussianFilter(float2 uv)
 // HDRの広い輝度範囲を、ハイライトの色を残しながら表示可能な0～1へ圧縮します。
 float3 AcesToneMap(float3 color)
 {
-    const float a = 2.51f;
-    const float b = 0.03f;
-    const float c = 2.43f;
-    const float d = 0.59f;
-    const float e = 0.14f;
-    return saturate((color * (a * color + b)) / (color * (c * color + d) + e));
+    const float kNumeratorQuadratic = 2.51f;
+    const float kNumeratorLinear = 0.03f;
+    const float kDenominatorQuadratic = 2.43f;
+    const float kDenominatorLinear = 0.59f;
+    const float kDenominatorConstant = 0.14f;
+    return saturate((color * (kNumeratorQuadratic * color + kNumeratorLinear)) /
+        (color * (kDenominatorQuadratic * color + kDenominatorLinear) + kDenominatorConstant));
 }
 
 float4 ApplyRadialBlur(float2 uv)
 {
-    const float2 center = float2(0.5f, 0.5f);
-    const float2 direction = uv - center;
+    const float2 kBlurCenter = float2(0.5f, 0.5f);
+    const float2 direction = uv - kBlurCenter;
     const int sampleCount = clamp(radialBlurSamples, 2, 32);
     float4 color = float4(0.0f, 0.0f, 0.0f, 0.0f);
 
@@ -145,19 +146,19 @@ float4 ApplyRadialBlur(float2 uv)
 }
 
 // ステンシル値は草の描画と Object3dCommon::OutlineGroup に対応する。
-static const uint grassWithDepth = 1;
-static const uint grassWithoutDepth = 2;
-static const uint playerGroup = 3;
-static const uint enemyGroup = 4;
-static const uint dropGroup = 5;
+static const uint kGrassWithDepth = 1;
+static const uint kGrassWithoutDepth = 2;
+static const uint kPlayerGroup = 3;
+static const uint kEnemyGroup = 4;
+static const uint kDropGroup = 5;
 
 float4 GetOutlineColor(uint group)
 {
     switch (group)
     {
-        case playerGroup: return playerOutlineColor;
-        case enemyGroup: return enemyOutlineColor;
-        case dropGroup: return dropOutlineColor;
+        case kPlayerGroup: return playerOutlineColor;
+        case kEnemyGroup: return enemyOutlineColor;
+        case kDropGroup: return dropOutlineColor;
         default: return outlineColor;
     }
 }
@@ -174,7 +175,7 @@ float4 ApplyDepthOutline(float2 uv, float4 sourceColor)
     const uint centerStencil = gStencilTexture.Load(int3(centerPixel, 0)).g;
     const uint centerGroup = centerStencil & 0x0f;
     const uint trailGroup = centerStencil >> 4;
-    const bool centerIsGrass = centerGroup == grassWithDepth || centerGroup == grassWithoutDepth;
+    const bool centerIsGrass = centerGroup == kGrassWithDepth || centerGroup == kGrassWithoutDepth;
     if (centerIsGrass && trailGroup == 0)
     {
         return sourceColor;
@@ -208,7 +209,7 @@ float4 ApplyDepthOutline(float2 uv, float4 sourceColor)
             const uint sampleStencil = gStencilTexture.Load(int3(samplePixel, 0)).g;
             const uint sampleGroup = sampleStencil & 0x0f;
             trailEdge = trailEdge || (trailGroup != 0 && (sampleStencil >> 4) != trailGroup);
-            if (centerIsGrass || sampleGroup == grassWithDepth)
+            if (centerIsGrass || sampleGroup == kGrassWithDepth)
             {
                 continue;
             }
@@ -220,7 +221,7 @@ float4 ApplyDepthOutline(float2 uv, float4 sourceColor)
             float relativeDepthDifference = abs(centerDepth - sampleDepth) /
                 max(min(centerDepth, sampleDepth), nearClip);
             // 対象が地面などに接していても、分類の境界に対象色の線を残す。
-            if (centerGroup >= playerGroup && sampleGroup != centerGroup && sampleGroup != grassWithoutDepth)
+            if (centerGroup >= kPlayerGroup && sampleGroup != centerGroup && sampleGroup != kGrassWithoutDepth)
             {
                 relativeDepthDifference = max(relativeDepthDifference, outlineThreshold + transitionWidth);
             }
@@ -228,7 +229,7 @@ float4 ApplyDepthOutline(float2 uv, float4 sourceColor)
             {
                 maxRelativeDepthDifference = relativeDepthDifference;
                 // 輪郭の外側も、手前にある対象の色で描く。
-                outlineGroup = centerGroup == 0 && sampleGroup >= playerGroup && sampleDepth < centerDepth
+                outlineGroup = centerGroup == 0 && sampleGroup >= kPlayerGroup && sampleDepth < centerDepth
                     ? sampleGroup : centerGroup;
             }
         }

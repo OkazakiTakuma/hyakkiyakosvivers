@@ -1,5 +1,7 @@
 #pragma once
 
+#include "GameTime.h"
+
 #include "data/EnemyStatsData.h"
 #include "MathConstants.h"
 
@@ -7,6 +9,8 @@
 #include <cmath>
 #include <optional>
 #include <vector>
+
+namespace SVEngine {
 
 enum class EnemyWaveMotion { Stationary, TowardPlayer, Linear, OrbitPlayer };
 
@@ -38,7 +42,7 @@ inline Vector3 AdvanceEnemyWaveMotion(const EnemyWaveMotionSettings& motion,
 	const Vector3& position, const Vector3& initialOffset, const Vector3* player,
 	float speed, float moveDelta, float moveElapsed) {
 	Vector3 next = position;
-	const float travel = speed * 60.0f * moveDelta;
+	const float travel = speed * GameTime::kReferenceFrameRate * moveDelta;
 	switch (motion.type) {
 	case EnemyWaveMotion::Stationary:
 		break;
@@ -65,3 +69,5 @@ inline Vector3 AdvanceEnemyWaveMotion(const EnemyWaveMotionSettings& motion,
 	}
 	return next;
 }
+
+} // namespace SVEngine

@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>シーンへ引き渡す敵弾生成パラメーターです。</summary>
 struct EnemyShotRequest {
 	Vector3 position{};
@@ -244,4 +246,6 @@ private:
 	bool runtimeSpawned_ = false;
 	bool hasAppliedStats_ = false;
 };
+
+} // namespace SVEngine
 

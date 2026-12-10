@@ -24,6 +24,8 @@
 #include "../../../../../imgui/ImGuizmo.h"
 #endif
 
+namespace SVEngine {
+
 void BaseScene::ApplyCamera(Camera* camera) {
 	if (!camera) {
 		return;
@@ -245,7 +247,7 @@ void BaseScene::InitializeWavePlaytest(const EnemyWave& wave, const std::string&
 		wavePlacementCamera_.emplace();
 		wavePlacementCamera_->SetTranslate(origin + cameraSettings.offset);
 		wavePlacementCamera_->SetRotate(cameraSettings.rotation);
-		wavePlacementCamera_->SetfovY(cameraSettings.fovY);
+		wavePlacementCamera_->SetFovY(cameraSettings.fovY);
 		wavePlacementCamera_->SetNearClip(cameraSettings.nearClip);
 		wavePlacementCamera_->SetFarClip((std::max)(cameraSettings.farClip, 250.0f));
 		SyncWavePlacementEnemies(wave, player);
@@ -410,7 +412,7 @@ void BaseScene::UpdateBossEntrancePresentation() {
 	Entity* boss = FindObjectByName(bossEntrancePresentation_.bossObjectName);
 	if (!boss) {
 		if (Camera* camera = Object3dCommon::GetInstance()->GetDefaultCamera()) {
-			camera->SetfovY(bossEntrancePresentation_.cameraFovY);
+			camera->SetFovY(bossEntrancePresentation_.cameraFovY);
 		}
 		bossEntrancePresentation_ = {};
 		PostEffect::GetInstance()->SetCinematicRadialBlur(0.0f);
@@ -460,7 +462,7 @@ void BaseScene::UpdateBossEntrancePresentation() {
 			-std::asin((std::clamp)(lookDirection.y, -1.0f, 1.0f)),
 			std::atan2(lookDirection.x, lookDirection.z),
 			0.0f});
-		camera->SetfovY(0.50f - impactPulse * 0.06f);
+		camera->SetFovY(0.50f - impactPulse * 0.06f);
 		camera->Update();
 	}
 
@@ -474,7 +476,7 @@ void BaseScene::UpdateBossEntrancePresentation() {
 		PostEffect::GetInstance()->SetCinematicRadialBlur(0.0f);
 		SetGameplayMode(GameplayMode::Playing);
 		if (Camera* camera = Object3dCommon::GetInstance()->GetDefaultCamera()) {
-			camera->SetfovY(bossEntrancePresentation_.cameraFovY);
+			camera->SetFovY(bossEntrancePresentation_.cameraFovY);
 		}
 		ApplyActiveCamera();
 	}
@@ -730,14 +732,14 @@ void BaseScene::UpdateLoopingTerrain() {
 
 	// プレイヤーが中央タイルの端を越えた分だけ、地形側をタイル1枚分ずつ送る。
 	// プレイヤー・敵・弾・ドロップなどのワールド座標は一切変更しない。
-	constexpr float halfWidth = 10.0f;
-	const float width = halfWidth * 2.0f;
+	constexpr float kHalfWidth = 10.0f;
+	const float width = kHalfWidth * 2.0f;
 	const Vector3 playerPosition = playerObject->GetTransform().translate;
 	const Vector3 terrainPosition = centerTerrain->GetTransform().translate;
 	Vector3 shift{};
 	// 1フレームで複数タイル分移動しても、プレイヤーを囲む位置まで追い付かせる。
-	while (playerPosition.x > terrainPosition.x + shift.x + halfWidth) shift.x += width;
-	while (playerPosition.x < terrainPosition.x + shift.x - halfWidth) shift.x -= width;
+	while (playerPosition.x > terrainPosition.x + shift.x + kHalfWidth) shift.x += width;
+	while (playerPosition.x < terrainPosition.x + shift.x - kHalfWidth) shift.x -= width;
 	if (wrapsBothAxes) {
 		constexpr float kHalfDepth = 10.0f;
 		constexpr float kDepth = kHalfDepth * 2.0f;
@@ -954,5 +956,7 @@ Entity* BaseScene::FindFirstCameraObject() {
 Entity* BaseScene::FindObjectByName(const std::string& name) const {
 	return sceneObjects_.FindByName(name);
 }
+
+} // namespace SVEngine
 
 

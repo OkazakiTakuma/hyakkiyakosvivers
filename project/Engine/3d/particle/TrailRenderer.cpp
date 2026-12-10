@@ -6,6 +6,8 @@
 #include <cassert>
 #include <cmath>
 
+namespace SVEngine {
+
 namespace {
 constexpr float kEpsilon = 0.00001f;
 
@@ -262,3 +264,5 @@ void TrailRenderer::CreatePipelineState() {
 		    std::to_string(static_cast<unsigned long>(hr)) + ").\n");
 	}
 }
+
+} // namespace SVEngine

@@ -3,7 +3,7 @@
 #ifdef USE_IMGUI
 #include "base_scene/BaseScene.h"
 
-class DebugBattleScene final : public BaseScene {
+class DebugBattleScene final : public SVEngine::BaseScene {
 public:
 	enum class Action { None, Reset, Retry, StartPreset, Exit };
 
@@ -27,7 +27,7 @@ private:
 	};
 
 	void LoadPresets();
-	void Spawn(const SpawnCommand& command, Entity& player);
+	void Spawn(const SpawnCommand& command, SVEngine::Entity& player);
 
 	std::vector<std::string> enemyTypes_;
 	std::vector<Preset> presets_;

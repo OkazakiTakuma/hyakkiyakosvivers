@@ -2,9 +2,11 @@
 #include <assert.h>
 #include <cmath>
 #include <math.h>
+namespace SVEngine {
+
 static const int kRowHeight = 20;
 static const int kColumnWidth = 60;
-static const float p = 3.1415f;
+static const float kPi = 3.1415f;
 /// <summary>
 /// 2 つの値を加算した結果を返します。
 /// </summary>
@@ -266,7 +268,7 @@ Matrix4x4 MakeRotateXYZMatrix(const Vector3& rotate) {
 /// <param name="scale">拡大率を指定します。</param>
 /// <param name="rotate">回転量を指定します。</param>
 /// <param name="translate">位置を指定します。</param>
-Matrix4x4 MakeAffineMatrix(Vector3 scale, Vector3 rotate, Vector3 translate) {
+Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Vector3& rotate, const Vector3& translate) {
 	Matrix4x4 affineMatrix;
 	Matrix4x4 rotateMatrix = MakeRotateXYZMatrix(rotate);
 	affineMatrix.m[0][0] = scale.x * rotateMatrix.m[0][0];
@@ -372,3 +374,5 @@ Matrix4x4 MakeViewportMatrix(float left, float top, float width, float height, f
 	viewportMatrix.m[3][3] = 1.0f;
 	return viewportMatrix;
 }
+
+} // namespace SVEngine

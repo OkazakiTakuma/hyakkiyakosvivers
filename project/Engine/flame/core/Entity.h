@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>
 /// シーン上の名前、Transform、親子関係とComponent群を所有するエンティティです。
 /// Componentの初期化、更新、描画、破棄を一括して管理します。
@@ -175,4 +177,6 @@ private:
 	std::function<void()> indexChangedCallback_;
 	std::vector<std::unique_ptr<EntityComponent>> components_;
 };
+
+} // namespace SVEngine
 

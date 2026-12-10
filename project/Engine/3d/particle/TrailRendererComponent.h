@@ -8,6 +8,8 @@
 #include <deque>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>GameObjectの移動履歴を収集し、時間とともに消える軌跡を生成します。</summary>
 class TrailRendererComponent : public EntityComponent {
 public:
@@ -131,3 +133,5 @@ private:
 	/// <summary>新しい軌跡点を追加するかを表します。</summary>
 	bool emitting_ = true;
 };
+
+} // namespace SVEngine

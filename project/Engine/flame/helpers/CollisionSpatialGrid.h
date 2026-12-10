@@ -9,6 +9,8 @@
 #include <unordered_set>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>XZ平面上でオブジェクトを管理する、衝突Broad Phase用の一様グリッドです。</summary>
 class CollisionSpatialGrid {
 public:
@@ -163,3 +165,5 @@ private:
 	size_t entryCount_ = 0;
 	std::unordered_map<CellCoordinate, std::vector<Entity*>, CellCoordinateHash> cells_;
 };
+
+} // namespace SVEngine

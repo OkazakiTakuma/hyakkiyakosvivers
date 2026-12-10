@@ -1,5 +1,7 @@
 #pragma once
 
+namespace SVEngine {
+
 /// <summary>
 /// 浮動小数点の幾何計算で共有する許容誤差を定義します。
 /// </summary>
@@ -12,3 +14,5 @@ inline constexpr float kNormalizationEpsilon = 0.00001f;
 inline constexpr float kDirectionEpsilon = 0.0001f;
 
 } // 名前空間 MathConstants
+
+} // namespace SVEngine

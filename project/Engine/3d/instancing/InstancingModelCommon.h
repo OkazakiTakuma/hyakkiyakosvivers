@@ -3,6 +3,8 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+namespace SVEngine {
+
 class InstancingModelCommon {
 public:
     /// <summary>
@@ -41,3 +43,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> readOnlyDepthPipelineState_;
 };
+
+} // namespace SVEngine

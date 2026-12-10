@@ -4,10 +4,16 @@
 
 #include <array>
 
+namespace ShopCatalog {
+inline constexpr int kCharacterUpgradeCount = 5;
+inline constexpr int kDivineBlessingCount = 3;
+inline constexpr int kUpgradeCount = kCharacterUpgradeCount + kDivineBlessingCount;
+} // namespace ShopCatalog
+
 /// <summary>
 /// ゲーム全体の所持金を使い、選択中のプレイヤーへ永続的な能力強化を購入するシーンです。
 /// </summary>
-class ShopScene : public BaseScene {
+class ShopScene : public SVEngine::BaseScene {
 public:
 	/// <summary>ショップ画面で使用する背景、パネル、文字オブジェクトを生成します。</summary>
 	void Initialize() override;
@@ -35,53 +41,53 @@ private:
 	/// <summary>購入成功、所持金不足、最大レベルなどの通知文です。</summary>
 	std::string message_;
 	/// <summary>画面全体を塗る背景です。</summary>
-	std::unique_ptr<Sprite> backgroundSprite_;
+	std::unique_ptr<SVEngine::Sprite> backgroundSprite_;
 	/// <summary>商品一覧を載せる中央パネルです。</summary>
-	std::unique_ptr<Sprite> panelSprite_;
+	std::unique_ptr<SVEngine::Sprite> panelSprite_;
 	/// <summary>3D情景と商品欄を分ける朱色の縦線です。</summary>
-	std::unique_ptr<Sprite> dividerSprite_;
+	std::unique_ptr<SVEngine::Sprite> dividerSprite_;
 	/// <summary>左側の神社情景へ重ねる案内板です。</summary>
-	std::unique_ptr<Sprite> shrineCaptionSprite_;
+	std::unique_ptr<SVEngine::Sprite> shrineCaptionSprite_;
 	/// <summary>各商品をカード状に区切る背景です。</summary>
-	std::array<std::unique_ptr<Sprite>, 8> itemPanelSprites_;
+	std::array<std::unique_ptr<SVEngine::Sprite>, ShopCatalog::kUpgradeCount> itemPanelSprites_;
 	/// <summary>選択中商品の詳細説明を載せる下部パネルです。</summary>
-	std::unique_ptr<Sprite> detailPanelSprite_;
+	std::unique_ptr<SVEngine::Sprite> detailPanelSprite_;
 	/// <summary>祈りが拝殿へ向かう光跡として使う円形スプライトです。</summary>
-	std::array<std::unique_ptr<Sprite>, 6> prayerTrailSprites_;
+	std::array<std::unique_ptr<SVEngine::Sprite>, 6> prayerTrailSprites_;
 	/// <summary>祈りの先端を示す発光スプライトです。</summary>
-	std::unique_ptr<Sprite> prayerOrbSprite_;
+	std::unique_ptr<SVEngine::Sprite> prayerOrbSprite_;
 	/// <summary>祈りの先端へ重ねる外側の柔らかな発光です。</summary>
-	std::unique_ptr<Sprite> prayerOrbGlowSprite_;
+	std::unique_ptr<SVEngine::Sprite> prayerOrbGlowSprite_;
 	/// <summary>巫女の手元から祈りが生まれる瞬間の発光です。</summary>
-	std::unique_ptr<Sprite> prayerSourceGlowSprite_;
+	std::unique_ptr<SVEngine::Sprite> prayerSourceGlowSprite_;
 	/// <summary>祈りの進行方向を示す細い光路です。</summary>
-	std::unique_ptr<Sprite> prayerBeamSprite_;
+	std::unique_ptr<SVEngine::Sprite> prayerBeamSprite_;
 	/// <summary>光路の中央を鋭く見せる白いレーザー芯です。</summary>
-	std::unique_ptr<Sprite> prayerBeamCoreSprite_;
+	std::unique_ptr<SVEngine::Sprite> prayerBeamCoreSprite_;
 	/// <summary>拝殿へ到達した瞬間に広がる光輪です。</summary>
-	std::array<std::unique_ptr<Sprite>, 2> prayerPulseSprites_;
+	std::array<std::unique_ptr<SVEngine::Sprite>, 2> prayerPulseSprites_;
 	/// <summary>拝殿へ届いた祈りの中心に残る柔らかな残光です。</summary>
-	std::unique_ptr<Sprite> prayerArrivalGlowSprite_;
+	std::unique_ptr<SVEngine::Sprite> prayerArrivalGlowSprite_;
 	/// <summary>祈りの到達時に外へ散る小さな光です。</summary>
-	std::array<std::unique_ptr<Sprite>, 6> prayerSparkSprites_;
+	std::array<std::unique_ptr<SVEngine::Sprite>, 6> prayerSparkSprites_;
 	/// <summary>祈りの到達点から四方へ放射するレーザーの外光と芯です。</summary>
-	std::array<std::unique_ptr<Sprite>, 8> prayerLaserSprites_;
+	std::array<std::unique_ptr<SVEngine::Sprite>, 8> prayerLaserSprites_;
 	/// <summary>ショップ見出しの文字です。</summary>
-	std::unique_ptr<Entity> titleTextObject_;
+	std::unique_ptr<SVEngine::Entity> titleTextObject_;
 	/// <summary>共有所持金と強化対象プレイヤーの表示です。</summary>
-	std::unique_ptr<Entity> moneyTextObject_;
+	std::unique_ptr<SVEngine::Entity> moneyTextObject_;
 	/// <summary>左側の3D情景が祈祷所であることを示す表示です。</summary>
-	std::unique_ptr<Entity> shrineCaptionTextObject_;
+	std::unique_ptr<SVEngine::Entity> shrineCaptionTextObject_;
 	/// <summary>個別強化と全体強化の列見出しです。</summary>
-	std::array<std::unique_ptr<Entity>, 2> categoryTextObjects_;
+	std::array<std::unique_ptr<SVEngine::Entity>, 2> categoryTextObjects_;
 	/// <summary>キャラクター強化5種類と全体商品3種類を表示する行です。</summary>
-	std::array<std::unique_ptr<Entity>, 8> itemTextObjects_;
+	std::array<std::unique_ptr<SVEngine::Entity>, ShopCatalog::kUpgradeCount> itemTextObjects_;
 	/// <summary>選択中商品の効果と購入内容を表示します。</summary>
-	std::unique_ptr<Entity> detailTextObject_;
+	std::unique_ptr<SVEngine::Entity> detailTextObject_;
 	/// <summary>購入結果や購入不可理由を表示します。</summary>
-	std::unique_ptr<Entity> messageTextObject_;
+	std::unique_ptr<SVEngine::Entity> messageTextObject_;
 	/// <summary>選択、購入、終了操作の説明です。</summary>
-	std::unique_ptr<Entity> instructionTextObject_;
+	std::unique_ptr<SVEngine::Entity> instructionTextObject_;
 	/// <summary>巫女モデルの初期姿勢を祈祷ポーズへ変更済みかを示します。</summary>
 	bool prayerPoseApplied_ = false;
 	/// <summary>購入成功からの祈り演出経過秒です。負値は停止中を表します。</summary>

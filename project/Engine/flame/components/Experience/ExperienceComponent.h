@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <string>
 
+namespace SVEngine {
+
 /// <summary>経験値アイテムをプレイヤーへ吸着させ、接触時に経験値を付与します。</summary>
 class ExperienceComponent : public EntityComponent {
 public:
@@ -120,4 +122,6 @@ private:
 	/// <summary>圧縮処理によって消費され、通常回収から除外されたかを表します。</summary>
 	bool consumedByCompression_ = false;
 };
+
+} // namespace SVEngine
 

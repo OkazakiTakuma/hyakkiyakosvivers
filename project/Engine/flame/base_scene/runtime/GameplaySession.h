@@ -2,6 +2,8 @@
 
 #include "base_scene/StageResultData.h"
 
+namespace SVEngine {
+
 /// <summary>
 /// 1回のゲームプレイに属する進行状態を所有します。
 /// シーン描画やEntity管理から独立させ、戦績と一時停止理由の正本を一か所に保ちます。
@@ -50,3 +52,5 @@ private:
 	int challengeMoneyEarned_ = 0;
 	float survivalTimeSeconds_ = 0.0f;
 };
+
+} // namespace SVEngine

@@ -7,6 +7,8 @@
 #include <pdh.h>
 #include <pdhmsg.h>
 
+namespace SVEngine {
+
 /// <summary>WindowsのCPU・GPUカウンターから実行時負荷を収集します。</summary>
 class PerformanceMonitor {
 public:
@@ -48,3 +50,5 @@ private:
 	std::future<void> updateFuture_;
 	bool isUpdateRunning_ = false;
 };
+
+} // namespace SVEngine

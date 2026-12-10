@@ -4,6 +4,8 @@
 #include "GameTime.h"
 #include "../object/Object3dCommon.h"
 
+namespace SVEngine {
+
 void GrassInstancingModel::Initialize(uint32_t maxInstanceCount) {
 	// Instancing.VS.hlsl: 4 pairs of edge vertices plus the tip.
 	InstancingModel::Initialize(maxInstanceCount, 1.45f, 9);
@@ -61,3 +63,5 @@ void GrassInstancingModel::WriteVisibleInstance(
 	instanceData_[index].padding[1] = 0.0f;
 	instanceData_[index].padding[2] = 0.0f;
 }
+
+} // namespace SVEngine

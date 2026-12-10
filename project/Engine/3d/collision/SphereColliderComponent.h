@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace SVEngine {
+
 class SphereColliderComponent : public EntityComponent {
 public:
 	/// <summary>
@@ -113,3 +115,5 @@ private:
 	// 現在フレームで他コライダーと衝突しているかを保持します。
 	bool isColliding_ = false;
 };
+
+} // namespace SVEngine

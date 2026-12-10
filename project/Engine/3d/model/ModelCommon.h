@@ -1,5 +1,7 @@
 #pragma once
 
+namespace SVEngine {
+
 class DirectXCommon;
 
 class ModelCommon {
@@ -25,3 +27,5 @@ public:
 private:
 	DirectXCommon* dxCommon_ = nullptr;
 };
+
+} // namespace SVEngine

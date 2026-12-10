@@ -6,6 +6,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <json.hpp>
 #include <utility>
 
@@ -13,7 +14,12 @@
 #include "../../../imgui/imgui.h"
 #endif
 
+namespace SVEngine {
+
 namespace {
+constexpr size_t kEffectCacheLimitBytes = 128 * 1024 * 1024;
+constexpr size_t kMaxConcurrentEffects = 48;
+
 using Json = nlohmann::json;
 namespace fs = std::filesystem;
 const fs::path kAudioRoot = "Resources/Audio";
@@ -123,9 +129,12 @@ bool AudioManager::LoadSettings() {
 			event.cooldown = std::clamp(json.value("cooldown", event.cooldown), 0.0f, 5.0f);
 			event.maxVoices = std::clamp(json.value("maxVoices", event.maxVoices), 1, 16);
 			const std::string bus = json.value("bus", std::string(kBusNames[static_cast<size_t>(event.bus)]));
-			if (bus == "BGM") event.bus = Bus::Bgm;
-			if (bus == "SE") event.bus = Bus::Se;
-			if (bus == "UI") event.bus = Bus::Ui;
+			for (size_t index = 0; index < std::size(kBusNames); ++index) {
+				if (bus == kBusNames[index]) {
+					event.bus = static_cast<Bus>(index);
+					break;
+				}
+			}
 		}
 		settings_ = std::move(loaded);
 		return true;
@@ -204,7 +213,7 @@ std::unique_ptr<AudioManager::Playback> AudioManager::Start(
 			for (const auto& [key, entry] : effectCache_) {
 				if (entry) bytes += entry->buffer.size();
 			}
-			if (bytes > 128 * 1024 * 1024) effectCache_.clear();
+			if (bytes > kEffectCacheLimitBytes) effectCache_.clear();
 			effectCache_.emplace(path, sound);
 		}
 	}
@@ -288,7 +297,7 @@ void AudioManager::Update(float seconds) {
 void AudioManager::PlayEvent(SoundEvent event) {
 	const auto index = static_cast<size_t>(event);
 	const auto& setting = settings_.events[index];
-	if (setting.clips.empty() || cooldowns_[index] > 0.0f || effects_.size() >= 48) {
+	if (setting.clips.empty() || cooldowns_[index] > 0.0f || effects_.size() >= kMaxConcurrentEffects) {
 		return;
 	}
 	const auto sameEvent = std::count_if(effects_.begin(), effects_.end(), [event](const auto& effect) {
@@ -387,7 +396,7 @@ void AudioManager::DrawEditor(bool* open) {
 		if (ImGui::Button("試聴")) Preview(clip, loop, volume, bus);
 		ImGui::EndDisabled();
 	};
-	constexpr ImGuiSliderFlags clampSlider = ImGuiSliderFlags_AlwaysClamp;
+	constexpr ImGuiSliderFlags kClampSlider = ImGuiSliderFlags_AlwaysClamp;
 	if (ImGui::BeginTabBar("AudioSettingsTabs")) {
 		if (ImGui::BeginTabItem("シーン音響")) {
 			if (scenePath_.empty()) {
@@ -402,9 +411,9 @@ void AudioManager::DrawEditor(bool* open) {
 					ImGui::SameLine();
 					previewButton(track.clip, track.loop, track.volume, bus);
 					dirty_ |= ImGui::Checkbox("ループ", &track.loop);
-					dirty_ |= ImGui::SliderFloat("音量", &track.volume, 0.0f, 1.0f, "%.2f", clampSlider);
-					dirty_ |= ImGui::SliderFloat("フェードイン", &track.fadeIn, 0.0f, 10.0f, "%.2f 秒", clampSlider);
-					dirty_ |= ImGui::SliderFloat("フェードアウト", &track.fadeOut, 0.0f, 10.0f, "%.2f 秒", clampSlider);
+					dirty_ |= ImGui::SliderFloat("音量", &track.volume, 0.0f, 1.0f, "%.2f", kClampSlider);
+					dirty_ |= ImGui::SliderFloat("フェードイン", &track.fadeIn, 0.0f, 10.0f, "%.2f 秒", kClampSlider);
+					dirty_ |= ImGui::SliderFloat("フェードアウト", &track.fadeOut, 0.0f, 10.0f, "%.2f 秒", kClampSlider);
 					ImGui::PopID();
 				};
 				drawTrack("BGM", scene.bgm, Bus::Bgm);
@@ -447,10 +456,10 @@ void AudioManager::DrawEditor(bool* open) {
 						event.bus = static_cast<Bus>(bus);
 						dirty_ = true;
 					}
-					dirty_ |= ImGui::SliderFloat("音量", &event.volume, 0.0f, 1.0f, "%.2f", clampSlider);
-					dirty_ |= ImGui::SliderFloat("ピッチの変化幅", &event.pitchVariation, 0.0f, 0.5f, "±%.2f", clampSlider);
-					dirty_ |= ImGui::SliderFloat("最短再生間隔", &event.cooldown, 0.0f, 5.0f, "%.2f 秒", clampSlider);
-					dirty_ |= ImGui::SliderInt("最大同時再生数", &event.maxVoices, 1, 16, "%d", clampSlider);
+					dirty_ |= ImGui::SliderFloat("音量", &event.volume, 0.0f, 1.0f, "%.2f", kClampSlider);
+					dirty_ |= ImGui::SliderFloat("ピッチの変化幅", &event.pitchVariation, 0.0f, 0.5f, "±%.2f", kClampSlider);
+					dirty_ |= ImGui::SliderFloat("最短再生間隔", &event.cooldown, 0.0f, 5.0f, "%.2f 秒", kClampSlider);
+					dirty_ |= ImGui::SliderInt("最大同時再生数", &event.maxVoices, 1, 16, "%d", kClampSlider);
 					ImGui::BeginDisabled(event.clips.empty() || !initialized_);
 					if (ImGui::Button("イベントを試聴")) {
 						std::uniform_int_distribution<size_t> clip(0, event.clips.size() - 1);
@@ -464,9 +473,9 @@ void AudioManager::DrawEditor(bool* open) {
 			ImGui::EndTabItem();
 		}
 		if (ImGui::BeginTabItem("全体音量")) {
-			dirty_ |= ImGui::SliderFloat("Master", &draft_.master, 0.0f, 1.0f, "%.2f", clampSlider);
+			dirty_ |= ImGui::SliderFloat("Master", &draft_.master, 0.0f, 1.0f, "%.2f", kClampSlider);
 			for (size_t i = 0; i < draft_.buses.size(); ++i) {
-				dirty_ |= ImGui::SliderFloat(kBusNames[i], &draft_.buses[i], 0.0f, 1.0f, "%.2f", clampSlider);
+				dirty_ |= ImGui::SliderFloat(kBusNames[i], &draft_.buses[i], 0.0f, 1.0f, "%.2f", kClampSlider);
 			}
 			ImGui::EndTabItem();
 		}
@@ -477,3 +486,5 @@ void AudioManager::DrawEditor(bool* open) {
 	(void)open;
 #endif
 }
+
+} // namespace SVEngine

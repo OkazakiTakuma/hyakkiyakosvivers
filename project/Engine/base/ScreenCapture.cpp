@@ -18,6 +18,8 @@
 #pragma comment(lib, "mfuuid.lib")
 #pragma comment(lib, "windowscodecs.lib")
 
+namespace SVEngine {
+
 namespace {
 // 出力動画はゲームのフレーム上限と同じ 60 fps、H.264 12 Mbps とする。
 constexpr uint32_t kRecordingFrameRate = 60;
@@ -287,3 +289,5 @@ std::filesystem::path ScreenCapture::MakeCapturePath(const wchar_t* prefix, cons
 		extension);
 	return directory / filename;
 }
+
+} // namespace SVEngine

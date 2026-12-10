@@ -25,6 +25,8 @@
 #include "../../../../../imgui/ImGuizmo.h"
 #endif
 
+namespace SVEngine {
+
 namespace {
 // 新規取得の除外条件を通常レベルアップとボス報酬で共有する。装備済み武器の強化には使用しない。
 std::unordered_set<std::string> GetOtherPlayerInitialAttacks(const PlayerComponent& player) {
@@ -82,7 +84,7 @@ public:
 		points.reserve(kSegments + 1);
 		// behindは後方へのずれ、spanは横の広がり、widthは帯の太さ（いずれも弾サイズ基準）。
 		// 同じ点配列を各レイヤーで再利用する。Submit側が点列をコピーして保持する。
-		auto submitArc = [&](float behind, float span, float width, Vector4 color) {
+		auto submitArc = [&](float behind, float span, float width, const Vector4& color) {
 			points.clear();
 			for (int i = 0; i <= kSegments; ++i) {
 				const float t = static_cast<float>(i) / kSegments;
@@ -97,8 +99,8 @@ public:
 				const float taper = (i == 0 || i == kSegments) ? 0.0f : std::sin(MathConstants::kPi * t);
 				points.push_back({position, taper});
 			}
-			color.w *= fade;
-			TrailRenderer::GetInstance()->Submit(points, size * width, color, {color.x, color.y, color.z, 0.0f});
+			const Vector4 fadedColor{color.x, color.y, color.z, color.w * fade};
+			TrailRenderer::GetInstance()->Submit(points, size * width, fadedColor, {color.x, color.y, color.z, 0.0f});
 		};
 
 		// 後方の薄い残光、青い外光、白熱した刃先の順に加算合成する。
@@ -142,10 +144,10 @@ public:
 		const float rotation = elapsedSeconds_ * (isSuper_ ? 1.75f : 1.15f);
 		const Vector3 center = anchor_->GetTransform().translate + Vector3{0.0f, height_, 0.0f};
 
-		auto submit = [&](const std::vector<TrailRenderPoint>& points, float width, Vector4 color) {
-			color.w *= envelope;
+		auto submit = [&](const std::vector<TrailRenderPoint>& points, float width, const Vector4& color) {
+			const Vector4 fadedColor{color.x, color.y, color.z, color.w * envelope};
 			TrailRenderer::GetInstance()->Submit(
-			    points, width, color, {color.x * 0.42f, color.y * 0.42f, color.z * 0.42f, 0.0f});
+			    points, width, fadedColor, {color.x * 0.42f, color.y * 0.42f, color.z * 0.42f, 0.0f});
 		};
 
 		// アイコンの外周と同じく、炎の朱色と霊気の青を交互の弧として陰陽玉同士の間へ渡す。
@@ -254,11 +256,11 @@ public:
 		auto pointOnCircle = [&](float circleRadius, float angle, float height = 0.0f) {
 			return center + Vector3{std::cos(angle) * circleRadius, height, std::sin(angle) * circleRadius};
 		};
-		auto submitPath = [&](const std::vector<TrailRenderPoint>& points, float width, Vector4 color, float alphaRate = 1.0f) {
-			color.w *= alphaRate;
-			TrailRenderer::GetInstance()->Submit(points, width, color, {color.x * 0.35f, color.y * 0.55f, color.z * 0.35f, 0.0f});
+		auto submitPath = [&](const std::vector<TrailRenderPoint>& points, float width, const Vector4& color, float alphaRate = 1.0f) {
+			const Vector4 fadedColor{color.x, color.y, color.z, color.w * alphaRate};
+			TrailRenderer::GetInstance()->Submit(points, width, fadedColor, {color.x * 0.35f, color.y * 0.55f, color.z * 0.35f, 0.0f});
 		};
-		auto submitRing = [&](float circleRadius, float height, float width, Vector4 color, float angleOffset, float alphaRate = 1.0f) {
+		auto submitRing = [&](float circleRadius, float height, float width, const Vector4& color, float angleOffset, float alphaRate = 1.0f) {
 			constexpr int kSegments = 64;
 			std::vector<TrailRenderPoint> ring;
 			ring.reserve(kSegments + 1);
@@ -422,10 +424,10 @@ public:
 		const float envelope = appear * fade;
 		const Vector3 center = owner->GetTransform().translate + Vector3{0.0f, -centerHeight_ + 0.06f, 0.0f};
 
-		auto submitFlame = [&](const std::vector<TrailRenderPoint>& points, float width, Vector4 head, Vector4 tail) {
-			head.w *= envelope;
-			tail.w *= envelope;
-			TrailRenderer::GetInstance()->Submit(points, width, head, tail);
+		auto submitFlame = [&](const std::vector<TrailRenderPoint>& points, float width, const Vector4& head, const Vector4& tail) {
+			const Vector4 fadedHead{head.x, head.y, head.z, head.w * envelope};
+			const Vector4 fadedTail{tail.x, tail.y, tail.z, tail.w * envelope};
+			TrailRenderer::GetInstance()->Submit(points, width, fadedHead, fadedTail);
 		};
 
 		// 燃焼範囲の境界を赤熱した円として表示し、実際の当たり判定半径を読み取りやすくする。
@@ -806,13 +808,27 @@ private:
 };
 
 // 圧縮後も経験値の段階を見た目で判別できるよう、単位ごとの表示色を返します。
-Vector4 GetExperienceColor(int denomination) {
-	switch (denomination) {
-	case 100: return {1.0f, 0.65f, 0.08f, 1.0f};
-	case 50: return {0.72f, 0.25f, 1.0f, 1.0f};
-	case 10: return {0.20f, 1.0f, 0.35f, 1.0f};
-	default: return {0.15f, 0.75f, 1.0f, 1.0f};
+struct ExperienceAppearance {
+	int denomination;
+	Vector4 color;
+	float scale;
+};
+
+const ExperienceAppearance& GetExperienceAppearance(int denomination) {
+	static const ExperienceAppearance kAppearances[] = {
+		{100, {1.0f, 0.65f, 0.08f, 1.0f}, 0.55f},
+		{50, {0.72f, 0.25f, 1.0f, 1.0f}, 0.48f},
+		{10, {0.20f, 1.0f, 0.35f, 1.0f}, 0.41f},
+	};
+	static const ExperienceAppearance kDefault{1, {0.15f, 0.75f, 1.0f, 1.0f}, 0.35f};
+	for (const auto& appearance : kAppearances) {
+		if (appearance.denomination == denomination) return appearance;
 	}
+	return kDefault;
+}
+
+Vector4 GetExperienceColor(int denomination) {
+	return GetExperienceAppearance(denomination).color;
 }
 
 // 発射順に赤・青・緑・黄・白・紫を循環させる。
@@ -839,12 +855,7 @@ Vector4 GetMagatamaTrailTailColor(int colorIndex) {
 
 // 高い経験値ほど大きく表示するため、単位ごとのモデル倍率を返します。
 float GetExperienceScale(int denomination) {
-	switch (denomination) {
-	case 100: return 0.55f;
-	case 50: return 0.48f;
-	case 10: return 0.41f;
-	default: return 0.35f;
-	}
+	return GetExperienceAppearance(denomination).scale;
 }
 
 bool RegisterEnemyPlayerContact(Entity* objectA, Entity* objectB, std::vector<EnemyPlayerContact>& contacts) {
@@ -952,5 +963,7 @@ bool IntersectScreenRayToHeight(Camera* camera, const Vector2& ndc, float height
 	return true;
 }
 }
+
+} // namespace SVEngine
 
 

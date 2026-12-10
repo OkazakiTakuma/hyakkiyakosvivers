@@ -1,5 +1,7 @@
 #include "components/EnemySpawnPoint/EnemySpawnPointComponent.h"
 
+namespace SVEngine {
+
 void EnemySpawnPointComponent::Update() {
 		// カメラの変化へ追従して候補点を更新し、生成が有効な間だけ経過時間を進める。
 		RecalculateSpawnPoints();
@@ -270,7 +272,8 @@ bool EnemySpawnPointComponent::ConsumeSpawnRequest(float spawnsPerMinute, Vector
 		}
 
 		spawnTimerSeconds_ += GameTime::GetDeltaTime();
-		const float spawnInterval = 60.0f / spawnsPerMinute;
+		constexpr float kSecondsPerMinute = 60.0f;
+		const float spawnInterval = kSecondsPerMinute / spawnsPerMinute;
 		if (spawnTimerSeconds_ < spawnInterval) {
 			return false;
 		}
@@ -355,4 +358,6 @@ void EnemySpawnPointComponent::RecalculateSpawnPoints() {
 			});
 		}
 	}
+
+} // namespace SVEngine
 

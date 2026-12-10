@@ -4,6 +4,8 @@
 
 #include <cstddef>
 
+namespace SVEngine {
+
 class SceneWorld;
 class Entity;
 
@@ -53,3 +55,5 @@ private:
 	// Update開始時に各項目をリセットし、直近フレームの値だけを保持する。
 	DebugStats collisionDebugStats_{};
 };
+
+} // namespace SVEngine

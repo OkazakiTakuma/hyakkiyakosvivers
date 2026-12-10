@@ -22,6 +22,8 @@
 #endif
 #include "base_scene/details/BaseSceneRuntimeDetails.h"
 
+namespace SVEngine {
+
 namespace {
 constexpr float kWallClearance = 0.001f;
 
@@ -307,5 +309,7 @@ void CombatSystem::UpdateColliderCollisions(SceneWorld& sceneObjects, bool swept
 /// <summary>
 /// マウスクリックによるエディタオブジェクト選択を更新します。
 /// </summary>
+
+} // namespace SVEngine
 
 

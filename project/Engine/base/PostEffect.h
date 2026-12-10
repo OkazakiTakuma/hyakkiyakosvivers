@@ -7,6 +7,8 @@
 #include <vector>
 #include <wrl/client.h>
 
+namespace SVEngine {
+
 class PostEffect {
 public:
 	/// <summary>
@@ -275,3 +277,5 @@ private:
 	float fogDistanceEnd_ = 48.0f;
 	bool fogHighQuality_ = false;
 };
+
+} // namespace SVEngine

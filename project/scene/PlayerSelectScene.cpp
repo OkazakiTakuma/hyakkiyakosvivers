@@ -15,6 +15,8 @@
 #include <sstream>
 #include <Xinput.h>
 
+using namespace SVEngine;
+
 namespace {
 constexpr const char* kUiFontName = "Yu Gothic UI";
 constexpr float kPi = 3.14159265f;
@@ -73,7 +75,7 @@ void PlayerSelectScene::Initialize() {
 	previewCamera_ = std::make_unique<Camera>();
 	previewCamera_->SetTranslate({0.0f, 2.2f, -8.5f});
 	previewCamera_->SetRotate({0.12f, 0.0f, 0.0f});
-	previewCamera_->SetfovY(0.62f);
+	previewCamera_->SetFovY(0.62f);
 	previewCamera_->SetNearClip(0.1f);
 	previewCamera_->SetFarClip(100.0f);
 	CreateUi();

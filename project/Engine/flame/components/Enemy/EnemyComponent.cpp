@@ -6,6 +6,8 @@
 #include "collision/SphereColliderComponent.h"
 #include "PostEffect.h"
 
+namespace SVEngine {
+
 namespace {
 
 EnemyBehaviorPresentation MakeColoredPresentation(const char* modelFilePath, const Vector4& color) {
@@ -482,10 +484,10 @@ void EnemyComponent::Draw3D() {
 			        ? Vector4{0.75f + 0.25f * progress, 0.25f, 1.0f, 1.0f}
 			        : Vector4{0.20f, 1.0f, 0.40f + 0.35f * progress, 1.0f})
 			: Vector4{1.0f, 0.05f + 0.25f * progress, 0.02f, 1.0f};
-		constexpr int segmentCount = 24;
-		for (int index = 0; index < segmentCount; ++index) {
-			const float angleA = static_cast<float>(index) * (2.0f * MathConstants::kPi / static_cast<float>(segmentCount));
-			const float angleB = static_cast<float>(index + 1) * (2.0f * MathConstants::kPi / static_cast<float>(segmentCount));
+		constexpr int kSegmentCount = 24;
+		for (int index = 0; index < kSegmentCount; ++index) {
+			const float angleA = static_cast<float>(index) * (2.0f * MathConstants::kPi / static_cast<float>(kSegmentCount));
+			const float angleB = static_cast<float>(index + 1) * (2.0f * MathConstants::kPi / static_cast<float>(kSegmentCount));
 			const Vector3 pointA = center + Vector3{std::cos(angleA) * radius, 0.0f, std::sin(angleA) * radius};
 			const Vector3 pointB = center + Vector3{std::cos(angleB) * radius, 0.0f, std::sin(angleB) * radius};
 			LineDrawer::GetInstance()->DrawLine(pointA, pointB, color, true);
@@ -1235,24 +1237,24 @@ void EnemyComponent::UpdateNightSlashBoss(EulerTransform& transform, const Vecto
 
 void EnemyComponent::ChangeNightSlashState(NightSlashState state) {
 	// Stateオブジェクトは内部データを持たないため全個体で共有し、遷移時の動的確保を避ける。
-	static const NightSlashApproachState approachState;
-	static const NightSlashWindupState windupState;
-	static const NightSlashDashingState dashingState;
-	static const NightSlashSlashingState slashingState;
-	static const NightSlashRangedWindupState rangedWindupState;
-	static const NightSlashRangedFiringState rangedFiringState;
-	static const NightSlashRecoveringState recoveringState;
+	static const NightSlashApproachState kApproachState;
+	static const NightSlashWindupState kWindupState;
+	static const NightSlashDashingState kDashingState;
+	static const NightSlashSlashingState kSlashingState;
+	static const NightSlashRangedWindupState kRangedWindupState;
+	static const NightSlashRangedFiringState kRangedFiringState;
+	static const NightSlashRecoveringState kRecoveringState;
 
 	nightSlashState_ = state;
 	stateTimer_ = 0.0f;
 	switch (state) {
-	case NightSlashState::Approach: nightSlashStateObject_ = &approachState; break;
-	case NightSlashState::Windup: nightSlashStateObject_ = &windupState; break;
-	case NightSlashState::Dashing: nightSlashStateObject_ = &dashingState; break;
-	case NightSlashState::Slashing: nightSlashStateObject_ = &slashingState; break;
-	case NightSlashState::RangedWindup: nightSlashStateObject_ = &rangedWindupState; break;
-	case NightSlashState::RangedFiring: nightSlashStateObject_ = &rangedFiringState; break;
-	case NightSlashState::Recovering: nightSlashStateObject_ = &recoveringState; break;
+	case NightSlashState::Approach: nightSlashStateObject_ = &kApproachState; break;
+	case NightSlashState::Windup: nightSlashStateObject_ = &kWindupState; break;
+	case NightSlashState::Dashing: nightSlashStateObject_ = &kDashingState; break;
+	case NightSlashState::Slashing: nightSlashStateObject_ = &kSlashingState; break;
+	case NightSlashState::RangedWindup: nightSlashStateObject_ = &kRangedWindupState; break;
+	case NightSlashState::RangedFiring: nightSlashStateObject_ = &kRangedFiringState; break;
+	case NightSlashState::Recovering: nightSlashStateObject_ = &kRecoveringState; break;
 	}
 }
 
@@ -1594,4 +1596,6 @@ void EnemyComponent::BeginNightSlashDash(const EulerTransform& transform) {
 		dashDirection_ = Length(dashVector) > MathConstants::kDirectionEpsilon ? Normalize(dashVector) : forward;
 		ChangeNightSlashState(NightSlashState::Dashing);
 	}
+
+} // namespace SVEngine
 

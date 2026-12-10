@@ -10,6 +10,8 @@
 #include <unordered_map>
 #include <utility>
 
+namespace SVEngine {
+
 /// <summary>
 /// テクスチャの読み込み、GPUリソース、SRVとファイルパスの対応を一元管理します。
 /// 同じテクスチャの重複読み込みを防ぎ、描画機能へ参照情報を提供します。
@@ -45,7 +47,7 @@ public:
 	/// 必要なリソースを準備し、オブジェクトを初期化します。
 	/// </summary>
 	/// <param name="dxcommon">DirectX 共通処理へアクセスするための参照を指定します。</param>
-	void Initialize(DirectXCommon* dxcommon);
+	void Initialize(DirectXCommon* dxCommon);
 	/// <summary>
 	/// 確保したリソースを解放し、終了処理を行います。
 	/// </summary>
@@ -80,13 +82,13 @@ public:
 	uint32_t GetTextureIndexByFilePath(const std::string& filepath);
 	D3D12_GPU_DESCRIPTOR_HANDLE GetSRVHandleGPU(const std::string& filePath) {
 		assert(!SrvManager::GetInstance()->IsOverAllocated());
-		assert(textureDatas.contains(filePath));
-		return textureDatas.at(filePath).srvHandleGPU;
+		assert(texturesByPath_.contains(filePath));
+		return texturesByPath_.at(filePath).srvHandleGPU;
 	}
 	const DirectX::TexMetadata& GetTextureMetadata(const std::string& filePath) {
 		assert(!SrvManager::GetInstance()->IsOverAllocated());
-		assert(textureDatas.contains(filePath));
-		return textureDatas.at(filePath).metadata;
+		assert(texturesByPath_.contains(filePath));
+		return texturesByPath_.at(filePath).metadata;
 	}
 	/// <summary>
 	/// 読み込み済みテクスチャのファイルパス一覧を取得します。
@@ -126,7 +128,9 @@ private:
 	void UploadAndTransition(TextureData& textureData, const DirectX::ScratchImage& image) const;
 
 	/// <summary>識別キーと、読み込み済みテクスチャ情報の対応表です。</summary>
-	std::unordered_map<std::string, TextureData> textureDatas;
+	std::unordered_map<std::string, TextureData> texturesByPath_;
 	/// <summary>GPUリソースの作成とコマンド発行に使用する共通処理です。</summary>
 	DirectXCommon* dxCommon_ = nullptr;
 };
+
+} // namespace SVEngine

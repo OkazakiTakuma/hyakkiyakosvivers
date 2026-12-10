@@ -8,6 +8,8 @@
 #include <cmath>
 #include <string>
 
+namespace SVEngine {
+
 /// <summary>
 /// 1つのGameObjectの周囲へ、カメラを向く2層の加算Haloを表示します。
 /// 内側は明るい芯のにじみ、外側は大きく薄い光の広がりを担当します。
@@ -130,3 +132,5 @@ private:
 	float pulseSpeed_ = 0.75f;
 	float pulseTime_ = 0.0f;
 };
+
+} // namespace SVEngine

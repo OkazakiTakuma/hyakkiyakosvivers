@@ -7,6 +7,8 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+namespace SVEngine {
+
 const uint32_t kCountOfBlendMode = 6;
 
 class LineCommon {
@@ -55,8 +57,10 @@ private:
 
 private:
     DirectXCommon* dxCommon_ = nullptr;
-    Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature = nullptr;
+    Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_ = nullptr;
     // 深度モードとブレンドモードの組み合わせごとにパイプラインステートをキャッシュします。
-    std::array<std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>, kCountOfBlendMode>, 2> graphicsPipelineStates;
+    std::array<std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>, kCountOfBlendMode>, 2> graphicsPipelineStates_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> filledTrianglePipelineState_;
 };
+
+} // namespace SVEngine

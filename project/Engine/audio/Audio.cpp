@@ -3,6 +3,8 @@
 
 #include <cstring>
 
+namespace SVEngine {
+
 Audio::Audio() = default;
 
 Audio::~Audio() { Finalize(); }
@@ -20,15 +22,15 @@ bool Audio::Initialize() {
 		return false;
 	}
 
-	hr = XAudio2Create(&pXAudio2, 0, XAUDIO2_DEFAULT_PROCESSOR);
+	hr = XAudio2Create(&xAudio2_, 0, XAUDIO2_DEFAULT_PROCESSOR);
 	if (FAILED(hr)) {
 		MFShutdown();
 		return false;
 	}
 
-	hr = pXAudio2->CreateMasteringVoice(&pMasterVoice);
+	hr = xAudio2_->CreateMasteringVoice(&masterVoice_);
 	if (FAILED(hr)) {
-		pXAudio2.Reset();
+		xAudio2_.Reset();
 		MFShutdown();
 		return false;
 	}
@@ -41,12 +43,12 @@ bool Audio::Initialize() {
 /// 確保したリソースを解放し、終了処理を行います。
 /// </summary>
 void Audio::Finalize() {
-	if (pMasterVoice != nullptr) {
-		pMasterVoice->DestroyVoice();
-		pMasterVoice = nullptr;
+	if (masterVoice_ != nullptr) {
+		masterVoice_->DestroyVoice();
+		masterVoice_ = nullptr;
 	}
 
-	pXAudio2.Reset();
+	xAudio2_.Reset();
 
 	if (isInitialized_) {
 		MFShutdown();
@@ -105,7 +107,7 @@ bool Audio::LoadWave(const std::wstring& filename, SoundData& outData) {
 		return false;
 	}
 
-	constexpr size_t maxDecodedBytes = 128 * 1024 * 1024;
+	constexpr size_t kMaxDecodedBytes = 128 * 1024 * 1024;
 	while (true) {
 		Microsoft::WRL::ComPtr<IMFSample> pSample = nullptr;
 		DWORD flags = 0;
@@ -119,7 +121,7 @@ bool Audio::LoadWave(const std::wstring& filename, SoundData& outData) {
 			DWORD length = 0;
 			if (FAILED(pSample->ConvertToContiguousBuffer(&buffer)) ||
 			    FAILED(buffer->GetCurrentLength(&length)) ||
-			    length > maxDecodedBytes - decoded.buffer.size()) {
+			    length > kMaxDecodedBytes - decoded.buffer.size()) {
 				return false;
 			}
 			if (length > 0) {
@@ -149,12 +151,12 @@ bool Audio::LoadWave(const std::wstring& filename, SoundData& outData) {
 /// 読み込まれた音声データを再生します。
 /// </summary>
 IXAudio2SourceVoice* Audio::Play(const SoundData& soundData, bool loop, float volume, float pitch) {
-	if (!pXAudio2 || soundData.buffer.empty()) {
+	if (!xAudio2_ || soundData.buffer.empty()) {
 		return nullptr;
 	}
 
 	IXAudio2SourceVoice* pSourceVoice = nullptr;
-	HRESULT hr = pXAudio2->CreateSourceVoice(&pSourceVoice, &soundData.format.Format);
+	HRESULT hr = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.format.Format);
 	if (FAILED(hr)) {
 		return nullptr;
 	}
@@ -172,3 +174,5 @@ IXAudio2SourceVoice* Audio::Play(const SoundData& soundData, bool loop, float vo
 	}
 	return pSourceVoice;
 }
+
+} // namespace SVEngine

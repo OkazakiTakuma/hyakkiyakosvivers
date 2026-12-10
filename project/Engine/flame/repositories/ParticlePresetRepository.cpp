@@ -7,6 +7,8 @@
 #include <fstream>
 #include <iomanip>
 
+namespace SVEngine {
+
 namespace {
 // 保存ファイルがまだ無い場合も、呼び出し側が空の一覧として扱えるようにする。
 nlohmann::json LoadRoot() {
@@ -78,3 +80,5 @@ bool Save(const std::string& presetName, const ParticlePresetData& preset) {
 }
 
 } // namespace ParticlePresetRepository
+
+} // namespace SVEngine

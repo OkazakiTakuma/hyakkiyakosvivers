@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+namespace SVEngine {
+
 class Entity;
 class SceneWorld;
 
@@ -52,3 +54,5 @@ private:
 	// Entityの再配置やコンテナ更新後も検索し直せるよう、非所有ポインタではなく名前を保持する。
 	std::string activeBossObjectName_;
 };
+
+} // namespace SVEngine

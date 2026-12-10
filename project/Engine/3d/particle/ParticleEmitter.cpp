@@ -9,10 +9,19 @@
 #include <cstdlib>
 #include <iomanip>
 
+namespace SVEngine {
+
 using StringUtility::Utf8ToPath;
 
 
 namespace {
+ParticleEmitParam MakeDefaultEmitterParams() {
+	ParticleEmitParam params{};
+	params.randomVelocityRange = {0.0f, 0.0f, 0.0f};
+	params.isBillboard = true;
+	return params;
+}
+
 /// <summary>
 /// 指定条件に基づくランダムな値を生成します。
 /// </summary>
@@ -101,31 +110,7 @@ ParticleEmitter::ParticleEmitter() : groupName_(""), count_(0), frequency_(0.0f)
 	transform_.rotate = { 0.0f, 0.0f, 0.0f };
 	transform_.translate = { 0.0f, 0.0f, 0.0f };
 
-	emitParam_.scale = { 1.0f, 1.0f, 1.0f };
-	emitParam_.endScale = { 0.0f, 0.0f, 0.0f };
-
-	emitParam_.baseVelocity = { 0.0f, 0.0f, 0.0f };
-	emitParam_.randomVelocityRange = { 0.0f, 0.0f, 0.0f };
-	emitParam_.acceleration = { 0.0f, 0.0f, 0.0f };
-
-	emitParam_.randomPositionRange = { 0.0f, 0.0f, 0.0f };
-	emitParam_.lifeTime = 1.0f;
-
-	emitParam_.baseRotate = { 0.0f, 0.0f, 0.0f };
-	emitParam_.isRandomRotate = false;
-	emitParam_.randomRotateRange = { 0.0f, 0.0f, 0.0f };
-
-	emitParam_.color = { 1.0f, 1.0f, 1.0f, 1.0f };
-	emitParam_.endColor = { 1.0f, 1.0f, 1.0f, 0.0f };
-
-	emitParam_.randomScaleRange = { 0.0f, 0.0f, 0.0f };
-	emitParam_.count = 1;
-	emitParam_.isBillboard = true;
-	emitParam_.isVortex = false;
-	emitParam_.vortexAngularSpeed = 6.0f;
-	emitParam_.vortexBaseRadius = 0.2f;
-	emitParam_.vortexTopRadius = 3.0f;
-	emitParam_.vortexHeight = 6.0f;
+	emitParam_ = MakeDefaultEmitterParams();
 }
 
 /// <summary>
@@ -281,26 +266,7 @@ void ParticleEmitter::LoadFromJson(const std::string& filePath) {
 	blendMode_ = kBlendModeNormal;
 	meshType_ = kMeshTypeQuad;
 
-	emitParam_.scale = { 1.0f, 1.0f, 1.0f };
-	emitParam_.endScale = { 0.0f, 0.0f, 0.0f };
-	emitParam_.baseVelocity = { 0.0f, 0.0f, 0.0f };
-	emitParam_.randomVelocityRange = { 0.0f, 0.0f, 0.0f };
-	emitParam_.acceleration = { 0.0f, 0.0f, 0.0f };
-	emitParam_.randomPositionRange = { 0.0f, 0.0f, 0.0f };
-	emitParam_.lifeTime = 1.0f;
-	emitParam_.baseRotate = { 0.0f, 0.0f, 0.0f };
-	emitParam_.isRandomRotate = false;
-	emitParam_.randomRotateRange = { 0.0f, 0.0f, 0.0f };
-	emitParam_.color = { 1.0f, 1.0f, 1.0f, 1.0f };
-	emitParam_.endColor = { 1.0f, 1.0f, 1.0f, 0.0f };
-	emitParam_.randomScaleRange = { 0.0f, 0.0f, 0.0f };
-	emitParam_.count = 1;
-	emitParam_.isBillboard = true;
-	emitParam_.isVortex = false;
-	emitParam_.vortexAngularSpeed = 6.0f;
-	emitParam_.vortexBaseRadius = 0.2f;
-	emitParam_.vortexTopRadius = 3.0f;
-	emitParam_.vortexHeight = 6.0f;
+	emitParam_ = MakeDefaultEmitterParams();
 
 	std::ifstream ifs(Utf8ToPath(filePath));
 	if (!ifs.is_open()) {
@@ -389,5 +355,7 @@ void ParticleEmitter::LoadFromJson(const std::string& filePath) {
 		}
 	}
 }
+
+} // namespace SVEngine
 
 

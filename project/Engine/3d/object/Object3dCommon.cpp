@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstddef>
 
+namespace SVEngine {
+
 using namespace Logger;
 
 /// <summary>
@@ -28,7 +30,7 @@ void Object3dCommon::Initialize(DirectXCommon* dxCommon) {
 
 void Object3dCommon::EnsureInitialized(DirectXCommon* dxCommon) {
 	assert(dxCommon);
-	if (dxCommon_ == dxCommon && rootSignature && graphicsPipelineState && shadowPipelineState && shadowMapPipelineState_ && shadowReceiverPipelineState_ && shadowMapResource_) {
+	if (dxCommon_ == dxCommon && rootSignature_ && graphicsPipelineState_ && shadowPipelineState_ && shadowMapPipelineState_ && shadowReceiverPipelineState_ && shadowMapResource_) {
 		return;
 	}
 	Initialize(dxCommon);
@@ -37,26 +39,26 @@ void Object3dCommon::EnsureInitialized(DirectXCommon* dxCommon) {
 void Object3dCommon::SetDraw(bool placementPreview) {
 	dxCommon_->GetCommandList()->OMSetStencilRef(static_cast<UINT>(outlineGroup_));
 	dxCommon_->GetCommandList()->SetPipelineState(
-		placementPreview ? placementPreviewPipelineState_.Get() : graphicsPipelineState.Get());
-	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature.Get());
+		placementPreview ? placementPreviewPipelineState_.Get() : graphicsPipelineState_.Get());
+	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature_.Get());
 	dxCommon_->GetCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
 void Object3dCommon::SetShadowDraw() {
-	dxCommon_->GetCommandList()->SetPipelineState(shadowPipelineState.Get());
-	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature.Get());
+	dxCommon_->GetCommandList()->SetPipelineState(shadowPipelineState_.Get());
+	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature_.Get());
 	dxCommon_->GetCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
 void Object3dCommon::SetShadowMapDraw() {
 	dxCommon_->GetCommandList()->SetPipelineState(shadowMapPipelineState_.Get());
-	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature.Get());
+	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature_.Get());
 	dxCommon_->GetCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
 void Object3dCommon::SetShadowReceiverDraw() {
 	dxCommon_->GetCommandList()->SetPipelineState(shadowReceiverPipelineState_.Get());
-	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature.Get());
+	dxCommon_->GetCommandList()->SetGraphicsRootSignature(rootSignature_.Get());
 	dxCommon_->GetCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
@@ -74,7 +76,7 @@ void Object3dCommon::SetShadowLightDirection(const Vector3& direction) {
 
 void Object3dCommon::UpdateLightViewProjectionMatrix() {
 	// 床の高さではなくカメラ周辺の空間全体を覆うので、坂や段差も同じ方法で扱えます。
-	const Vector3 focus = defaultCamera ? defaultCamera->GetTranslate() : Vector3{};
+	const Vector3 focus = defaultCamera_ ? defaultCamera_->GetTranslate() : Vector3{};
 	Vector3 forward = Normalize(shadowLightDirection_);
 	if (Length(forward) <= 0.0f) forward = {0.0f, -1.0f, 0.0f};
 	Vector3 up = std::fabs(forward.y) > 0.98f ? Vector3{0.0f, 0.0f, 1.0f} : Vector3{0.0f, 1.0f, 0.0f};
@@ -185,7 +187,7 @@ void Object3dCommon::CreateShadowMapResource() {
 	    shadowDepthResource_.Get(), &dsvDescription, shadowDsvHeap_->GetCPUDescriptorHandleForHeapStart());
 	// 同じR32リソースを、影合成パスではSRVとして読み取ります。
 	shadowSrvIndex_ = SrvManager::GetInstance()->Allocate();
-	SrvManager::GetInstance()->CreateSRVforTexture2D(
+	SrvManager::GetInstance()->CreateSRVForTexture2D(
 	    shadowSrvIndex_, shadowMapResource_.Get(), DXGI_FORMAT_R32_FLOAT, 1);
 }
 
@@ -197,13 +199,13 @@ void Object3dCommon::Finalize() {
 	shadowDepthResource_.Reset();
 	shadowRtvHeap_.Reset();
 	shadowDsvHeap_.Reset();
-	rootSignature.Reset();
-	graphicsPipelineState.Reset();
-	shadowPipelineState.Reset();
+	rootSignature_.Reset();
+	graphicsPipelineState_.Reset();
+	shadowPipelineState_.Reset();
 	shadowMapPipelineState_.Reset();
 	shadowReceiverPipelineState_.Reset();
 	dxCommon_ = nullptr;
-	defaultCamera = nullptr;
+	defaultCamera_ = nullptr;
 }
 
 /// <summary>
@@ -275,7 +277,7 @@ void Object3dCommon::CreateRootSignature() {
 	descriptionRootSignature.pStaticSamplers = staticSamplers;
 	descriptionRootSignature.NumStaticSamplers = _countof(staticSamplers);
 
-	rootSignature = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
+	rootSignature_ = PipelineStateUtility::CreateRootSignature(dxCommon_->GetDevice().Get(), descriptionRootSignature);
 }
 /// <summary>
 /// PipelineState を作成し、利用できる状態にします。
@@ -287,23 +289,23 @@ void Object3dCommon::CreatePipelineState() {
 	D3D12_INPUT_ELEMENT_DESC inputElementDescs[5] = {};
 	inputElementDescs[0].SemanticName = "POSITION";
 	inputElementDescs[0].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-	inputElementDescs[0].AlignedByteOffset = static_cast<UINT>(offsetof(::VertexData, position));
+	inputElementDescs[0].AlignedByteOffset = static_cast<UINT>(offsetof(SVEngine::VertexData, position));
 
 	inputElementDescs[1].SemanticName = "TEXCOORD";
 	inputElementDescs[1].Format = DXGI_FORMAT_R32G32_FLOAT;
-	inputElementDescs[1].AlignedByteOffset = static_cast<UINT>(offsetof(::VertexData, texcoord));
+	inputElementDescs[1].AlignedByteOffset = static_cast<UINT>(offsetof(SVEngine::VertexData, texcoord));
 
 	inputElementDescs[2].SemanticName = "NORMAL";
 	inputElementDescs[2].Format = DXGI_FORMAT_R32G32B32_FLOAT;
-	inputElementDescs[2].AlignedByteOffset = static_cast<UINT>(offsetof(::VertexData, normal));
+	inputElementDescs[2].AlignedByteOffset = static_cast<UINT>(offsetof(SVEngine::VertexData, normal));
 
 	inputElementDescs[3].SemanticName = "BONEINDEX";
 	inputElementDescs[3].Format = DXGI_FORMAT_R32G32B32A32_UINT;
-	inputElementDescs[3].AlignedByteOffset = static_cast<UINT>(offsetof(::VertexData, boneIndices));
+	inputElementDescs[3].AlignedByteOffset = static_cast<UINT>(offsetof(SVEngine::VertexData, boneIndices));
 
 	inputElementDescs[4].SemanticName = "BONEWEIGHT";
 	inputElementDescs[4].Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-	inputElementDescs[4].AlignedByteOffset = static_cast<UINT>(offsetof(::VertexData, boneWeights));
+	inputElementDescs[4].AlignedByteOffset = static_cast<UINT>(offsetof(SVEngine::VertexData, boneWeights));
 
 	D3D12_INPUT_LAYOUT_DESC inputLayoutDesc{};
 	inputLayoutDesc.pInputElementDescs = inputElementDescs;
@@ -331,7 +333,7 @@ void Object3dCommon::CreatePipelineState() {
 
 	// パイプラインステート
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc{};
-	psoDesc.pRootSignature = rootSignature.Get();
+	psoDesc.pRootSignature = rootSignature_.Get();
 	psoDesc.InputLayout = inputLayoutDesc;
 	psoDesc.BlendState = blendDesc;
 	psoDesc.RasterizerState = rasterizerDesc;
@@ -353,7 +355,7 @@ void Object3dCommon::CreatePipelineState() {
 	psoDesc.SampleDesc.Count = 1;
 	psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
 
-	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&graphicsPipelineState));
+	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&graphicsPipelineState_));
 	assert(SUCCEEDED(hr));
 
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC previewDesc = psoDesc;
@@ -368,7 +370,7 @@ void Object3dCommon::CreatePipelineState() {
 	shadowDepthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
 	shadowPsoDesc.BlendState = shadowBlendDesc;
 	shadowPsoDesc.DepthStencilState = shadowDepthStencilDesc;
-	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&shadowPsoDesc, IID_PPV_ARGS(&shadowPipelineState));
+	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&shadowPsoDesc, IID_PPV_ARGS(&shadowPipelineState_));
 	assert(SUCCEEDED(hr));
 
 	D3D12_GRAPHICS_PIPELINE_STATE_DESC shadowMapPsoDesc = psoDesc;
@@ -395,3 +397,5 @@ void Object3dCommon::CreatePipelineState() {
 	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&receiverPsoDesc, IID_PPV_ARGS(&shadowReceiverPipelineState_));
 	assert(SUCCEEDED(hr));
 }
+
+} // namespace SVEngine

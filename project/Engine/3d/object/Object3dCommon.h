@@ -8,6 +8,8 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+namespace SVEngine {
+
 class Object3dCommon {
 public:
 	/// <summary>
@@ -51,8 +53,8 @@ public:
 	const Matrix4x4& GetLightViewProjectionMatrix() const { return lightViewProjectionMatrix_; }
 
 	DirectXCommon* GetDxCommon() const { return dxCommon_; }
-	void SetDefaultCamera(Camera* cmr) { defaultCamera = cmr; }
-	Camera* GetDefaultCamera() { return defaultCamera; }
+	void SetDefaultCamera(Camera* cmr) { defaultCamera_ = cmr; }
+	Camera* GetDefaultCamera() { return defaultCamera_; }
 
 	~Object3dCommon() = default;
 private:
@@ -77,10 +79,10 @@ private:
 private:
 	DirectXCommon* dxCommon_ = nullptr;
 	OutlineGroup outlineGroup_ = OutlineGroup::Default;
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature = nullptr;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> graphicsPipelineState = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_ = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12PipelineState> graphicsPipelineState_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> placementPreviewPipelineState_;
-	Microsoft::WRL::ComPtr<ID3D12PipelineState> shadowPipelineState = nullptr;
+	Microsoft::WRL::ComPtr<ID3D12PipelineState> shadowPipelineState_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> shadowMapPipelineState_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> shadowReceiverPipelineState_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12Resource> shadowMapResource_ = nullptr;
@@ -93,5 +95,7 @@ private:
 	Vector3 shadowLightDirection_ = {0.0f, -1.0f, 0.0f};
 	Matrix4x4 lightViewProjectionMatrix_ = MakeIdentity4x4();
 
-	Camera* defaultCamera = nullptr;
+	Camera* defaultCamera_ = nullptr;
 };
+
+} // namespace SVEngine

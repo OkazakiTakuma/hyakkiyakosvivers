@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+namespace SVEngine {
+
 /// <summary>リザルトへ表示する装備1枠分の名前と最終レベルです。</summary>
 struct StageResultEquipment {
 	/// <summary>画面へ表示する攻撃またはステータス装備の名前です。</summary>
@@ -26,4 +28,6 @@ struct StageResultData {
 	/// <summary>trueなら最終ボス撃破、falseならプレイヤー死亡による終了です。</summary>
 	bool stageCleared = false;
 };
+
+} // namespace SVEngine
 

@@ -9,6 +9,8 @@
 #include <sstream>
 #include <Xinput.h>
 
+using namespace SVEngine;
+
 namespace {
 constexpr int kCardsPerRow = 3;
 constexpr int kRowsPerPage = 2;

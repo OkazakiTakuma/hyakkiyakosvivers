@@ -4,6 +4,8 @@
 #include "repositories/PlayerStatusRepository.h"
 #include "particle/TrailRenderer.h"
 
+namespace SVEngine {
+
 BaseScene::~BaseScene() {}
 
 void BaseScene::Initialize() {}
@@ -459,5 +461,7 @@ void BaseScene::DrawEditorImGui() {
 	}
 #endif
 }
+
+} // namespace SVEngine
 
 
